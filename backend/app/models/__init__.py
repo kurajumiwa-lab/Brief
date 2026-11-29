@@ -183,4 +183,8 @@ from app.modules.town.models import (  # noqa: F401
 from app.models.spotted_deals import SpottedDeal, SpottedDealFlag, SpottedDealSeenTap, SpottedDealCooldown, SpottedDealJuryAssignment, SpottedOptOutAttempt  # noqa: F401,E402
 
 from app.modules.market_opportunities.models import MarketOpportunity, OpportunityConversation  # noqa: F401
-from app.modules.campaigns.models import Campaign, CampaignOffer  # noqa: F401
+from app.modules.campaigns.models import Campaign, CampaignOffer, CampaignInvitation, CreatorBooking  # noqa: F401
+from app.modules.creators.models import CreatorProfile  # noqa: F401
+from app.modules.social_connections.models import TikTokLink, TikTokState  # noqa: F401
+from app.modules.chatgpt.models import MCPGrant  # noqa: F401
+from app.modules.grabhub.models import GrabOffer, GrabLink, GrabResult  # noqa: F401

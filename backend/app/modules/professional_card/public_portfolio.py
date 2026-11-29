@@ -20,6 +20,8 @@ async def portfolio(handle: str, db: AsyncSession = Depends(get_db)):
         if canonical:
             return RedirectResponse(f'/api/profiles/{canonical}', status_code=301, headers={'Cache-Control': 'no-store'})
         raise HTTPException(404, 'Business not found')
+    if target.fraud_suspended_at or target.vendor_handle.startswith('closed_'):
+        raise HTTPException(404, 'Business not found')
     profile = (await db.execute(select(VendorProfile).where(VendorProfile.vendor_id == target.id))).scalar_one_or_none()
     cap = (profile.supply_capacity or {}) if profile else {}
     identity = cap.get('chat_identity') or {}
@@ -39,7 +41,7 @@ async def portfolio(handle: str, db: AsyncSession = Depends(get_db)):
     return {
         'id': str(target.id), 'vendor_handle': target.vendor_handle, 'business_name': target.business_name,
         'business_description': target.business_description, 'business_categories': target.business_categories or [],
-        'physical_location': target.physical_location, 'account_kind': target.account_kind,
+        'physical_location': None if target.hide_exact_location else target.physical_location, 'account_kind': target.account_kind,
         'is_verified': bool(target.is_verified), 'movements_completed': target.movements_completed or 0,
         'confirmed_trade_proofs': target.confirmed_trade_proofs or 0,
         'allow_direct_calls': bool(target.allow_direct_calls),

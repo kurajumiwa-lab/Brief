@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, ExternalLink, MapPin, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowRight, ExternalLink, BarChart3, Printer, Wallet } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -9,6 +9,11 @@ import { EVENT_VENDOR_CATEGORIES } from "@/config/constants";
 import { apiError } from "@/lib/api";
 import { eventDeskAPI } from "@/lib/eventDeskApi";
 import { formatKes } from "@/lib/receipts";
+
+import { BRAND } from "@/config/brand";
+import { mediaUrl } from "@/lib/media";
+import { Insights } from "@/pages/creators/Connections";
+import { PLATFORMS } from "@/pages/creators/profileFields";
 
 const labelFor = (value) => EVENT_VENDOR_CATEGORIES.find((c) => c.value === value)?.label || value;
 
@@ -41,6 +46,7 @@ export default function PublicRateCardPage() {
   }
   if (!card) return <PageSpinner />;
 
+  const profile = card.creator_profile;
   return (
     <PublicShell>
       <Card className="space-y-3">
@@ -48,20 +54,24 @@ export default function PublicRateCardPage() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-semibold text-ink-1 tracking-tight">{card.vendor?.business_name}</h1>
+              {card.profile_confirmed && <Badge variant="outline" size="xs">Contact confirmed · phone</Badge>}
               {card.is_public && <Badge variant="brand" size="xs">Published card</Badge>}
             </div>
-            <p className="text-sm text-ink-3 mt-1">@{card.vendor?.handle}{card.vendor?.location ? ` · ${card.vendor.location}` : ""}</p>
+            <p className="text-sm text-ink-3 mt-1">@{card.vendor?.handle}{(profile?.city || card.vendor?.location) ? ` · ${profile?.city || card.vendor.location}` : ""}</p>
             {card.accepted_bookings > 0 && (
               <p className="text-2xs text-brand-700 dark:text-brand-300 mt-1">{card.accepted_bookings} booking{card.accepted_bookings === 1 ? "" : "s"} recorded on the event desk</p>
             )}
-            {card.vendor?.location && (
-              <p className="text-2xs text-ink-4 mt-1 inline-flex items-center gap-1"><MapPin size={11} /> {card.vendor.location}</p>
-            )}
+            {profile && <p className="text-xs text-ink-3 mt-2">{[...profile.niches, ...profile.platforms.map((key) => PLATFORMS[key]), ...profile.languages].join(" · ")}</p>}
           </div>
-          <Button as={Link} to={`/p/${encodeURIComponent(card.vendor?.handle || handle)}`} size="sm" icon={ArrowRight}>View public profile</Button>
+          <Button className="print:hidden" as={Link} to={`/p/${encodeURIComponent(card.vendor?.handle || handle)}`} size="sm" icon={ArrowRight}>View public profile</Button>
         </div>
         <p className="text-base text-ink-2 leading-relaxed">{card.headline}</p>
         {card.summary && <p className="text-sm text-ink-3 leading-relaxed whitespace-pre-line">{card.summary}</p>}
+        {profile && <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={profile.available ? "brand" : "gray"}>{profile.available ? "Available for collaborations" : "Not currently available"}</Badge>
+          {card.accepts_invitations && <Button className="print:hidden" size="sm" as={Link} to={`/campaigns?invite=${encodeURIComponent(card.vendor.handle)}`}>Request a collaboration</Button>}
+          <Button className="print:hidden" size="sm" variant="secondary" icon={Printer} onClick={() => window.print()}>Print / save media kit as PDF</Button>
+        </div>}
         <div className="flex flex-wrap gap-1.5">
           {(card.event_categories || []).map((category) => (
             <Badge key={category} variant="outline" size="xs">{labelFor(category)}</Badge>
@@ -91,6 +101,7 @@ export default function PublicRateCardPage() {
                     </p>
                   </div>
                   <p className="text-2xs text-ink-4 mt-1">{pack.price_unit.replaceAll("_", " ")}</p>
+                  {(pack.add_ons || []).map((a, i) => <p key={i} className="text-xs text-ink-3 mt-1">Optional: {a.name} · +{formatKes(a.price_kes)}</p>)}
                   {(pack.inclusions || []).length > 0 && (
                     <ul className="mt-2 flex flex-wrap gap-1.5">
                       {pack.inclusions.map((item) => (
@@ -107,8 +118,8 @@ export default function PublicRateCardPage() {
         <div className="space-y-3">
           <Card className="space-y-2">
             <div className="flex items-center gap-1.5">
-              <ShieldCheck size={14} className="text-brand-600" />
-              <h2 className="text-sm font-semibold text-ink-1">Reach, as claimed</h2>
+              <BarChart3 size={14} className="text-brand-600" />
+              <h2 className="text-sm font-semibold text-ink-1">Audience insights</h2>
             </div>
             {(card.reach_claims || []).length === 0 ? (
               <p className="text-xs text-ink-4">No reach claims on this card.</p>
@@ -116,15 +127,21 @@ export default function PublicRateCardPage() {
               card.reach_claims.map((claim, index) => (
                 <div key={`${claim.platform}-${index}`} className="rounded-lg bg-surface-2 p-2">
                   <p className="text-xs font-semibold text-ink-1">{claim.value} <span className="font-normal text-ink-3">{claim.metric}</span></p>
-                  <p className="text-2xs text-ink-4 mt-0.5">{claim.platform} · {claim.source === "self_reported" ? "Self-reported" : claim.source}{claim.note ? ` · ${claim.note}` : ""}</p>
+                  <p className="text-2xs text-ink-4 mt-0.5">{claim.platform} · Self-reported · {claim.reported_on ? `Reported ${claim.reported_on}` : "Reporting date not provided"}{claim.note ? ` · ${claim.note}` : ""}</p>
                 </div>
               ))
             )}
+            {profile?.audience_description && <p className="text-xs text-ink-3">Audience (self-reported): {profile.audience_description}</p>}
+            {card.authorized_account ? <div className="space-y-1"><p className="font-semibold text-xs">TikTok · authorized account{card.authorized_account.display_name && ` · ${card.authorized_account.display_name}`}</p><Insights insights={card.authorized_account.insights} /></div> : profile && <p className="text-xs text-ink-3">No authorized social account shared. No platform insights on this card.</p>}
             <p className="text-micro text-ink-4">Self-reported means the business typed it. It is not a platform verification.</p>
           </Card>
 
           <Card className="space-y-2">
-            <h2 className="text-sm font-semibold text-ink-1">Work links</h2>
+            <h2 className="text-sm font-semibold text-ink-1">Portfolio</h2>
+            {card.portfolio_photos?.length > 0 && <div className="grid grid-cols-2 gap-2">{card.portfolio_photos.map((photo, index) => <figure key={index}>
+              <img className="aspect-square w-full object-cover rounded-lg" src={mediaUrl(photo.image_url)} loading="lazy" alt={photo.caption || `Portfolio photo ${index + 1}`} />
+              {photo.caption && <figcaption className="text-xs text-ink-3">{photo.caption}</figcaption>}
+            </figure>)}</div>}
             {(card.proof_links || []).length === 0 ? (
               <p className="text-xs text-ink-4">No links on this card.</p>
             ) : (
@@ -140,7 +157,8 @@ export default function PublicRateCardPage() {
         </div>
       </div>
 
-      <Card className="space-y-2">
+      {profile?.booking_terms && <Card><h2 className="text-sm font-semibold">Booking terms</h2><p className="mt-1 text-sm text-ink-3 whitespace-pre-line">{profile.booking_terms}</p></Card>}
+      <Card className="space-y-2 print:hidden">
         <h2 className="text-sm font-semibold text-ink-1">Event requests and bookings</h2>
         <ol className="text-xs text-ink-3 space-y-1 list-decimal list-inside">
           <li>An organiser posts a request for an event. Requests are not sent directly to this card owner.</li>
@@ -161,7 +179,7 @@ function PublicShell({ children }) {
     <div className="min-h-screen bg-surface-2">
       <header className="border-b border-edge-1 bg-surface-1">
         <div className="mx-auto max-w-4xl px-4 h-14 flex items-center justify-between">
-          <Link to="/" className="text-sm font-bold tracking-tight text-ink-1">Brief<span className="text-brand-600">.</span></Link>
+          <Link to="/" className="text-sm font-bold tracking-tight text-ink-1">{BRAND.wordmark}<span className="text-brand-600">.</span></Link>
           <Link to="/events" className="text-xs text-ink-3 hover:text-ink-1">Events</Link>
         </div>
       </header>

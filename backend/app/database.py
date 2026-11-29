@@ -29,6 +29,7 @@ def _pool_options() -> dict:
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
+    hide_parameters=True,  # DB errors must not echo member data, sealed tokens or grant material
     pool_pre_ping=True,
     **_ENGINE_TIMEOUTS,
     **_pool_options(),

@@ -21,7 +21,7 @@ describe("marketing marketplace", () => {
   it("posts a campaign only on explicit submit", async () => {
     campaignsAPI.create.mockResolvedValue({ data: { id: "c1" } });
     render(<MemoryRouter><CampaignMarketplacePage /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText(/Campaign title/), { target: { value: "Launch" } });
+    fireEvent.change(await screen.findByLabelText(/Campaign title/), { target: { value: "Launch" } });
     fireEvent.change(screen.getByLabelText(/What do you need/), { target: { value: "A video" } });
     fireEvent.change(screen.getByLabelText(/Location or online/), { target: { value: "Kisumu" } });
     fireEvent.change(screen.getByLabelText(/Budget/), { target: { value: "3000" } });

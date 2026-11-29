@@ -1,6 +1,6 @@
 # Production migrations: where production is, and how it got there
 
-**Status: applied. 2026-11-23.**
+**Historical status: applied on 2026-11-23.** For the later `0087` production observation and `0091` candidate, see the [creator release runbook](../creator-services-release.md).
 
 | | |
 |---|---|

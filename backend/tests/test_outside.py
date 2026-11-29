@@ -287,10 +287,25 @@ async def test_an_event_starting_soon_outranks_one_written_more_recently(client,
     later = await _create(client, author, content_type="event", title="Next month fair",
                           body="A fair happening in a few weeks",
                           starts_at=(datetime.utcnow() + timedelta(days=28)).isoformat())
-    r = await client.get("/api/outside/feed", params={"kinds": "event", "limit": 20},
-                         headers=viewer)
-    ids = [i["id"] for i in r.json()["items"]]
-    assert ids.index(soon.json()["id"]) < ids.index(later.json()["id"])
+    # This is a shared integration database. Other tests may have created
+    # more than a page of upcoming events. Assert relative order across pages,
+    # not that both events beat every other fixture into the first twenty.
+    expected = [soon.json()["id"], later.json()["id"]]
+    seen, cursor, cursors = [], None, set()
+    while True:
+        params = {"kinds": "event", "limit": 20}
+        if cursor:
+            params["cursor"] = cursor
+        r = await client.get("/api/outside/feed", params=params, headers=viewer)
+        assert r.status_code == 200
+        page = r.json()
+        seen.extend(i["id"] for i in page["items"] if i["id"] in expected)
+        cursor = page["next_cursor"]
+        if len(seen) >= len(expected) or not cursor:
+            break
+        assert cursor not in cursors, "event feed repeated its cursor"
+        cursors.add(cursor)
+    assert seen == expected
 
 
 async def test_each_result_explains_why_it_is_there(client, author, viewer):

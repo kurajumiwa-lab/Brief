@@ -15,6 +15,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.config import settings
 from app.database import async_session, get_db
+from app.services.member_blocks import blocked_ids
 from app.models.chat import ChatMessage, ChatRoom, ChatRoomType, chat_room_participants
 from app.models.groups import GroupMembership, VendorGroup
 from app.models.notification import NotificationType
@@ -223,12 +224,25 @@ async def _is_participant(db: AsyncSession, room: ChatRoom, vendor_id: UUID) -> 
     return row is not None
 
 
-async def _get_room_for(db: AsyncSession, room_id: UUID, vendor: Vendor) -> ChatRoom:
+async def _get_room_for(db: AsyncSession, room_id: UUID, vendor: Vendor, *, writing: bool = False) -> ChatRoom:
     room = await db.get(ChatRoom, room_id)
     if not room or not room.is_active:
         raise HTTPException(404, "Chat room not found")
     if not await _is_participant(db, room, vendor.id):
         raise HTTPException(403, "You are not in this room")
+    if writing and room.room_type == ChatRoomType.DIRECT:
+        # Preserve access to previous messages, but enforce the same contact
+        # boundary on text, attachments, voice and negotiation actions.
+        unavailable = await db.scalar(
+            select(Vendor.id)
+            .join(chat_room_participants, chat_room_participants.c.vendor_id == Vendor.id)
+            .where(chat_room_participants.c.room_id == room.id,
+                   or_(Vendor.id.in_(blocked_ids(vendor.id)), Vendor.fraud_suspended_at.is_not(None),
+                       Vendor.vendor_handle.startswith("closed_", autoescape=True)))
+            .limit(1)
+        )
+        if unavailable:
+            raise HTTPException(403, "This conversation is not available for messages")
     return room
 
 
@@ -317,8 +331,9 @@ async def open_direct_room(
     """Get or create the one direct room between you and another vendor."""
     if vendor_id == vendor.id:
         raise HTTPException(400, "That is you")
-    other = await db.get(Vendor, vendor_id)
-    if not other:
+    other = await db.scalar(select(Vendor).where(Vendor.id == vendor_id, Vendor.id.not_in(blocked_ids(vendor.id)),
+        Vendor.fraud_suspended_at.is_(None), ~Vendor.vendor_handle.startswith('closed_', autoescape=True)))
+    if not other or vendor.fraud_suspended_at:
         raise HTTPException(404, "Business not found")
 
     p = chat_room_participants
@@ -481,7 +496,7 @@ async def send_message(
     vendor: Vendor = Depends(get_current_vendor),
     db: AsyncSession = Depends(get_db),
 ):
-    room = await _get_room_for(db, room_id, vendor)
+    room = await _get_room_for(db, room_id, vendor, writing=True)
 
     shared_id: Optional[UUID] = None
     if data.shared_stock_id:
@@ -576,7 +591,7 @@ async def send_voice_note(
     db: AsyncSession = Depends(get_db),
 ):
     """Upload a short voice note into an existing vendor chat room."""
-    room = await _get_room_for(db, room_id, vendor)
+    room = await _get_room_for(db, room_id, vendor, writing=True)
     if room.room_type == ChatRoomType.NICHE_TOPIC:
         joined = (await db.execute(select(chat_room_participants.c.vendor_id).where(
             chat_room_participants.c.room_id == room.id, chat_room_participants.c.vendor_id == vendor.id,
@@ -669,7 +684,7 @@ async def get_voice_note(
 # --- deal protocol (v2.1 §4.1 / §4.2) -----------------------------------------------------
 
 async def _load_proposal(db: AsyncSession, room_id: UUID, message_id: UUID, vendor: Vendor):
-    room = await _get_room_for(db, room_id, vendor)
+    room = await _get_room_for(db, room_id, vendor, writing=True)
     msg = await db.get(ChatMessage, message_id, with_for_update=True)
     if not msg or msg.room_id != room_id or msg.message_type != "deal_proposal" or not msg.deal_data:
         raise HTTPException(404, "Deal proposal not found")

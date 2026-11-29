@@ -73,6 +73,18 @@ services:
     restart: unless-stopped
     environment:
       <<: *backend-env
+      # API only: no provider credentials in the browser or the scheduler.
+      TIKTOK_LINK_ENABLED: "${TIKTOK_LINK_ENABLED:-true}"
+      TIKTOK_CLIENT_KEY: "${TIKTOK_CLIENT_KEY:-}"
+      TIKTOK_CLIENT_SECRET: "${TIKTOK_CLIENT_SECRET:-}"
+      TIKTOK_REDIRECT_URI: "${TIKTOK_REDIRECT_URI:-}"
+      TIKTOK_TOKEN_KEYS: "${TIKTOK_TOKEN_KEYS:-}"
+      TIKTOK_STATS_APPROVED: "${TIKTOK_STATS_APPROVED:-false}"
+      MCP_ENABLED: "${MCP_ENABLED:-true}"
+      MCP_ORIGIN: "${MCP_ORIGIN:-}"
+      MCP_CLIENT_ID: "${MCP_CLIENT_ID:-}"
+      MCP_REDIRECT_URI: "${MCP_REDIRECT_URI:-}"
+      MCP_BRIDGE_SECRET: "${MCP_BRIDGE_SECRET:-}"
       RUN_SCHEDULER: "false"           # the worker service runs it exactly once
       RUN_MIGRATIONS: "true"           # `alembic upgrade head` before serving
       UVICORN_EXTRA: "--workers 4"

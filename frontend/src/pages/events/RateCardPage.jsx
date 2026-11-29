@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, CheckCircle2, ExternalLink, Eye, Plus, Trash2, Wallet } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -14,6 +14,9 @@ import { EVENT_VENDOR_CATEGORIES } from "@/config/constants";
 import { apiError } from "@/lib/api";
 import { eventDeskAPI } from "@/lib/eventDeskApi";
 import { formatKes } from "@/lib/receipts";
+import { Connections } from "@/pages/creators/Connections";
+import CreatorOpportunities from "@/pages/creators/CreatorOpportunities";
+import { CreatorFields, profileForm, splitTags } from "@/pages/creators/profileFields";
 import { cn } from "@/lib/utils";
 
 const UNITS = [
@@ -25,9 +28,9 @@ const UNITS = [
   { value: "custom", label: "custom" },
 ];
 
-const emptyPackage = () => ({
-  name: "", description: "", price_kes: "", price_unit: "per_event",
-  inclusions: "", is_active: true,
+const emptyPackage = (creator) => ({
+  name: "", description: "", price_kes: "", price_unit: creator ? "per_package" : "per_event",
+  inclusions: "", is_active: true, add_ons: [],
 });
 
 const splitList = (value) => String(value || "").split(",").map((v) => v.trim()).filter(Boolean);
@@ -37,8 +40,12 @@ const splitList = (value) => String(value || "").split(",").map((v) => v.trim())
  * claims are labelled self-reported because no verification flow exists yet.
  */
 export default function RateCardPage() {
+  const { pathname } = useLocation();
   const me = useAuthStore((s) => s.vendor);
   const [loading, setLoading] = useState(true);
+  const [creatorServices, setCreatorServices] = useState(false);
+  const [profile, setProfile] = useState(profileForm);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [headline, setHeadline] = useState("");
   const [summary, setSummary] = useState("");
@@ -47,7 +54,7 @@ export default function RateCardPage() {
   const [reachClaims, setReachClaims] = useState([]);
   const [isPublic, setIsPublic] = useState(true);
   const [packages, setPackages] = useState([]);
-  const [publicUrl, setPublicUrl] = useState(me?.vendor_handle ? `/rate-card/${me.vendor_handle}` : null);
+  const [publicUrl, setPublicUrl] = useState(null);
   const [rateCardBookings, setRateCardBookings] = useState(0);
 
   useEffect(() => {
@@ -56,21 +63,23 @@ export default function RateCardPage() {
       .then(({ data }) => {
         if (!live) return;
         const card = data.rate_card;
+        setCreatorServices(data.creator_services === true);
+        setProfile(profileForm(data.creator_profile || {}));
         setHeadline(card?.headline || "");
         setSummary(card?.summary || "");
         setCategories(card?.event_categories || []);
         setProofLinks((card?.proof_links || []).map((x) => ({ label: x.label || "", url: x.url || "" })));
         setReachClaims((card?.reach_claims || []).map((x) => ({
-          platform: x.platform || "", metric: x.metric || "", value: x.value || "", note: x.note || "",
+          platform: x.platform || "", metric: x.metric || "", value: x.value || "", note: x.note || "", reported_on: x.reported_on || "",
         })));
         setIsPublic(card?.is_public !== false);
         setPackages((card?.packages || []).map((p) => ({
           ...p, price_kes: String(p.price_kes ?? ""), inclusions: (p.inclusions || []).join(", "),
         })));
-        if (card?.public_url) setPublicUrl(card.public_url);
+        if (card?.is_public && card.public_url) setPublicUrl(card.public_url);
         setRateCardBookings(card?.accepted_bookings || 0);
       })
-      .catch((error) => toast.error(apiError(error, "Could not load your rate card")))
+      .catch((error) => live && setLoadError(apiError(error, "Could not load your rate card")))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
   }, []);
@@ -92,41 +101,44 @@ export default function RateCardPage() {
       toast.error("Give the card a headline first");
       return;
     }
-    if (packages.some((p) => !p.name.trim() || p.name.trim().length < 2 || p.price_kes === "" || !Number.isInteger(Number(p.price_kes)) || Number(p.price_kes) < 0 || Number(p.price_kes) > 100000000)) {
+    const validPrice = (v) => v != null && String(v).trim() !== "" && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100000000;
+    if (packages.some((p) => p.name.trim().length < 2 || !validPrice(p.price_kes) || (p.add_ons || []).some((a) => !a.name.trim() || !validPrice(a.price_kes)))) {
       toast.error("Give each package a name and a whole KES price. Enter 0 only if it is free.");
       return;
+    }
+    if (proofLinks.some((x) => !x.label.trim() || !x.url.trim().startsWith("https://"))) {
+      toast.error("Each work link needs a label and an https URL, or remove it."); return;
+    }
+    if (reachClaims.some((x) => !x.platform.trim() || !x.metric.trim() || !x.value.trim() || (creatorServices && !x.reported_on))) {
+      toast.error("Complete each reach claim, including its platform and reporting date, or remove it."); return;
     }
     setSaving(true);
     let cardSaved = false;
     try {
-      const card = await eventDeskAPI.saveRateCard({
-        headline: headline.trim(),
-        summary: summary.trim(),
-        event_categories: categories,
-        proof_links: proofLinks.filter((x) => x.label.trim() && x.url.trim()).map((x) => ({
-          label: x.label.trim(), url: x.url.trim(), kind: "portfolio",
-        })),
-        reach_claims: reachClaims.filter((x) => x.platform.trim() && x.metric.trim() && x.value.trim()).map((x) => ({
-          platform: x.platform.trim(), metric: x.metric.trim(), value: x.value.trim(), note: x.note.trim(),
-        })),
-        is_public: isPublic,
-      });
-      cardSaved = true;
-      const saved = await eventDeskAPI.savePackages(packages
-        .filter((p) => p.name.trim())
-        .map((p, index) => ({
-          id: p.id || undefined,
-          name: p.name.trim(),
-          description: p.description.trim(),
-          price_kes: Number(p.price_kes),
-          price_unit: p.price_unit,
-          inclusions: splitList(p.inclusions),
-          is_active: p.is_active !== false,
-          sort_order: index,
-        })));
-      const next = saved.data.rate_card || card.data.rate_card;
+      const card = {
+        headline: headline.trim(), summary: summary.trim(), event_categories: categories, is_public: isPublic,
+        proof_links: proofLinks.map((x) => ({ label: x.label.trim(), url: x.url.trim(), kind: "portfolio" })),
+        reach_claims: reachClaims.map((x) => ({ platform: x.platform.trim(), metric: x.metric.trim(), value: x.value.trim(),
+          note: x.note.trim(), ...(creatorServices ? { reported_on: x.reported_on } : {}) })),
+      };
+      const rows = packages.map((p, index) => ({
+        id: p.id || undefined, name: p.name.trim(), description: p.description.trim(), price_kes: Number(p.price_kes),
+        price_unit: p.price_unit, inclusions: splitList(p.inclusions), is_active: p.is_active !== false, sort_order: index,
+        ...(creatorServices ? { add_ons: (p.add_ons || []).map((a) => ({ name: a.name.trim(), price_kes: Number(a.price_kes) })) } : {}),
+      }));
+      let next;
+      if (creatorServices) {
+        const response = await eventDeskAPI.saveWorkspace({ card, packages: rows,
+          profile: { ...profile, niches: splitTags(profile.niches), languages: splitTags(profile.languages) } });
+        next = response.data.rate_card;
+      } else {
+        // A newer SPA may be talking to the previous API during a rollout.
+        const response = await eventDeskAPI.saveRateCard(card);
+        cardSaved = true;
+        next = (await eventDeskAPI.savePackages(rows)).data.rate_card || response.data.rate_card;
+      }
       if (Array.isArray(next?.packages)) setPackages(next.packages.map((p) => ({ ...p, price_kes: String(p.price_kes ?? ""), inclusions: (p.inclusions || []).join(", ") })));
-      if (next?.public_url) setPublicUrl(next.public_url);
+      setPublicUrl(isPublic ? next?.public_url || null : null);
       if (next?.accepted_bookings !== undefined) setRateCardBookings(next.accepted_bookings);
       toast.success(isPublic ? "Rate card published" : "Private rate card saved");
     } catch (error) {
@@ -137,20 +149,21 @@ export default function RateCardPage() {
   };
 
   if (loading) return <PageSpinner />;
+  if (loadError) return <Card role="alert">{loadError} <Button variant="secondary" onClick={() => window.location.reload()}>Reload editor</Button></Card>;
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-wider text-brand-600">The event desk</p>
+          <p className="text-2xs font-semibold uppercase tracking-wider text-brand-600">Creator Hub</p>
           <h2 className="text-xl font-semibold text-ink-1 tracking-tight">Build your rate card in 3 steps</h2>
           <p className="text-xs text-ink-4 mt-1">A shareable price list for services, creators and event suppliers. Show your work and the prices you set.</p>
-          <Link className="text-xs underline" to="/campaigns">Browse marketing campaigns</Link>
+          <Link className="text-xs underline" to="/campaigns">Brand Campaigns · briefs, invitations and proposals</Link>
           {Number(rateCardBookings) > 0 && <p className="text-2xs text-brand-700 dark:text-brand-300 mt-1">{rateCardBookings} accepted booking{rateCardBookings === 1 ? "" : "s"} on the desk</p>}
         </div>
         <div className="flex items-center gap-2">
-          {me?.vendor_handle && isPublic && (
-            <Button as={Link} to={`/rate-card/${me.vendor_handle}`} target="_blank" rel="noreferrer"
+          {publicUrl && isPublic && (
+            <Button as={Link} to={publicUrl} target="_blank" rel="noreferrer"
                     size="sm" variant="secondary" icon={Eye}>
               Preview
             </Button>
@@ -158,6 +171,8 @@ export default function RateCardPage() {
           <Button size="sm" onClick={save} loading={saving} icon={CheckCircle2}>{isPublic ? "Publish" : "Save privately"}</Button>
         </div>
       </div>
+
+      {creatorServices && pathname === "/creator-hub" && <><CreatorOpportunities /><Connections /></>}
 
       <Card className="space-y-3">
         <div className="flex items-start justify-between gap-3">
@@ -190,12 +205,14 @@ export default function RateCardPage() {
           <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
           Publish this card at a shareable link
         </label>
+        {creatorServices && <CreatorFields value={profile} onChange={setProfile} />}
       </Card>
 
       <Card className="space-y-3">
         <div>
           <p className="text-2xs font-semibold uppercase tracking-wider text-ink-4">Step 2</p>
           <h3 className="text-sm font-semibold text-ink-1">Show the work</h3>
+          {creatorServices && me?.vendor_handle && <Link className="text-xs underline" to={`/p/${encodeURIComponent(me.vendor_handle)}?add=photos`}>Manage your portfolio photos on your public page</Link>}
           <p className="text-2xs text-ink-4 mt-0.5">Links and reach numbers are shown as self-reported. Do not type what you cannot show.</p>
         </div>
         <div className="space-y-2">
@@ -224,15 +241,16 @@ export default function RateCardPage() {
               <Input label={index === 0 ? "What the number means" : undefined} value={row.metric}
                      onChange={(e) => setReach(index, "metric", e.target.value)} placeholder="Followers or average views" />
               <Input label={index === 0 ? "Number" : undefined} value={row.value}
-                     onChange={(e) => setReach(index, "value", e.target.value)} placeholder="48K" />
+                     onChange={(e) => setReach(index, "value", e.target.value)} placeholder="e.g. 12500" />
               <Button size="sm" variant="ghost" icon={Trash2} aria-label="Remove reach claim"
                       onClick={() => setReachClaims((rows) => rows.filter((_, i) => i !== index))} />
+              {creatorServices && <Input type="date" label={`Reporting date for claim ${index + 1}`} value={row.reported_on || ""} onChange={(e) => setReach(index, "reported_on", e.target.value)} />}
               <Input label={`Context or date for reach claim ${index + 1} (optional)`} value={row.note} maxLength={200} onChange={(e) => setReach(index, "note", e.target.value)} placeholder="e.g. November 2026, last 30 days" />
             </div>
           ))}
           {reachClaims.length < 8 && (
             <Button size="xs" variant="secondary" icon={Plus}
-                    onClick={() => setReachClaims((rows) => [...rows, { platform: "", metric: "", value: "", note: "" }])}>
+                    onClick={() => setReachClaims((rows) => [...rows, { platform: "", metric: "", value: "", note: "", reported_on: "" }])}>
               Add a reach claim
             </Button>
           )}
@@ -255,7 +273,7 @@ export default function RateCardPage() {
                      onChange={(e) => setPackage(index, "name", e.target.value)} placeholder="e.g. One TikTok video" />
               <Input label="Price (KES)" type="number" min="0" value={pack.price_kes}
                      onChange={(e) => setPackage(index, "price_kes", e.target.value)} placeholder="85000" />
-              <Select label="Unit" value={pack.price_unit} options={UNITS}
+              <Select label="Unit" value={pack.price_unit} options={creatorServices ? [...UNITS, { value: "per_package", label: "per package" }] : UNITS}
                       onChange={(e) => setPackage(index, "price_unit", e.target.value)} />
               <Button size="sm" variant="ghost" icon={Trash2} aria-label="Remove package"
                       onClick={() => setPackages((rows) => rows.filter((_, i) => i !== index))} />
@@ -266,6 +284,16 @@ export default function RateCardPage() {
             <Textarea label="Notes" rows={2} value={pack.description} maxLength={1000}
                       onChange={(e) => setPackage(index, "description", e.target.value)}
                       placeholder="Scope, usage rights, turnaround or terms to agree." />
+            {creatorServices && <fieldset className="space-y-2"><legend className="text-xs font-semibold text-ink-2">Optional add-ons</legend>
+              {(pack.add_ons || []).map((addon, ai) => {
+                const change = (key, value) => setPackage(index, "add_ons", pack.add_ons.map((a, i) => i === ai ? { ...a, [key]: value } : a));
+                return <div className="grid sm:grid-cols-[1fr_1fr_auto] items-end gap-2" key={ai}>
+                  <Input label="Add-on name" value={addon.name} maxLength={80} onChange={(e) => change("name", e.target.value)} />
+                  <Input label="Add-on price (KES)" type="number" min="0" value={addon.price_kes} onChange={(e) => change("price_kes", e.target.value)} />
+                  <Button variant="ghost" aria-label="Remove add-on" icon={Trash2} onClick={() => setPackage(index, "add_ons", pack.add_ons.filter((_, i) => i !== ai))} /></div>;
+              })}
+              {(pack.add_ons || []).length < 8 && <Button size="xs" variant="secondary" icon={Plus} onClick={() => setPackage(index, "add_ons", [...(pack.add_ons || []), { name: "", price_kes: "" }])}>Add an extra</Button>}
+            </fieldset>}
             <label className="flex items-center gap-2 text-2xs text-ink-3">
               <input type="checkbox" checked={pack.is_active !== false}
                      onChange={(e) => setPackage(index, "is_active", e.target.checked)} />
@@ -280,13 +308,13 @@ export default function RateCardPage() {
         ))}
         {packages.length < 12 && (
           <Button size="sm" variant="secondary" icon={Plus}
-                  onClick={() => setPackages((rows) => [...rows, emptyPackage()])}>
+                  onClick={() => setPackages((rows) => [...rows, emptyPackage(creatorServices)])}>
             Add a package
           </Button>
         )}
       </Card>
 
-      <p className="text-xs text-ink-3">Campaigns outside events are not yet supported as a dedicated marketplace. Share your card directly with a business and agree terms together.</p>
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-edge-1 bg-surface-1 p-4">
         <div className="text-xs text-ink-3">
           <p className="font-semibold text-ink-1">Payment stays direct.</p>
@@ -295,11 +323,15 @@ export default function RateCardPage() {
         <Button onClick={save} loading={saving} icon={CheckCircle2}>{isPublic ? "Save and publish" : "Save privately"}</Button>
       </div>
 
-      {publicUrl && (
+      {publicUrl && isPublic && (
         <p className="text-xs text-ink-4 text-center">
           <Link to={publicUrl} className="inline-flex items-center gap-1 text-brand-600 hover:underline" target="_blank" rel="noreferrer">
             Open your public card <ExternalLink size={11} />
           </Link>
+          <button type="button" className="ml-3 underline" onClick={async () => {
+            try { await navigator.clipboard.writeText(new URL(publicUrl, window.location.origin).href); toast.success("Public link copied"); }
+            catch { toast.error("Open your public card and copy its address to share."); }
+          }}>Copy share link</button>
           <span className="mx-1">·</span>
           <Link to="/events/desk" className="inline-flex items-center gap-1 hover:underline">
             Go to the event desk <ArrowRight size={11} />

@@ -5,7 +5,7 @@
 signed-in vendor, never from the body.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Dict, List, Literal, Optional
 from uuid import UUID
 
@@ -29,15 +29,25 @@ class ProofLinkIn(BaseModel):
 
 
 class ReachClaimIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     platform: str = Field(min_length=1, max_length=40)
     metric: str = Field(min_length=1, max_length=60)
     value: str = Field(min_length=1, max_length=40)
     note: str = Field(default="", max_length=200)
+    # Legacy claims without a date remain readable; never infer one from updated_at.
+    reported_on: Optional[date] = None
+
+    @field_validator("reported_on")
+    @classmethod
+    def not_future(cls, value):
+        from zoneinfo import ZoneInfo
+        if value and value > datetime.now(ZoneInfo("Africa/Nairobi")).date():
+            raise ValueError("Reporting date cannot be in the future")
+        return value
 
 
 class RateCardIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     headline: str = Field(min_length=2, max_length=200)
     summary: str = Field(default="", max_length=4000)
     event_categories: List[str] = Field(default_factory=list, max_length=12)
@@ -58,12 +68,19 @@ class RateCardIn(BaseModel):
         return cleaned
 
 
+class AddOnIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+    price_kes: int = Field(strict=True, ge=0, le=100_000_000)
+
+
 class PackageIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     id: Optional[UUID] = None
     name: str = Field(min_length=2, max_length=160)
     description: str = Field(default="", max_length=1000)
-    price_kes: int = Field(ge=0, le=100_000_000)
+    price_kes: int = Field(strict=True, ge=0, le=100_000_000)
+    add_ons: List[AddOnIn] = Field(default_factory=list, max_length=8)
     price_unit: str = Field(default="per_event", max_length=24)
     inclusions: List[str] = Field(default_factory=list, max_length=20)
     is_active: bool = True

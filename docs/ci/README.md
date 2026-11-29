@@ -1,13 +1,6 @@
 # CI
 
-The CI-only workflow is ready at `ci.yml` in this directory, with an identical
-working-tree copy at `.github/workflows/ci.yml`. It is **not active** until the
-latter is pushed by an account or token with workflow-file permission. Arena's
-GitHub App token was refused with `refusing to allow a GitHub App to create or
-update workflow .github/workflows/ci.yml without workflows permission`, so the
-copy must be installed from a permitted account/token. Once installed, it runs
-on every push, every pull request to `main`, and on `workflow_dispatch`. Edit
-both copies together.
+The CI-only workflow is prepared at `docs/ci/ci.yml`. This checkout has **no installed** `.github/workflows/ci.yml`. A repository administrator must install it with workflow-file permission and configure required checks. The template includes an isolated MCP SDK environment so the independent protocol drill runs as part of the backend suite.
 
 ## What it enforces
 
@@ -94,10 +87,9 @@ It cannot tell you whether *production* has been migrated. That needs the
 production database credential, which CI must not hold. See
 [`../briefs/production-migrations.md`](../briefs/production-migrations.md).
 
-## Verification record
+## Historical verification at `0083_merit`
 
-These are fresh local equivalents of the workflow's checks on this branch, not
-results copied from the older table that this document used to carry:
+These figures are from the earlier CI rehearsal, not the current candidate. See the [creator/GrabHub verification record](../creator-services-release.md#verification-record--local-29-november-2026) for tests at `0091_grabhub_pilot` and the six known base frontend failures.
 
 | check | result |
 |---|---|

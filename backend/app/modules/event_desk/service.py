@@ -22,6 +22,9 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.creators.models import CreatorProfile
+from app.modules.creators.service import profile_out, public_extras
+from app.services.profile_handles import resolve_alias
 from app.models.events import Event
 from app.models.notification import NotificationType
 from app.models.vendor import Vendor
@@ -58,7 +61,7 @@ def _vendor_public(vendor: Vendor) -> dict:
         "id": str(vendor.id),
         "handle": vendor.vendor_handle,
         "business_name": vendor.business_name,
-        "location": vendor.physical_location,
+        "location": None if vendor.hide_exact_location else vendor.physical_location,
         "account_kind": vendor.account_kind,
     }
 
@@ -96,6 +99,7 @@ def _package_out(package: RateCardPackage) -> dict:
         "price_kes": package.price_kes,
         "price_unit": package.price_unit,
         "inclusions": package.inclusions or [],
+        "add_ons": package.add_ons or [],
         "is_active": package.is_active,
         "sort_order": package.sort_order,
     }
@@ -131,6 +135,7 @@ def rate_card_out(card: Optional[VendorRateCard], packages: Iterable[RateCardPac
                 "metric": str(claim.get("metric", ""))[:60],
                 "value": str(claim.get("value", ""))[:40],
                 "note": str(claim.get("note", ""))[:200],
+                "reported_on": claim.get("reported_on"),
                 "source": "self_reported",
             }
             for claim in (card.reach_claims or [])
@@ -167,10 +172,15 @@ async def _card_and_packages(db: AsyncSession, vendor_id: UUID) -> tuple[Optiona
     return card, list(packages)
 
 
+async def lock_card_owner(db, vendor_id):
+    await db.execute(select(Vendor.id).where(Vendor.id == vendor_id).with_for_update())
+
+
 async def my_rate_card(db: AsyncSession, vendor: Vendor) -> dict:
     card, packages = await _card_and_packages(db, vendor.id)
     bookings = await _accepted_bookings(db, vendor.id)
-    return {"rate_card": rate_card_out(card, packages, vendor, accepted_bookings=bookings),
+    return {"creator_services": True, "creator_profile": profile_out(await db.get(CreatorProfile, vendor.id)),
+            "rate_card": rate_card_out(card, packages, vendor, accepted_bookings=bookings),
             "packages": [_package_out(p) for p in packages]}
 
 
@@ -178,13 +188,24 @@ async def public_rate_card(db: AsyncSession, handle: str) -> dict:
     vendor = (await db.execute(
         select(Vendor).where(func.lower(Vendor.vendor_handle) == (handle or "").strip().lower())
     )).scalar_one_or_none()
-    if vendor is None or vendor.fraud_suspended_at is not None:
+    if vendor is None:
+        canonical = await resolve_alias(db, handle)
+        if canonical:
+            vendor = await db.scalar(select(Vendor).where(Vendor.vendor_handle == canonical))
+    if vendor is None or vendor.fraud_suspended_at is not None or vendor.vendor_handle.startswith("closed_"):
         raise HTTPException(404, "Rate card not found")
     card, packages = await _card_and_packages(db, vendor.id)
     if card is None or not card.is_public:
         raise HTTPException(404, "Rate card not found")
-    return rate_card_out(card, packages, vendor, public=True,
-                         accepted_bookings=await _accepted_bookings(db, vendor.id))
+    result = rate_card_out(card, packages, vendor, public=True,
+                           accepted_bookings=await _accepted_bookings(db, vendor.id))
+    result.update(await public_extras(db, vendor))
+    profile = result.get("creator_profile") or {}
+    if vendor.hide_exact_location:
+        result["vendor"]["location"] = profile.get("city")
+    result["accepts_invitations"] = bool(profile.get("available") and profile.get("is_listed") and result["packages"]
+        and vendor.current_role.value != "dormant" and (vendor.public_page or {}).get("discoverable", True))
+    return result
 
 
 async def upsert_rate_card(db: AsyncSession, vendor: Vendor, data: RateCardIn) -> dict:
@@ -196,7 +217,7 @@ async def upsert_rate_card(db: AsyncSession, vendor: Vendor, data: RateCardIn) -
     card.summary = data.summary.strip()
     card.event_categories = data.event_categories
     card.proof_links = [item.model_dump() for item in data.proof_links]
-    card.reach_claims = [item.model_dump() for item in data.reach_claims]
+    card.reach_claims = [item.model_dump(mode="json") for item in data.reach_claims]
     card.is_public = data.is_public
     card.updated_at = now_utc()
     if not packages and data.event_categories:
@@ -233,6 +254,10 @@ async def replace_packages(db: AsyncSession, vendor: Vendor, data: PackagesIn) -
         package.description = item.description.strip()
         package.price_kes = item.price_kes
         package.price_unit = item.price_unit
+        if package.id in seen:
+            raise HTTPException(422, "Duplicate package id")
+        if "add_ons" in item.model_fields_set:
+            package.add_ons = [addon.model_dump() for addon in item.add_ons]
         package.inclusions = item.inclusions
         package.is_active = item.is_active
         package.sort_order = item.sort_order if item.sort_order else index

@@ -100,6 +100,19 @@ def validate_production_settings(settings: "Settings") -> None:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Default on when configured; these independent kill switches never grant member consent.
+    MCP_ENABLED: bool = True
+    MCP_ORIGIN: str = ""  # canonical HTTPS origin of the separately hosted MCP service
+    MCP_CLIENT_ID: str = ""
+    MCP_REDIRECT_URI: str = ""  # exact pre-registered ChatGPT callback
+    MCP_BRIDGE_SECRET: str = ""  # service-to-service only
+    TIKTOK_LINK_ENABLED: bool = True
+    TIKTOK_CLIENT_KEY: str = ""
+    TIKTOK_CLIENT_SECRET: str = ""
+    TIKTOK_REDIRECT_URI: str = ""
+    TIKTOK_TOKEN_KEYS: str = ""  # comma-separated Fernet keys, active key first
+    TIKTOK_STATS_APPROVED: bool = False
+
     # Optional paid vision provider; never expose the key to the browser.
     PHOTO_VISION_API_KEY: str = ""
     PHOTO_VISION_MODEL: str = "gpt-4o-mini"

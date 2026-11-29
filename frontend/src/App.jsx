@@ -72,6 +72,8 @@ const ReceiptLedgerPage = lazy(() => import("@/pages/receipts/ReceiptLedgerPage"
 const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
 const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
 const ReceiptRewardsPage = lazy(() => import("@/pages/town/ReceiptRewardsPage"));
+const GrabHubPage = lazy(() => import("@/pages/grabhub/GrabHubPage"));
+const GrabCounterCard = lazy(() => import("@/pages/grabhub/CounterCard"));
 const ReferralIndexPage = lazy(() => import("@/pages/town/ReferralIndexPage"));
 const ReferralShareLandingPage = lazy(() => import("@/pages/town/ReferralShareLandingPage"));
 const ScoutMarketplacePage = lazy(() => import("@/pages/town/ScoutMarketplacePage"));
@@ -143,8 +145,10 @@ const EventShareRedirect = lazy(() => import("@/pages/events/EventShareRedirect"
 const EventsPage = lazy(() => import("@/pages/events/EventsPage"));
 const EventHubPage = lazy(() => import("@/pages/events/EventHubPage"));
 const EventDeskPage = lazy(() => import("@/pages/events/EventDeskPage"));
+const CreatorDirectoryPage = lazy(() => import("@/pages/creators/CreatorDirectoryPage"));
 const CampaignMarketplacePage = lazy(() => import("@/pages/campaigns/CampaignMarketplacePage"));
 const RateCardPage = lazy(() => import("@/pages/events/RateCardPage"));
+const ChatGPTConsent = lazy(() => import("@/pages/creators/Connections").then((m) => ({ default: m.ChatGPTConsent })));
 const PublicRateCardPage = lazy(() => import("@/pages/events/PublicRateCardPage"));
 const POSBridge = lazy(() => import("@/pages/pos/POSBridge"));
 const Analytics = lazy(() => import("@/pages/analytics/Analytics"));
@@ -184,7 +188,7 @@ function SessionProblem() {
 /** Gate: no token → /auth (remembering where to return); token but vendor not
     loaded yet → spinner; token but the profile call failed → the reason. */
 function RequireVendor({ children }) {
-  const { token, vendor, ready, authError } = useAuthStore();
+  const { token, vendor, ready, loading, authError } = useAuthStore();
   const location = useLocation();
   if (!token) {
     // Public portfolio data comes from a dedicated read-only endpoint.
@@ -192,7 +196,9 @@ function RequireVendor({ children }) {
     if (shared) return children;
     return <Navigate to="/auth" replace state={{ from: location.pathname + location.search }} />;
   }
-  if (!ready) return <PageSpinner label="Entering the network…" />;
+  // During login the token arrives before the profile. Keep the original
+  // campaign/deep link instead of bouncing to /auth a second time.
+  if (!ready || (loading && !vendor)) return <PageSpinner label="Entering the network…" />;
   if (!vendor) return authError ? <SessionProblem /> : <Navigate to="/auth" replace />;
   return children;
 }
@@ -305,6 +311,7 @@ function AppRoutes() {
       {/* A referral link is shared in WhatsApp and must open before sign-up.
           The page stores the code, then sends the visitor through auth with
           `state.from` pointing back at the claim. */}
+      <Route path="/grabhub/r/:code" element={<GrabCounterCard />} />
       <Route path="/r/:code" element={<ReferralLandingPage />} />
       <Route path="/referral-index/go/:code" element={<ReferralShareLandingPage />} />
       {/* Dev-only living spec for the redesign. See pages/preview/PreviewPage. */}
@@ -387,6 +394,9 @@ function AppRoutes() {
           <Route path="/home" element={<TodayPage />} />
           <Route path="/regions" element={<RegionsPage />} />
           <Route path="/market-opportunities" element={<MarketOpportunitiesPage />} />
+          <Route path="/connections/chatgpt" element={<ChatGPTConsent />} />
+          <Route path="/creator-hub" element={<RateCardPage />} />
+          <Route path="/creators" element={<CreatorDirectoryPage />} />
           <Route path="/campaigns" element={<CampaignMarketplacePage />} />
           {/* Shareable smart-category doors. The section sets a default query;
               /discover/favorites is local-only and has no server feed. */}
@@ -395,6 +405,7 @@ function AppRoutes() {
           <Route path="/discover/:section" element={<DiscoverSectionPage />} />
           <Route path="/receipts" element={<ReceiptLedgerPage />} />
           <Route path="/receipt-rewards" element={<ReceiptRewardsPage />} />
+          <Route path="/grabhub" element={<GrabHubPage />} />
           <Route path="/referrals" element={<ReferralsPage />} />
           <Route path="/referral-index" element={<ReferralIndexPage />} />
           <Route path="/scout" element={<ScoutMarketplacePage />} />

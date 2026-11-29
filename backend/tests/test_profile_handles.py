@@ -19,7 +19,11 @@ async def test_handle_rename_redirect_cooldown_and_reserved(client):
     assert response.status_code == 301 and response.headers['location'] == '/p/'+new
     card = await client.get('/p/'+old,headers=ua,follow_redirects=True)
     assert card.status_code == 200 and 'property="og:title"' in card.text
-    assert (await client.get('/api/profiles/'+old)).json() == {'redirect_to':new}
+    # The public JSON endpoint redirects just like the shared HTML page; a
+    # client following the Location should receive the canonical portfolio.
+    alias = await client.get('/api/profiles/'+old, follow_redirects=False)
+    assert alias.status_code == 301 and alias.headers['location'] == '/api/profiles/'+new
+    assert (await client.get(alias.headers['location'])).json()['vendor_handle'] == new
     assert (await client.patch('/api/profile/handle',headers=auth,json={'new_handle':'second-name'})).status_code == 429
     async with async_session() as db:
         vendor=await db.get(Vendor,UUID(vid)); vendor.handle_changed_at=datetime.utcnow()-timedelta(days=31); await db.commit()
@@ -30,8 +34,9 @@ async def test_handle_rename_redirect_cooldown_and_reserved(client):
     async with async_session() as db:
         vendor=await db.get(Vendor,UUID(vid)); vendor.handle_changed_at=datetime.utcnow()-timedelta(days=31); await db.commit()
     assert (await client.patch('/api/profile/handle',headers=auth,json={'new_handle':new})).status_code == 200
-    assert (await client.get('/api/profiles/'+other)).json()['redirect_to']==new
-    assert (await client.get('/api/profiles/'+old)).json()['redirect_to']==new
+    for previous in (old, other):
+        redirect = await client.get('/api/profiles/'+previous, follow_redirects=False)
+        assert redirect.status_code == 301 and redirect.headers['location'] == '/api/profiles/'+new
 
 async def test_alias_cannot_be_taken_via_signup_or_other_account(client):
     auth, vid, old = await _register(client, 'alias')

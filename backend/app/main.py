@@ -17,6 +17,7 @@ from app.config import settings, validate_production_settings
 from app.database import async_session, engine, init_db
 from app.middleware.metrics import MetricsMiddleware
 from app.middleware.rate_limiter import RateLimitMiddleware, configure_backend
+from app.middleware.creator_privacy import OAuthAccessLogFilter, PrivateCreatorResponses
 from app.middleware.vendor_only import VendorOnlyMiddleware
 from app.modules.billing import router as billing_routes
 from app.modules.brief import router as brief_routes
@@ -122,6 +123,9 @@ from app.services.psp_client import PSPError
 logging.basicConfig(level=logging.DEBUG if settings.DEBUG else logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("brief")
+
+
+logging.getLogger("uvicorn.access").addFilter(OAuthAccessLogFilter())
 
 
 def _safe_error(exc: BaseException) -> str:
@@ -257,6 +261,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Outside the auth gate and limiter, so their error responses are private too.
+app.add_middleware(PrivateCreatorResponses)
 
 # All routes
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
@@ -678,6 +685,14 @@ async def payments_unavailable(request, exc):  # pragma: no cover - config depen
     )
 
 
+from app.modules.grabhub.router import router as grabhub_router  # noqa: E402
+app.include_router(grabhub_router, prefix="/api/grabhub", tags=["GrabHub merchant pilot"])
+from app.modules.chatgpt.router import router as chatgpt_connections  # noqa: E402
+app.include_router(chatgpt_connections, prefix="/api/chatgpt", tags=["ChatGPT connection"])
+from app.modules.social_connections.router import router as tiktok_links  # noqa: E402
+app.include_router(tiktok_links, prefix="/api/social-connections/tiktok", tags=["Social account connections"])
+from app.modules.creators.router import router as creators_router  # noqa: E402
+app.include_router(creators_router, prefix="/api/creators", tags=["Creator services"])
 from app.modules.campaigns.router import router as campaigns_router  # noqa: E402
 app.include_router(campaigns_router, prefix="/api/campaigns", tags=["Marketing campaigns"])
 

@@ -10,9 +10,9 @@ This README describes the application as it is built today. It was previously
 documents describing a fifth product called "Byway" that no longer exists. Those
 are gone.
 
-> **Before you run this:** the production database is 26 migrations behind the
-> code. Read [`docs/briefs/production-migrations.md`](docs/briefs/production-migrations.md)
-> before deploying anything that touches a feature added after migration `0057`.
+> **Creator services and GrabHub rollout:** the production DB was read at `0087_marketing_campaigns` on 29 November 2026; this candidate's head is `0091_grabhub_pilot`. It has not been deployed. See the [creator services release checklist](docs/creator-services-release.md) for migration order, access checks, QA and separate integration gates. [Older migration history](docs/briefs/production-migrations.md) is dated, not a live DB check.
+
+**GrabHub (Kenya pilot):** In **You → GrabHub** (`/grabhub`), publish a KES counter offer and reward a creator or scout for a paid sale or first paying customer. The buyer needs no account. Private results are merchant-reported, not bank-verified; clicks and enquiries never count. See the [pilot offer, economics and acceptance test](docs/grabhub-kenya-pilot.md). TikTok linking and read-only ChatGPT access now default on **when configured**; neither is needed for GrabHub, and neither grants access without consent.
 
 ---
 
@@ -28,7 +28,7 @@ Five destinations, and everything else is a row inside one of them.
 | **Inbox** | `/inbox` | What is waiting on me |
 | **You** | `/you` | My page, my rank, my identity |
 
-The full sitemap is `frontend/src/App.jsx` (138 routes). The five destinations
+The full sitemap is `frontend/src/App.jsx`. The five destinations
 are declared in `frontend/src/config/navigation.js`, which is the single source
 of truth for navigation. Old URLs still resolve — a link in a WhatsApp thread
 must keep working — but only five are *navigation*.
@@ -55,10 +55,11 @@ the build if one does not.
 
 ```
 backend/            FastAPI application
-  app/routes/       older route modules (43 files)
-  app/modules/      newer feature modules (48 packages)
-  alembic/versions/ 83 migrations, single head
-  tests/            89 test files, 1071 tests
+  app/routes/       older route modules
+  app/modules/      domain feature modules
+  alembic/versions/ ordered migrations, single head
+  tests/            API, isolation and migration checks
+mcp_service/        separate, opt-in Streamable HTTP/OAuth service
 frontend/           React + Vite single-page app
   src/pages/        route-level screens
   src/components/   shared UI
@@ -122,12 +123,11 @@ Environment variables that matter:
 ### Tests
 
 ```bash
-cd frontend && npx vitest run
-cd backend  && python -m pytest -q     # 1071 tests
+(cd frontend && npx vitest run)
+(cd backend && python -m pytest -q)
 ```
 
-One backend test, `tests/test_smoke.py::test_full_loop`, fails on a clean
-checkout. It is a pre-existing failure and not a signal about your change.
+For the creator browser and independent OAuth checks (including the SDK environment), see [release gates](docs/creator-services-release.md#reproduce-the-release-gates-locally).
 
 ---
 
@@ -136,14 +136,10 @@ checkout. It is a pre-existing failure and not a signal about your change.
 ```bash
 cd backend
 alembic current    # what this database has
-alembic heads      # must print exactly one: 0083_merit
+alembic heads      # must print exactly one revision
 ```
 
-**Migrations are applied by hand.** `RUN_MIGRATIONS` is `false` in production.
-Before applying any, read
-[`docs/briefs/production-migrations.md`](docs/briefs/production-migrations.md) —
-it lists what each unapplied revision enables and the safe order to apply them
-(one at a time, never `upgrade head`).
+Use one authorised migrator and verify the actual runtime settings. Follow the [migration-first rollout](docs/creator-services-release.md#migration-first-rollout); the container entrypoint and app startup are separate migration switches.
 
 Features whose tables are missing report `503` with the migration named, rather
 than crashing. See `backend/app/modules/merit/router.py`.
@@ -152,19 +148,14 @@ than crashing. See `backend/app/modules/merit/router.py`.
 
 ## Deployment
 
-Production is a Vercel project with two services (`vercel.json`): FastAPI at
-`backend/app/main.py` for `/api/*` and `/static/*`, and the Vite SPA for
-everything else with a history-API rewrite. The database is Supabase PostgreSQL.
-
-Deployment protection (SSO) is enabled on the production aliases, so the running
-app is not publicly reachable.
+Railway can serve the API and built SPA together. The Vercel project has two services (`vercel.json`): FastAPI for `/api/*` and `/static/*`, and Vite for the SPA. Both configurations exist; a green build does not establish which origin members use. See the [dated production baseline and public-access checks](docs/creator-services-release.md#observed-production-baseline-read-only) before rollout.
 
 ---
 
 ## CI
 
-The CI-only workflow is prepared at `docs/ci/ci.yml`, with an identical copy
-ready at `.github/workflows/ci.yml`. Installing the latter needs a GitHub
+The CI-only workflow is prepared at `docs/ci/ci.yml`, but is not installed
+at `.github/workflows/ci.yml` in this checkout. Installing it needs a GitHub
 account/token with workflow-file permission; Arena's current GitHub App was
 refused that push. See [`docs/ci/README.md`](docs/ci/README.md) for activation
 and required status checks. Once installed, on every push and pull request to
