@@ -61,6 +61,7 @@ import { NOTIFICATION_ROUTES } from "@/config/constants";
 export function destinationFor(item) {
   const d = item.data || {};
   if (d.market_lock_cluster_id || (d.window_id && d.zone_id)) return "/locks";
+  if (d.brand_campaign_id) return `/campaigns?campaign=${encodeURIComponent(d.brand_campaign_id)}`;
   if (d.room_id) return `/chat?room=${d.room_id}`;
   if (d.support_case) return "/orders?support=1";
   if (d.movement_id) return `/orders/${d.movement_id}`;

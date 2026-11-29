@@ -1368,7 +1368,15 @@ export const marketOpportunitiesAPI = {
   close: (id) => api.delete(`/market-opportunities/${id}`),
 };
 
+export const creatorsAPI = {
+  discover: (params) => api.get("/creators", { params: noEmpty(params) }),
+};
+
 export const campaignsAPI = {
+  myInvitations: () => api.get("/campaigns/my-invitations"),
+  invite: (id, handle) => api.post(`/campaigns/${encodeURIComponent(id)}/invitations`, { handle }),
+  revise: (id, oid, body) => api.put(`/campaigns/${encodeURIComponent(id)}/offers/${encodeURIComponent(oid)}`, body),
+  review: (id, oid, action, body) => api.post(`/campaigns/${encodeURIComponent(id)}/offers/${encodeURIComponent(oid)}/${action}`, body),
   browse: (offset = 0) => api.get("/campaigns", { params: { offset } }),
   myOffers: () => api.get("/campaigns/my-offers"),
   detail: (id) => api.get(`/campaigns/${encodeURIComponent(id)}`),

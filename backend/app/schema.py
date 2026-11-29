@@ -66,6 +66,10 @@ CRITICAL_TABLES = (
     "stock_items",
     "media_objects",
     "market_observations",
+    "vendor_rate_cards", "rate_card_packages", "creator_profiles", "marketing_campaigns",
+    "marketing_campaign_offers", "campaign_invitations", "creator_bookings",
+    "creator_tiktok_links", "creator_tiktok_states", "creator_mcp_grants",
+    "grabhub_offers", "grabhub_links", "grabhub_results",
 )
 
 
@@ -245,6 +249,10 @@ async def report() -> dict:
     }
 
 
+# A duplicate table/column is never evidence that all permissions, constraints
+# and backfills in these revisions were applied. Stop for a migration review.
+NO_DUPLICATE_STAMP = frozenset({"0088_creator_services", "0089_creator_connections", "0090_creator_api_privacy", "0091_grabhub_pilot"})
+
 DUPLICATE_MARKERS = (
     "already exists",
     "DuplicateTable",
@@ -321,7 +329,7 @@ def _upgrade_sync() -> dict:
                 command.upgrade(cfg, revision)
                 applied.append(revision)
             except Exception as exc:
-                if not _is_duplicate(exc):
+                if revision in NO_DUPLICATE_STAMP or not _is_duplicate(exc):
                     raise
                 command.stamp(cfg, revision)
                 stamped.append(revision)

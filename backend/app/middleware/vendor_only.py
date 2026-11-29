@@ -36,6 +36,8 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         "/api/offerings/of/",
                         # A published event-vendor rate card: public read, GET only.
                         "/api/event-desk/public/rate-cards/",
+                        # The counter offer is public. The merchant ledger is never public.
+                        "/api/grabhub/public/",
                         # The public Page (/page/:handle): one read per business, no account.
                         "/api/professional/page/",
                         # A business's trust card, ticker and endorsements: published
@@ -82,7 +84,7 @@ OFFICE_OPEN_POST = ("/api/office/links/accept",)
 class VendorOnlyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
-        public_read = (request.method == "GET" and path.startswith(PUBLIC_READ_PREFIXES)) or (request.method == "HEAD" and path.startswith("/api/og/events/"))
+        public_read = (request.method == "GET" and (path.startswith(PUBLIC_READ_PREFIXES) or path == "/api/social-connections/tiktok/callback")) or (request.method == "HEAD" and path.startswith("/api/og/events/"))
         office_link = request.method == "POST" and (path in OFFICE_OPEN_POST or (path.startswith("/api/spotted-deals/") and path.endswith("/opt-out")))
         if path.startswith("/api/") and not path.startswith(OPEN_PREFIXES) and not public_read \
                 and not office_link and request.method != "OPTIONS":

@@ -802,6 +802,10 @@ async def close_my_account(
     A closed account cannot sign in: the password hash is replaced with a value
     that can never match.
     """
+    from app.modules.chatgpt.models import MCPGrant
+    from app.modules.social_connections.service import owner_lock, unlink_locked
+    from sqlalchemy import delete
+    vendor = await owner_lock(db, vendor.id)
     expected = (vendor.vendor_handle or "").strip().lower()
     if (data.confirmation or "").strip().lower().lstrip("@") != expected:
         raise HTTPException(
@@ -812,6 +816,10 @@ async def close_my_account(
     from app.models.stock import StockItem
     from app.modules.standing.models import BusinessClaim, ClaimStatus
 
+    # Do not leave encrypted provider credentials or a renewable assistant grant
+    # on a retained ledger identity. External revocation is best effort.
+    await unlink_locked(db, vendor)
+    await db.execute(delete(MCPGrant).where(MCPGrant.vendor_id == vendor.id))
     retired = f"closed_{uuid.uuid4().hex[:12]}"
     vendor.vendor_handle = retired
     vendor.business_name = "Closed account"

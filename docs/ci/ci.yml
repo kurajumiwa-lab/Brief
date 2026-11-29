@@ -96,6 +96,12 @@ jobs:
       - name: Install
         run: pip install -r requirements-dev.txt
 
+      - name: Install the independent MCP test runtime
+        run: |
+          python -m venv "$RUNNER_TEMP/mcp-qa"
+          "$RUNNER_TEMP/mcp-qa/bin/pip" install -r ../mcp_service/requirements.txt
+          echo "BRIEF_MCP_PYTHON=$RUNNER_TEMP/mcp-qa/bin/python" >> "$GITHUB_ENV"
+
       # Cheapest possible signal: a module that does not import is a broken
       # deployment. Runs before the suite so the failure is unambiguous.
       - name: Compile check

@@ -17,7 +17,6 @@ import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router
  */
 
 const ok = (data) => Promise.resolve({ data });
-const noopAsync = () => Promise.resolve();
 
 vi.mock("@/lib/api", () => ({
   apiError: (_e, fallback) => fallback,
@@ -146,4 +145,11 @@ describe("the Inbox never claims to be empty when it failed to load", () => {
     expect(await screen.findByTestId("inbox-notifications-error")).toBeInTheDocument();
     expect(screen.queryByTestId("inbox-notifications-empty")).toBeNull();
   });
+});
+
+
+it("opens the invited brand campaign, not a similarly named referral campaign", async () => {
+  const { destinationFor } = await import("@/pages/inbox/InboxPage");
+  expect(destinationFor({ type: "system", data: { brand_campaign_id: "abc" } })).toBe("/campaigns?campaign=abc");
+  expect(destinationFor({ type: "system", data: { referral_id: "def", campaign_id: "abc" } })).not.toMatch(/^\/campaigns/);
 });

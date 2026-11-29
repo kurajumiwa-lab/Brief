@@ -36,6 +36,7 @@ async def my_rate_card(vendor: Vendor = Depends(get_current_vendor), db: AsyncSe
 @router.put("/rate-card")
 async def save_rate_card(data: RateCardIn, vendor: Vendor = Depends(get_current_vendor),
                          db: AsyncSession = Depends(get_db)):
+    await service.lock_card_owner(db, vendor.id)
     result = await service.upsert_rate_card(db, vendor, data)
     await db.commit()
     return {"message": "Rate card saved", "rate_card": result}
@@ -44,6 +45,7 @@ async def save_rate_card(data: RateCardIn, vendor: Vendor = Depends(get_current_
 @router.put("/rate-card/packages")
 async def save_packages(data: PackagesIn, vendor: Vendor = Depends(get_current_vendor),
                         db: AsyncSession = Depends(get_db)):
+    await service.lock_card_owner(db, vendor.id)
     result = await service.replace_packages(db, vendor, data)
     await db.commit()
     return {"message": "Packages saved", "rate_card": result}

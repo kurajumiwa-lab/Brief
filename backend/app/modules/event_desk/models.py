@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.database import Base
 
 
-RATE_UNITS = ("per_event", "per_day", "per_person", "per_hour", "per_item", "custom")
+RATE_UNITS = ("per_event", "per_day", "per_person", "per_hour", "per_item", "custom", "per_package")
 REQUEST_STATUSES = ("open", "closed", "awarded", "cancelled")
 QUOTE_STATUSES = ("submitted", "shortlisted", "accepted", "declined", "withdrawn")
 PAYERS = ("organizer", "vendor", "split", "undecided")
@@ -70,9 +70,10 @@ class RateCardPackage(Base):
                           nullable=False)
     name = Column(String(160), nullable=False)
     description = Column(Text, nullable=False, default="")
-    price_kes = Column(Integer, nullable=False, default=0)
+    price_kes = Column(Integer, nullable=False)
     price_unit = Column(String(24), nullable=False, default="per_event")
     inclusions = Column(JSONB, nullable=False, default=list)
+    add_ons = Column(JSONB, nullable=False, default=list, server_default="[]")
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

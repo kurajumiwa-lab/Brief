@@ -1,0 +1,2 @@
+# Separate process/virtualenv: do not install this SDK over the core API pins.
+mcp==1.30.0

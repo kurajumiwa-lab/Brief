@@ -36,6 +36,18 @@ services:
       REDIS_URL: redis://redis:6379/0
       AUTO_CREATE_TABLES: "false"
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      # API only: no provider credentials in the browser or the scheduler.
+      TIKTOK_LINK_ENABLED: "${TIKTOK_LINK_ENABLED:-true}"
+      TIKTOK_CLIENT_KEY: "${TIKTOK_CLIENT_KEY:-}"
+      TIKTOK_CLIENT_SECRET: "${TIKTOK_CLIENT_SECRET:-}"
+      TIKTOK_REDIRECT_URI: "${TIKTOK_REDIRECT_URI:-}"
+      TIKTOK_TOKEN_KEYS: "${TIKTOK_TOKEN_KEYS:-}"
+      TIKTOK_STATS_APPROVED: "${TIKTOK_STATS_APPROVED:-false}"
+      MCP_ENABLED: "${MCP_ENABLED:-true}"
+      MCP_ORIGIN: "${MCP_ORIGIN:-}"
+      MCP_CLIENT_ID: "${MCP_CLIENT_ID:-}"
+      MCP_REDIRECT_URI: "${MCP_REDIRECT_URI:-}"
+      MCP_BRIDGE_SECRET: "${MCP_BRIDGE_SECRET:-}"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
       POS_SYNC_INTERVAL: ${POS_SYNC_INTERVAL:-300}
     depends_on:

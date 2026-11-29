@@ -34,3 +34,6 @@ pos-data/
 
 # Migration SQL generated for an apply run (throwaway, contains no secrets)
 .migration-run/
+
+# Private, environment-specific operator observations do not belong in public Git history.
+/.operator-notes/

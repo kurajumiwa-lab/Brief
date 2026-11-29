@@ -8,6 +8,7 @@ const auth = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
   myRateCard: vi.fn(),
+  saveWorkspace: vi.fn(),
   saveRateCard: vi.fn(),
   savePackages: vi.fn(),
   publicRateCard: vi.fn(),
@@ -143,6 +144,30 @@ describe("Event vendor desk", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     await waitFor(() => expect(mocks.savePackages).toHaveBeenCalledTimes(2));
     expect(mocks.savePackages.mock.calls[1][0][0].id).toBe("new-id");
+  });
+
+  it("publishes the creator profile, priced add-ons and packages in one write after the API advertises support", async () => {
+    mocks.myRateCard.mockResolvedValue({ data: { rate_card: null, creator_services: true } });
+    mocks.saveWorkspace.mockResolvedValue({ data: { rate_card: card } });
+    render(<MemoryRouter><RateCardPage /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText("Headline"), { target: { value: "Recipe films" } });
+    fireEvent.change(screen.getByLabelText("City or base"), { target: { value: "Nairobi" } });
+    fireEvent.change(screen.getByLabelText(/Niches/), { target: { value: "Food, travel" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /List my public card/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a package" }));
+    fireEvent.change(screen.getByLabelText("Package name"), { target: { value: "Reel" } });
+    fireEvent.change(screen.getByLabelText("Price (KES)"), { target: { value: "8000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add an extra" }));
+    fireEvent.change(screen.getByLabelText("Add-on name"), { target: { value: "Subtitles" } });
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(mocks.saveWorkspace).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Add-on price (KES)"), { target: { value: "500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(mocks.saveWorkspace).toHaveBeenCalledOnce());
+    expect(mocks.saveWorkspace.mock.calls[0][0]).toMatchObject({ profile: { is_listed: true, city: "Nairobi", niches: ["food", "travel"] },
+      packages: [{ name: "Reel", price_kes: 8000, add_ons: [{ name: "Subtitles", price_kes: 500 }] }] });
+    expect(mocks.saveRateCard).not.toHaveBeenCalled();
+    expect(mocks.savePackages).not.toHaveBeenCalled();
   });
 
   it("answers an open request with a quote", async () => {

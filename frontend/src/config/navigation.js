@@ -172,7 +172,7 @@ const INBOX_ROOTS = [
 const YOU_ROOTS = [
   "/you", "/me", "/workspace", "/stock", "/analytics", "/pos", "/brief", "/passport", "/growth",
   "/billing", "/enterprise", "/governance", "/ops", "/membership", "/office",
-  "/referrals", "/referral-index", "/merchant", "/receipt-rewards",
+  "/grabhub", "/referrals", "/referral-index", "/merchant", "/receipt-rewards",
   "/more", "/settings", "/legal", "/storefront", "/desk", "/today",
 ];
 
@@ -326,6 +326,7 @@ export const SETTINGS_GROUPS = [
       { to: "/locks", label: "Market locks", icon: ShoppingCart },
       { to: "/tasks", label: "Tasks", icon: ListChecks },
       { to: "/referrals", label: "Referral network", icon: Users },
+      { to: "/grabhub", label: "GrabHub · paid referrals", icon: Store },
       { to: "/referral-index", label: "Referrals", icon: Users },
       { to: "/receipt-rewards", label: "Receipt rewards", icon: Receipt },
       { to: "/scout", label: "Scout work", icon: ListChecks },

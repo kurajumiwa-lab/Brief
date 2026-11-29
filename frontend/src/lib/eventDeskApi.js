@@ -8,6 +8,7 @@ const noEmpty = (value) =>
  * a booking and opens contact details. No endpoint here moves money.
  */
 export const eventDeskAPI = {
+  saveWorkspace: (body) => api.put("/creators/workspace", body),
   myRateCard: () => api.get("/event-desk/rate-card"),
   saveRateCard: (data) => api.put("/event-desk/rate-card", data),
   savePackages: (packages) => api.put("/event-desk/rate-card/packages", { packages }),
