@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
+import SalesTools from "@/components/workspace/SalesTools";
 import { ClaimBadge, RankChip } from "@/components/identity/Rank";
 import { CAPABILITIES, CLAIM_STATUS, INTENTS, RANKS, canSellGoods, pagePath } from "@/config/identity";
 import { pageAddress } from "@/lib/pageShare";
@@ -141,6 +142,8 @@ export default function YouView({
           </dl>
         </div>
       </header>
+
+      <SalesTools />
 
       {/* 02. Your standing */}
       {rank && (
@@ -323,15 +326,6 @@ export default function YouView({
             <ArrowUpRight size={14} className="shrink-0 text-ink-4" aria-hidden="true" />
           </Link>
         )}
-
-        <Link to="/creator-hub" className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-edge-1 bg-[#F5F4EF] px-3.5 py-2.5 hover:border-edge-2 dark:bg-surface-0">
-          <span><span className="block text-xs font-bold text-ink-1">Creator Hub · Service &amp; creator rate card</span><span className="mt-0.5 block text-micro text-ink-3">Share packages, prices and examples of your work.</span></span>
-          <ArrowUpRight size={14} className="shrink-0 text-ink-4" aria-hidden="true" />
-        </Link>
-
-        <Link to="/campaigns" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300">Brand Campaigns <ArrowUpRight size={14} /></Link>
-
-        <Link to="/grabhub" className="mt-2 block text-xs font-semibold underline">GrabHub · sales and first paying customers</Link>
 
         {!selling && (
           <p className="mt-3 rounded-2xl bg-[#F5F4EF] px-3.5 py-2.5 text-2xs leading-relaxed text-ink-3 dark:bg-surface-0">

@@ -18,6 +18,23 @@ describe("marketing marketplace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send offer" }));
     await waitFor(() => expect(campaignsAPI.offer).toHaveBeenCalledWith("c1", { message: "Two edited videos", price_kes: 4500 }));
   });
+  it("lands the business publishing shortcut on the editor after the board loads", async () => {
+    render(<MemoryRouter initialEntries={["/campaigns#campaign-editor"]}><CampaignMarketplacePage /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Post a campaign" })).toHaveFocus();
+    expect(campaignsAPI.create).not.toHaveBeenCalled();
+  });
+
+  it("waits for the cold-start splash to release focus on a bookmarked editor", async () => {
+    render(<MemoryRouter initialEntries={["/campaigns#campaign-editor"]}>
+      <div inert=""><CampaignMarketplacePage /></div>
+    </MemoryRouter>);
+    const heading = await screen.findByRole("heading", { name: "Post a campaign", hidden: true });
+    expect(heading).not.toHaveFocus();
+    heading.closest("[inert]").removeAttribute("inert");
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(campaignsAPI.create).not.toHaveBeenCalled();
+  });
+
   it("posts a campaign only on explicit submit", async () => {
     campaignsAPI.create.mockResolvedValue({ data: { id: "c1" } });
     render(<MemoryRouter><CampaignMarketplacePage /></MemoryRouter>);

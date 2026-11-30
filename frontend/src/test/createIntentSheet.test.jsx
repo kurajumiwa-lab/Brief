@@ -140,6 +140,29 @@ describe("Create opens on a purpose, not on a form", () => {
     expect(screen.getByTestId("create-intent-confirmation")).toHaveTextContent(/publishing a rental/i);
   });
 
+  it("opens business editors outside the feed composer without publishing or clearing its draft", async () => {
+    const CreatePage = (await import("@/pages/create/CreatePage")).default;
+    useCreateStore.getState().setField("title", "Unfinished feed post");
+    mocks.outsideCreate.mockClear();
+    render(<MemoryRouter initialEntries={["/create"]}>
+      <Routes>
+        <Route path="/create" element={<CreatePage />} />
+        <Route path="/grabhub" element={<h1>Referral editor</h1>} />
+      </Routes>
+    </MemoryRouter>);
+    const publishing = screen.getByRole("navigation", { name: "Business publishing" });
+    expect(publishing.closest("details")).toBeNull();
+    const links = within(publishing);
+    expect(links.getByRole("link", { name: "Edit rate card" })).toHaveAttribute("href", "/creator-hub");
+    expect(links.getByRole("link", { name: "Write a campaign brief" })).toHaveAttribute("href", "/campaigns#campaign-editor");
+    const offer = links.getByRole("link", { name: "Publish a referral offer" });
+    expect(offer).toHaveAttribute("href", "/grabhub?tab=publish");
+    fireEvent.click(offer);
+    expect(screen.getByRole("heading", { name: "Referral editor" })).toBeVisible();
+    expect(useCreateStore.getState().draft.title).toBe("Unfinished feed post");
+    expect(mocks.outsideCreate).not.toHaveBeenCalled();
+  });
+
   it("offers one filled action from the purpose to the form", async () => {
     const CreatePage = (await import("@/pages/create/CreatePage")).default;
     renderAt("/create", <CreatePage />);

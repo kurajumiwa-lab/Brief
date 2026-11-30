@@ -1,6 +1,6 @@
 # Brand Campaigns
 
-A campaign hires a service provider. It does not create stock, reserve an event vendor, open a payment account or guarantee an audience. Campaigns use the normal member login. Creators publish their existing service card in **You → Creator Hub**; brands post briefs under **You → Brand Campaigns**.
+A campaign hires a service provider. It does not create stock, reserve an event vendor, open a payment account or guarantee an audience. Campaigns use the normal member login. On **Home → Quick actions**, **Creator Hub · Edit rate card** opens your service packages and **Brand Campaigns · Hire a creator** opens the campaign board. To write a brief directly, choose **Create → Business publishing → Write a campaign brief**. Both workspaces are also under **Profile → Sales and creator tools**.
 
 For a merchant paying per completed sale or first-time paying customer rather than for content, use [GrabHub](grabhub-kenya-pilot.md). A booking here never increments that pilot’s sales or acquisition totals.
 

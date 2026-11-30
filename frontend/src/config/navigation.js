@@ -4,7 +4,7 @@ import {
   Plus, MessagesSquare, ShieldCheck, Layers3, BarChart3, FileCheck, LayoutDashboard,
   Sparkles, Receipt, ShoppingBag, ShoppingCart, List, ListChecks, Inbox,
   ScanLine, Mail, Search, ClipboardCheck, Settings, BookOpen, HeartHandshake,
-  Ruler, KeyRound, SlidersHorizontal, FolderOpen, LockKeyhole, LifeBuoy, Bell,
+  Ruler, KeyRound, SlidersHorizontal, FolderOpen, LockKeyhole, LifeBuoy, Bell, Megaphone, Ticket,
 } from "lucide-react";
 import { BRIEF_LANDING_ENABLED, DESK_ENABLED, MAIL_ENABLED } from "@/config/flags";
 
@@ -51,6 +51,25 @@ export const PRIMARY_NAV = [
   { to: "/create", label: "Create", icon: Plus, action: true, area: "create" },
   { to: "/inbox", label: "Inbox", icon: Inbox, area: "inbox", badge: "activity" },
   { to: "/you", label: "Profile", icon: UserRound, area: "you" },
+];
+
+// Home opens a tool; Create opens its editor. `to` stays the canonical member
+// route for Profile, active tabs and the sign-in handoff. No click publishes.
+export const SALES_TOOLS = [
+  {
+    label: "Creator Hub", icon: FileCheck, to: "/creator-hub",
+    action: "Edit rate card", description: "Publish your service packages and share your rate card.",
+  },
+  {
+    label: "Brand Campaigns", icon: Megaphone, to: "/campaigns",
+    action: "Hire a creator", description: "Post a brief, invite a creator and confirm a booking.",
+    editor: { action: "Write a campaign brief", to: "/campaigns#campaign-editor" },
+  },
+  {
+    label: "GrabHub", icon: Ticket, to: "/grabhub",
+    action: "Find referral offers", description: "Publish an offer or get a referral code to share with a buyer.",
+    editor: { action: "Publish a referral offer", to: "/grabhub?tab=publish" },
+  },
 ];
 
 /** Kept as an alias for older imports. There is only one tab shape now. */
@@ -172,7 +191,7 @@ const INBOX_ROOTS = [
 const YOU_ROOTS = [
   "/you", "/me", "/workspace", "/stock", "/analytics", "/pos", "/brief", "/passport", "/growth",
   "/billing", "/enterprise", "/governance", "/ops", "/membership", "/office",
-  "/grabhub", "/referrals", "/referral-index", "/merchant", "/receipt-rewards",
+  ...SALES_TOOLS.map(({ to }) => to), "/referrals", "/referral-index", "/merchant", "/receipt-rewards",
   "/more", "/settings", "/legal", "/storefront", "/desk", "/today",
 ];
 

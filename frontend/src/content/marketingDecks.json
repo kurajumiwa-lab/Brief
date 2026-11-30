@@ -1,0 +1,158 @@
+[
+  {
+    "id": "by-the-metre",
+    "category": "article",
+    "title": "Selling fabric by the metre",
+    "summary": "Help a buyer judge a print without unrolling the whole bolt.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "By the metre",
+        "text": "A field guide to showing patterned fabric in a small shop.",
+        "note": "Give the buyer three views: the print from a distance, one repeat at scale, and the fabric falling over an edge. Each answers a different buying question."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Show the repeat",
+        "text": "Place a ruler beside one complete repeat. Photograph straight down.",
+        "note": "A close crop can make a small motif look enormous. Keep the ruler in the same plane as the cloth and say whether the repeat was measured across or along the roll."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Price the cut",
+        "text": "List the usable width, selling unit and smallest cut together.",
+        "note": "For example: “110 cm usable width; sold by the metre; half-metre cuts available.” Add your actual price and confirm the remaining length before promising an order."
+      }
+    ]
+  },
+  {
+    "id": "counter-card",
+    "category": "spec",
+    "title": "A5 counter card",
+    "summary": "An example print specification for a freestanding shop counter card.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "The A5 counter card",
+        "text": "Example specification for a portrait card that can be read at the till.",
+        "note": "This is a sample buying brief, not a product listing or print certificate. Ask your printer and stand supplier to confirm the finished size, stock and tolerances."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Size the artwork",
+        "text": "Trim: 148 × 210 mm. With 3 mm bleed on each edge: 154 × 216 mm.",
+        "note": "Keep important type inside the trim line. The bleed here is an example requirement; use the template supplied by the printer, not the edge of a screenshot."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Proof at the till",
+        "text": "Check one printed sample in its stand before approving the run.",
+        "note": "Read the price and offer terms at arm’s length, check glare under the shop lights, and confirm the stand does not cover the bottom line."
+      }
+    ]
+  },
+  {
+    "id": "brief-to-booking",
+    "category": "feature",
+    "title": "From brief to booking",
+    "summary": "How a brand and a creator agree on one piece of work.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "Brief to booking",
+        "text": "Turn a marketing idea into a brief a creator can price.",
+        "note": "In Brand Campaigns, name the audience, deliverables, budget in KES and deadline. A brief is visible to members: leave customer data and private negotiation details out."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Invite for the work",
+        "text": "Match the brief to a creator’s packages, not just their audience size.",
+        "note": "Open the brief, find a creator, read their card and choose whether to invite them. An invitation is not an agreement; the creator can propose a price and scope."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Confirm the terms",
+        "text": "Review the displayed offer version before confirming the booking.",
+        "note": "Check the agreed scope, price and deadline together. Confirmation records the booking for both parties. It does not collect payment or put money in escrow."
+      }
+    ]
+  },
+  {
+    "id": "repair-in-focus",
+    "category": "article",
+    "title": "A repair story in three frames",
+    "summary": "Explain a service job without exposing the customer or their address.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "A repair in focus",
+        "text": "Three photographs can explain a service more clearly than a slogan.",
+        "note": "With the customer’s permission, photograph the item before the job, one useful detail and the finished result. Keep faces, addresses, serial numbers and receipts out of frame."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Keep the view",
+        "text": "Use the same angle and distance for the before and after frames.",
+        "note": "A consistent crop lets the work speak for itself. Put a one-line caption under each photograph stating what changed, rather than making an unverifiable performance claim."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Name the scope",
+        "text": "Close with what was included and what the next customer should ask.",
+        "note": "Separate the photographed job from the offer you can repeat. Say whether inspection, parts, travel or follow-up would be quoted separately."
+      }
+    ]
+  },
+  {
+    "id": "market-tote",
+    "category": "spec",
+    "title": "Cotton market tote",
+    "summary": "A sample specification for comparing quotes on a reusable bag.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "The market tote",
+        "text": "Example buying brief for a printed cotton carry bag.",
+        "note": "Use this deck as a quotation checklist. The proposed measurements are illustrative: they describe the sample you want made, not a certified load capacity or an item currently for sale."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Measure it flat",
+        "text": "Sample body: 38 × 42 cm. Gusset: 10 cm. State dimensions before ordering.",
+        "note": "Ask the supplier to measure the finished sample, not the unsewn panel. Specify how handle drop is measured and record any agreed tolerance in the order."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Approve a sample",
+        "text": "Confirm fabric weight, print area and stitching on one finished bag.",
+        "note": "Compare quotations on the same material and quantity. Keep the approved sample with the order so colour, handle length and artwork position have a reference."
+      }
+    ]
+  },
+  {
+    "id": "paid-referral",
+    "category": "feature",
+    "title": "A referral at the counter",
+    "summary": "Follow one example from a shared offer to a paid result.",
+    "slides": [
+      {
+        "image": "slide-1.webp",
+        "title": "At the counter",
+        "text": "A referral is useful when a buyer completes the purchase.",
+        "note": "In this example a salon offers a KES 800 service and a KES 80 first-customer reward. Those are example terms, not a live offer or a promise of earnings."
+      },
+      {
+        "image": "slide-2.webp",
+        "title": "Share the offer",
+        "text": "A referrer chooses an open offer and shares their own counter code.",
+        "note": "The buyer can open the public card without joining. They show the code before paying the merchant. A view, click or enquiry is not a paid result."
+      },
+      {
+        "image": "slide-3.webp",
+        "title": "Record the sale",
+        "text": "The merchant checks payment and records the order once.",
+        "note": "A first-customer offer also needs a first-purchase check against the shop’s records. Rewards shown in GrabHub are merchant-reported calculations; a refund reverses the net result."
+      }
+    ]
+  }
+]

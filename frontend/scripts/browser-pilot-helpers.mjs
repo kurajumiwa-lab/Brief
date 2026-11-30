@@ -42,11 +42,15 @@ async function session(kind, path) {
   await page.waitForFunction((p) => location.pathname + location.search === p, {}, path);
   return page;
 }
-async function button(page, name) {
-  const el = await page.waitForSelector(`::-p-aria([name="${name}"][role="button"])`);
+async function clickControl(page, name, role) {
+  const el = await page.waitForSelector(`::-p-aria([name="${name}"][role="${role}"])`);
+  // A control at the edge can be underneath the fixed mobile tabs. Scroll as
+  // a person would, then send a real click (not a synthetic form submission).
   await el.evaluate((b) => b.scrollIntoView({ block: "center", behavior: "instant" }));
   await el.click();
 }
+const button = (page, name) => clickControl(page, name, "button");
+const checkbox = (page, name) => clickControl(page, name, "checkbox");
 async function field(page, label, value) {
   const handle = await page.waitForFunction(
     (text) =>
@@ -78,4 +82,4 @@ async function checkWrite(page, path, click, status) {
   assert.equal(res.status(), status, `write ${path}: HTTP ${res.status()}`);
   return res.json();
 }
-export { browser, origin, run, session, button, field, waitText, checkWrite };
+export { browser, origin, run, session, button, checkbox, field, waitText, checkWrite };

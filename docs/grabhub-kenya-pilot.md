@@ -2,7 +2,7 @@
 
 **Merchant pitch:** “Set the price and the referral reward. A local creator or scout gives a buyer a code. Pay for a purchase you can find in your own book, not for the number of people who saw a post.”
 
-GrabHub is a feature in Wasta, not a delivery company or a new login. Open **You → GrabHub** (`/grabhub`). The pilot is built and tested locally. The prices below are editable examples, not market rates, a promise of sales, or evidence of Kenyan merchants’ willingness to pay.
+GrabHub is a feature in Wasta, not a delivery company or a new login. Open **Home → Quick actions → GrabHub · Find referral offers** (`/grabhub`), or use **Create → Business publishing → Publish a referral offer** (`/grabhub?tab=publish`). It is also under **Profile → Sales and creator tools**. The pilot is built and tested locally. The prices below are editable examples, not market rates, a promise of sales, or evidence of Kenyan merchants’ willingness to pay.
 
 ## Two offers to test
 

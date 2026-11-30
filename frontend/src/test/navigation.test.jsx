@@ -124,7 +124,8 @@ describe("v5 navigation map", () => {
 
   it("keeps the page, the workspace and the long tail under You", () => {
     for (const path of ["/you", "/you/page", "/you/identity", "/you/rank", "/me", "/stock",
-      "/analytics", "/pos", "/passport", "/growth", "/enterprise", "/office", "/more"]) {
+      "/analytics", "/pos", "/passport", "/growth", "/enterprise", "/office", "/more",
+      "/creator-hub", "/grabhub", "/campaigns"]) {
       expect(isYouPath(path), path).toBe(true);
       expect(isPrimaryActive(PRIMARY_NAV[4], path), path).toBe(true);
     }

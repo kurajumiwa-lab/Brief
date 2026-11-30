@@ -17,6 +17,7 @@ import { toast } from "@/components/ui/Toast";
 import RepeatWeeklyCard from "@/components/routines/RepeatWeeklyCard";
 import CorridorPriceHint from "@/components/prices/CorridorPriceHint";
 import CreateIntentSheet from "@/components/create/CreateIntentSheet";
+import { BusinessPublishingLinks } from "@/components/workspace/SalesTools";
 import { CREATE_TYPES, PRIMARY_POSTING_TYPES } from "@/config/navigation";
 import { INTENT_CONFIRMATIONS, intentForDraft } from "@/config/createIntents";
 import {
@@ -329,6 +330,8 @@ export default function CreatePage() {
           </button>
         )}
       </div>
+
+      <BusinessPublishingLinks />
 
       {/* ── 0. The other ways to publish ────────────────────────────────
           The purpose sheet above is the front door. These are the older

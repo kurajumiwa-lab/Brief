@@ -9,6 +9,7 @@ vi.mock("@/lib/receiptsApi", () => ({
   },
 }));
 
+import { marketOpportunitiesAPI } from "@/lib/api";
 import TodayView from "@/components/home/TodayView";
 import { rankFor } from "@/config/identity";
 import { REGION_BY_SLUG } from "@/config/regions";
@@ -61,6 +62,23 @@ function renderHome(overrides = {}) {
 }
 
 describe("Home as a command centre", () => {
+  it("keeps sales tools available when an upstream returns HTML instead of the market feed", async () => {
+    const list = vi.spyOn(marketOpportunitiesAPI, "list").mockResolvedValue({ data: "<!doctype html>" });
+    try {
+      renderHome();
+      expect(await screen.findByText(/Market watch is unavailable/)).toBeVisible();
+      const shortcuts = screen.getByRole("navigation", { name: "Quick actions" });
+      expect(shortcuts.closest("details")).toBeNull();
+      const tools = within(shortcuts);
+      expect(tools.getAllByRole("link")).toHaveLength(3);
+      expect(tools.getByRole("link", { name: /Creator Hub Edit rate card/ })).toHaveAttribute("href", "/creator-hub");
+      expect(tools.getByRole("link", { name: /Brand Campaigns Hire a creator/ })).toHaveAttribute("href", "/campaigns");
+      expect(tools.getByRole("link", { name: /GrabHub Find referral offers/ })).toHaveAttribute("href", "/grabhub");
+    } finally {
+      list.mockRestore();
+    }
+  });
+
   it("merges page and home office into one identity strip with a WhatsApp share", () => {
     renderHome();
     const strip = screen.getByTestId("identity-strip");
