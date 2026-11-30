@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import {
-  ArrowRight, AtSign, Building2, ChevronDown, Hammer, Home, Lock, Mail,
-  MapPin, Phone, Receipt, Shield, Store, UserRound,
+  ArrowRight, AtSign, Home, Lock, Mail, Phone, Receipt, Shield, UserRound,
 } from "lucide-react";
 import Input from "@/components/ui/Input";
-import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
 import { LogoMark } from "@/components/layout/Logo";
 import { BRAND } from "@/config/brand";
 import { useAuthStore } from "@/stores/authStore";
 import { apiError } from "@/lib/api";
-import { ACCOUNT_KINDS } from "@/lib/inference";
-import { slugify, splitList, cn } from "@/lib/utils";
+import { SALES_TOOLS } from "@/config/navigation";
+import { slugify, cn } from "@/lib/utils";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH — Inclusive participation for people, households, artisans,
@@ -44,14 +42,6 @@ const LOOP = [
   },
 ];
 
-const KIND_ICONS = {
-  person: UserRound,
-  household: Home,
-  artisan: Hammer,
-  institution: Building2,
-  business: Store,
-};
-
 export default function AuthPage() {
   const [params, setParams] = useSearchParams();
   const mode = params.get("mode") === "register" ? "register" : "login";
@@ -63,17 +53,17 @@ export default function AuthPage() {
     // their password so much as which of their identities they used.
     identifier: lastIdentifier || "",
     password: "",
-    account_kind: "person",
     business_name: "",
     email: "",
     phone: "",
-    categories: "",
-    physical_location: "",
-    business_description: "",
     hide_exact_location: true,
   });
-  const [moreOpen, setMoreOpen] = useState(false);
-  const from = location.state?.from || "/";
+  const target = location.state?.from;
+  const from = typeof target === "string" && target.startsWith("/") && !target.startsWith("//") && !target.includes("\\")
+    ? target : "/";
+  // Only show a known feature name, never the raw query (it can be private).
+  const [returnPath] = from.split(/[?#]/, 1);
+  const destination = SALES_TOOLS.find(({ to }) => to === returnPath)?.label;
   // After a join we go to the one question, not straight to the app. The
   // redirect below would otherwise race us there.
   const justJoined = useRef(false);
@@ -85,15 +75,6 @@ export default function AuthPage() {
   const set = (k) => (e) => {
     const v = e.target.value;
     setForm((f) => ({ ...f, [k]: v }));
-  };
-
-  const selectAccountKind = (kindValue) => {
-    const meta = ACCOUNT_KINDS.find((k) => k.value === kindValue) || ACCOUNT_KINDS[0];
-    setForm((f) => ({
-      ...f,
-      account_kind: kindValue,
-      hide_exact_location: meta.defaultPrivateLocation,
-    }));
   };
 
   const submit = async (e) => {
@@ -113,6 +94,7 @@ export default function AuthPage() {
         const base = slugify(cleanName).slice(0, 22) || "page";
         const suffix = Math.random().toString(36).slice(2, 5);
         const handle = `${base}_${suffix}`.slice(0, 30);
+        justJoined.current = true; // the token arrives before the profile read finishes
         await register({
           account_kind: "person",
           display_name: cleanName,
@@ -126,26 +108,20 @@ export default function AuthPage() {
           business_description: null,
           hide_exact_location: Boolean(form.hide_exact_location),
         });
-        justJoined.current = true;
         // Carry a referral link through onboarding. StartPage normally sends
         // people to their page or home; with `from` it returns to the invite.
         navigate("/start", { replace: true, state: from && from !== "/" ? { from } : undefined });
         toast.success("You're in. One question next.");
       }
     } catch (err) {
+      justJoined.current = false;
       toast.error(apiError(err, mode === "login" ? "Couldn't sign in" : "Couldn't register"));
     }
   };
 
-  const switchMode = (m) => setParams(m === "register" ? { mode: "register" } : {}, { replace: true });
-  const selectedKind = ACCOUNT_KINDS.find((k) => k.value === form.account_kind) || ACCOUNT_KINDS[0];
-  const namePlaceholder = {
-    person: "Wanjiku Mwangi",
-    household: "Nyanchwa Homestead",
-    artisan: "Juma Fence & Timber Works",
-    institution: "Kondele Youth Learning Hub",
-    business: "Mama Mboga Fresh",
-  }[form.account_kind] || "Wanjiku Mwangi";
+  const switchMode = (m) => setParams(m === "register" ? { mode: "register" } : {}, {
+    replace: true, state: from === "/" ? undefined : { from },
+  });
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.05fr_1fr] bg-surface-0">
@@ -234,6 +210,7 @@ export default function AuthPage() {
               </p>
             )}
 
+            {destination && <p className="mb-1 text-xs font-semibold text-brand-700 dark:text-brand-300">Continue to {destination}</p>}
             <h2 className="text-xl font-bold text-ink-1 tracking-tight">
               {mode === "login"
                 ? "Enter the network"

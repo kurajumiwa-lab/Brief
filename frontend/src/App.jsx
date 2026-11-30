@@ -1,8 +1,9 @@
 import MarketOpportunitiesPage from "@/pages/market/MarketOpportunitiesPage";
-import { useEffect, useState, lazy, Fragment, useRef } from "react";
+import { useEffect, useState, lazy, Fragment, useRef, Suspense } from "react";
 import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import Shell from "@/components/layout/Shell";
 import { PageSpinner } from "@/components/ui/Spinner";
+import ErrorBoundary from "@/components/system/ErrorBoundary";
 import BootSplash from "@/components/system/BootSplash";
 import Button from "@/components/ui/Button";
 import AuthPage from "@/pages/auth/AuthPage";
@@ -194,7 +195,7 @@ function RequireVendor({ children }) {
     // Public portfolio data comes from a dedicated read-only endpoint.
     const shared = location.pathname.match(/^\/p\/([^/]+)\/?$/);
     if (shared) return children;
-    return <Navigate to="/auth" replace state={{ from: location.pathname + location.search }} />;
+    return <Navigate to="/auth" replace state={{ from: location.pathname + location.search + location.hash }} />;
   }
   // During login the token arrives before the profile. Keep the original
   // campaign/deep link instead of bouncing to /auth a second time.
@@ -298,7 +299,10 @@ export default function App() {
           exactly where they were, and the wrapper is only here to hold the
           `inert` attribute. */}
       <div ref={appRef} className="contents">
-        <AppRoutes />
+        {/* Public share links are lazy too, but live outside Shell's boundary. */}
+        <ErrorBoundary>
+          <Suspense fallback={<PageSpinner />}><AppRoutes /></Suspense>
+        </ErrorBoundary>
       </div>
     </>
   );

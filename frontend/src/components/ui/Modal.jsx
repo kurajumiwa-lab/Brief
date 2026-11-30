@@ -13,6 +13,7 @@ const sizes = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "s
 export default function Modal({
   open,
   onClose,
+  onKeyDown,
   title,
   description,
   size = "md",
@@ -78,6 +79,7 @@ export default function Modal({
           <motion.div
             ref={panelRef}
             role="dialog"
+            onKeyDown={onKeyDown}
             aria-modal="true"
             aria-label={typeof title === "string" ? title : undefined}
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -98,7 +100,7 @@ export default function Modal({
             {(title || onClose) && (
               <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3 border-b border-edge-1">
                 <div className="min-w-0">
-                  {title && <h2 className="text-base font-semibold text-ink-1">{title}</h2>}
+                  {title && <h2 className="break-words text-base font-semibold text-ink-1">{title}</h2>}
                   {description && <p className="text-2xs text-ink-3 mt-1 leading-relaxed">{description}</p>}
                 </div>
                 {onClose && (

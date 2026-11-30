@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { browser, origin, run, session, button, field, waitText, checkWrite } from "./browser-pilot-helpers.mjs";
 const title = `Menu launch ${run}`;
 try {
-  const creator = await session("creator", "/creator-hub"), brand = await session("brand", "/campaigns");
+  const creator = await session("creator", "/");
+  await creator.locator('nav[aria-labelledby="home-quick-actions"] a[href="/creator-hub"]').click();
+  const brand = await session("brand", "/create");
+  await brand.locator('nav[aria-labelledby="business-publishing"] a[href="/campaigns#campaign-editor"]').click();
+  await brand.waitForFunction(() => document.activeElement?.id === "campaign-editor-title");
   await field(creator, "Headline", "Nairobi food films"); await field(creator, "City or base", "Nairobi");
   await field(creator, "Niches (comma-separated)", `food, ${run}`); await button(creator, "Instagram");
   await creator.locator('::-p-aria([name="List my public card in creator discovery and allow campaign invitations"])').click();
@@ -42,5 +46,5 @@ try {
   await brand.goto(`${origin}/campaigns?campaign=${campaign.id}`); brand.once("dialog", (d) => d.accept());
   await checkWrite(brand, "/book", () => button(brand, "Accept & confirm booking"), 201); await waitText(brand, "Booking confirmed · KES 8,500");
   await creator.reload(); await waitText(creator, "Booking confirmed · KES 8,500");
-  console.log("PASS: publish, edit, anonymous mobile share, campaign, filtered discovery, direct invitation via Inbox, attached proposal, confirmed booking in both sessions.");
+  console.log("PASS: Home to rate card, Create to campaign editor, publish, edit, anonymous mobile share, campaign, filtered discovery, direct invitation via Inbox, attached proposal, confirmed booking in both sessions.");
 } finally { await browser.close(); }

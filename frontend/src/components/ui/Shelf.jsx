@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from "react";
+import { Children, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,9 +10,6 @@ import { cn } from "@/lib/utils";
  * feed's discovery shelves, the dashboard's rails): swipe on touch (native
  * scroll + snap), drag with the mouse, arrow buttons on desktop, arrow keys
  * when the rail has focus.
- *
- * Wrapped inside `components/home/HorizontalCarousel` for the home feed, so
- * the feed never grows a second carousel of its own.
  *
  * SWIPE IS NOT A TAP. A gesture that moves more than `SWIPE_SLOP` px marks the
  * following click as a swipe and suppresses it, so dragging a shelf can never
@@ -27,6 +24,8 @@ export default function Shelf({
   title,
   sub,
   action,
+  toolbar,
+  resetKey,
   children,
   className,
   fade = true,
@@ -40,6 +39,7 @@ export default function Shelf({
   const drag = useRef(null);
   const touchStart = useRef({ x: 0, y: 0, moved: false });
   const suppressClickUntil = useRef(0);
+  const count = Children.count(children);
 
   const updateArrows = useCallback(() => {
     const el = scroller.current;
@@ -48,10 +48,25 @@ export default function Shelf({
     setCanRight(el.scrollLeft < el.scrollWidth - el.clientWidth - SWIPE_SLOP);
   }, []);
 
+  useEffect(() => {
+    scroller.current.scrollLeft = 0;
+    updateArrows();
+  }, [resetKey, updateArrows]);
+
+  useEffect(() => {
+    updateArrows();
+    const observer = window.ResizeObserver && new ResizeObserver(updateArrows);
+    observer?.observe(scroller.current);
+    window.addEventListener("resize", updateArrows);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", updateArrows); };
+  }, [count, updateArrows]);
+
   const nudge = (dir) => {
     const el = scroller.current;
     if (!el) return;
-    el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" });
+    const step = el.children.length > 1 ? el.children[1].offsetLeft - el.children[0].offsetLeft : el.clientWidth;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    el.scrollBy({ left: dir * (step || el.clientWidth * 0.7), behavior: reduced ? "instant" : "smooth" });
   };
 
   /** A swipe just ended — the click it produces is the swipe, not a choice. */
@@ -60,7 +75,8 @@ export default function Shelf({
   };
 
   const onClickCapture = (e) => {
-    if (Date.now() < suppressClickUntil.current) {
+    if (e.detail !== 0 && Date.now() < suppressClickUntil.current) {
+      suppressClickUntil.current = 0;
       e.preventDefault();
       e.stopPropagation();
     }
@@ -68,6 +84,7 @@ export default function Shelf({
 
   // touch: the browser owns the scroll; we only watch whether it was a swipe
   const onTouchStart = (e) => {
+    suppressClickUntil.current = 0;
     const t = e.touches?.[0];
     if (!t) return;
     touchStart.current = { x: t.clientX, y: t.clientY, moved: false };
@@ -89,6 +106,8 @@ export default function Shelf({
 
   // mouse drag-to-scroll
   const onPointerDown = (e) => {
+    // A fresh press is deliberate, even just after a drag. Do not drop it.
+    suppressClickUntil.current = 0;
     if (e.pointerType !== "mouse") return;
     const el = scroller.current;
     drag.current = { x: e.clientX, left: el.scrollLeft, moved: false };
@@ -101,8 +120,6 @@ export default function Shelf({
   };
   const endDrag = () => {
     if (drag.current?.moved) {
-      const el = scroller.current;
-      el.scrollTo({ left: el.scrollLeft, behavior: "smooth" }); // re-snap
       guardClick();
     }
     drag.current = null;
@@ -112,11 +129,12 @@ export default function Shelf({
 
   return (
     <section className={cn("group/shelf relative", className)}>
-      {(title || action) && (
+      {(title || action || toolbar) && (
         <div className="flex items-center justify-between gap-3 mb-2.5 px-0.5">
           <div className="min-w-0">
             {title && <h3 className="text-sm font-semibold text-ink-1 leading-tight">{title}</h3>}
             {sub && <p className="text-xs text-ink-4 mt-0.5">{sub}</p>}
+            {toolbar}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {action}
@@ -130,8 +148,8 @@ export default function Shelf({
                 type="button"
                 onClick={() => nudge(-1)}
                 disabled={!canLeft}
-                aria-label="Scroll shelf left"
-                className="p-1.5 rounded-full glass text-ink-3 hover:text-ink-1 disabled:opacity-30"
+                aria-label={`Scroll ${label} left`}
+                className="ds-focus grid h-9 w-9 place-items-center rounded-full border border-edge-2 text-ink-3 hover:text-ink-1 disabled:opacity-30"
               >
                 <ChevronLeft size={14} />
               </button>
@@ -139,8 +157,8 @@ export default function Shelf({
                 type="button"
                 onClick={() => nudge(1)}
                 disabled={!canRight}
-                aria-label="Scroll shelf right"
-                className="p-1.5 rounded-full glass text-ink-3 hover:text-ink-1 disabled:opacity-30"
+                aria-label={`Scroll ${label} right`}
+                className="ds-focus grid h-9 w-9 place-items-center rounded-full border border-edge-2 text-ink-3 hover:text-ink-1 disabled:opacity-30"
               >
                 <ChevronRight size={14} />
               </button>
@@ -159,6 +177,13 @@ export default function Shelf({
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
+          onTouchCancel={onTouchEnd}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+              e.preventDefault(); nudge(e.key === "ArrowLeft" ? -1 : 1);
+            }
+          }}
           onClickCapture={onClickCapture}
           tabIndex={tabIndex}
           className={cn("shelf select-none", "cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40")}

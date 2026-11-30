@@ -1,5 +1,7 @@
 # Move the whole project to Railway — plan
 
+> This historical multi-service plan is not the start command of the combined Railway image. For that service and a phone 502, use the [current web checklist](railway-web-health.md).
+
 Status: scope chosen by the owner (whole project). This is a plan only. Nothing in
 this document has been run against live. Each step is a phone-browser task
 unless marked.

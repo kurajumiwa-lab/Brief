@@ -131,6 +131,16 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
     );
   }
 
+  it("places the marketing PowerPoints between Quick actions and today’s briefing", () => {
+    renderHome();
+    const actions = screen.getByRole("navigation", { name: "Quick actions" });
+    const decks = screen.getByRole("region", { name: "Marketing decks" });
+    const briefing = screen.getByRole("heading", { name: "Today’s briefing" });
+    expect(actions.compareDocumentPosition(decks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(decks.compareDocumentPosition(briefing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(decks).getByRole("list", { name: "Marketing PowerPoints" })).toBeInTheDocument();
+  });
+
   it("puts nearby trade, then deals, then dated rounds in that order", () => {
     renderHome();
     const nearby = screen.getByTestId("nearby-shelf");

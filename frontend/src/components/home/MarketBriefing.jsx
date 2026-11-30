@@ -8,7 +8,12 @@ export default function MarketBriefing() {
   useEffect(() => {
     let active = true;
     marketOpportunitiesAPI.list({ limit: 3 }).then(({ data }) => {
-      if (active) setState({ status: "ready", items: data.items });
+      // A rewriting proxy can answer a JSON request with a 200 HTML page.
+      // Report an unavailable feed, not an empty market or a broken Home.
+      if (!active) return;
+      const items = data?.items;
+      setState(Array.isArray(items) && items.every((item) => item?.seller?.handle)
+        ? { status: "ready", items } : { status: "error", items: [] });
     }).catch(() => { if (active) setState({ status: "error", items: [] }); });
     return () => { active = false; };
   }, []);

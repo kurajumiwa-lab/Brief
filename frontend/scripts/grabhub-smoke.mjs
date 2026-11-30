@@ -7,13 +7,21 @@ import {
   run,
   session,
   button,
+  checkbox,
   field,
   waitText,
   checkWrite,
 } from "./browser-pilot-helpers.mjs";
 try {
   const area = `Umoja pilot ${run}`;
-  const merchant = await session("shop", "/grabhub?tab=publish");
+  // Real phone entry path, not only a bookmarked internal URL.
+  const merchant = await session("shop", "/");
+  await merchant.setViewport({ width: 360, height: 800 });
+  await merchant.waitForSelector('nav[aria-labelledby="home-quick-actions"] a[href="/grabhub"]', { visible: true });
+  await merchant.locator('[data-testid="tab-you"]').click(); // the tab is labelled Profile
+  await merchant.waitForSelector('[aria-labelledby="capabilities-heading"]');
+  await merchant.locator('nav[aria-labelledby="profile-sales-tools"] a[href="/grabhub"]').click();
+  await merchant.locator('a[href="/grabhub?tab=publish"]').click();
   await button(merchant, "Salon · first customer");
   await field(merchant, "Town and area", area);
   await field(
@@ -56,16 +64,8 @@ try {
   await field(merchant, "Amount paid for this item (KES)", "800");
   await field(merchant, "Shop order number", "120");
   await field(merchant, "Shop customer number", "23");
-  await merchant
-    .locator(
-      '::-p-aria([role="checkbox"][name="I checked the completed payment in my till or cash book. The buyer agreed to use this code and is not the referrer."])',
-    )
-    .click();
-  await merchant
-    .locator(
-      '::-p-aria([role="checkbox"][name="I checked my shop records: this is the customer’s first paid purchase."])',
-    )
-    .click();
+  await checkbox(merchant, "I checked the completed payment in my till or cash book. The buyer agreed to use this code and is not the referrer.");
+  await checkbox(merchant, "I checked my shop records: this is the customer’s first paid purchase.");
   const row = await checkWrite(merchant, "/results", () => button(merchant, "Record paid result"), 201);
   await waitText(merchant, "Order #120 is recorded once");
   await partner.goto(origin + "/grabhub?tab=shared");
@@ -76,7 +76,7 @@ try {
   await partner.reload();
   await waitText(partner, "From your code: 0 paid");
   console.log(
-    `PASS: merchant offer, real member code, anonymous 360px checkout card, merchant-reported sale, referrer totals and refund. Local example: ${link.path}`,
+    `PASS: mobile Home and Profile entry, merchant offer, real member code, anonymous 360px checkout card, merchant-reported sale, referrer totals and refund. Local example: ${link.path}`,
   );
 } finally {
   await browser.close();

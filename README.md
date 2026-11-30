@@ -10,11 +10,25 @@ This README describes the application as it is built today. It was previously
 documents describing a fifth product called "Byway" that no longer exists. Those
 are gone.
 
-> **Creator services and GrabHub rollout:** the production DB was read at `0087_marketing_campaigns` on 29 November 2026; this candidate's head is `0091_grabhub_pilot`. It has not been deployed. See the [creator services release checklist](docs/creator-services-release.md) for migration order, access checks, QA and separate integration gates. [Older migration history](docs/briefs/production-migrations.md) is dated, not a live DB check.
+## Creator and sales tools
 
-**GrabHub (Kenya pilot):** In **You → GrabHub** (`/grabhub`), publish a KES counter offer and reward a creator or scout for a paid sale or first paying customer. The buyer needs no account. Private results are merchant-reported, not bank-verified; clicks and enquiries never count. See the [pilot offer, economics and acceptance test](docs/grabhub-kenya-pilot.md). TikTok linking and read-only ChatGPT access now default on **when configured**; neither is needed for GrabHub, and neither grants access without consent.
+Sign in with your existing account. **Home → Quick actions** sits directly below search. For a specific editor, use **Create → Business publishing**.
+
+| Tool | From Home | To publish from Create |
+|---|---|---|
+| **Creator Hub** | **Edit rate card** — open your service packages and prices | **Edit rate card** (`/creator-hub`) |
+| **Brand Campaigns** | **Hire a creator** — browse briefs, invitations and bookings | **Write a campaign brief** (`/campaigns#campaign-editor`) |
+| **GrabHub** | **Find referral offers** — choose an offer to get a code | **Publish a referral offer** (`/grabhub?tab=publish`) |
+
+**Profile → Sales and creator tools** keeps all three workspaces together above the work photos. Opening a shortcut does not publish anything.
+
+**GrabHub (Kenya pilot):** In **Profile → GrabHub** (`/grabhub`), publish a KES counter offer and reward a creator or scout for a paid sale or first paying customer. The buyer needs no account. Private results are merchant-reported, not bank-verified; clicks and enquiries never count. See the [pilot offer, economics and acceptance test](docs/grabhub-kenya-pilot.md). TikTok linking and read-only ChatGPT access now default on **when configured**; neither is needed for GrabHub, and neither grants access without consent.
 
 ---
+
+## Marketing decks
+
+On **Home → Marketing decks**, swipe through niche articles, product specifications and marketing features. Tap a cover to read the slides and speaker notes or download the editable PowerPoint. **Add deck** saves a personal copy for this account on this browser; it does not publish to the network. See [adding personal decks and shared editions](docs/marketing-decks.md).
 
 ## What the application is
 
@@ -23,10 +37,10 @@ Five destinations, and everything else is a row inside one of them.
 | Tab | Route | What it answers |
 |---|---|---|
 | **Home** | `/` | What is happening for *me* today |
-| **Regions** | `/regions` | What is happening *here* |
+| **Explore** | `/regions` | What is happening *here* |
 | **Create** | `/create` | Publish one thing |
 | **Inbox** | `/inbox` | What is waiting on me |
-| **You** | `/you` | My page, my rank, my identity |
+| **Profile** | `/you` | My page, my rank, my identity |
 
 The full sitemap is `frontend/src/App.jsx`. The five destinations
 are declared in `frontend/src/config/navigation.js`, which is the single source
@@ -116,7 +130,7 @@ Environment variables that matter:
 |---|---|---|
 | `DATABASE_URL` | required | `postgresql+asyncpg://…` |
 | `SECRET_KEY` | required | JWT signing |
-| `RUN_MIGRATIONS` | `true` (container) | runs `alembic upgrade head` on boot |
+| `RUN_MIGRATIONS` | `true` (standalone container) | standalone startup runs Alembic; the Railway `web` command never migrates |
 | `RUN_SCHEDULER` | `true` | nightly standing recompute and sweeps |
 | `AUTO_CREATE_TABLES` | `false` | dev only; never in production |
 
@@ -148,7 +162,7 @@ than crashing. See `backend/app/modules/merit/router.py`.
 
 ## Deployment
 
-Railway can serve the API and built SPA together. The Vercel project has two services (`vercel.json`): FastAPI for `/api/*` and `/static/*`, and Vite for the SPA. Both configurations exist; a green build does not establish which origin members use. See the [dated production baseline and public-access checks](docs/creator-services-release.md#observed-production-baseline-read-only) before rollout.
+Railway can serve the API and built SPA together. The Vercel project has two services (`vercel.json`): FastAPI for `/api/*` and `/static/*`, and Vite for the SPA. Both configurations exist; a green build does not establish which origin members use. During the Railway 502 investigation the public health report showed `current = head = 0091_grabhub_pilot`; the deployed commit was unknown. That observation is not an uptime or authenticated booking check. See [Railway web recovery](docs/ops/railway-web-health.md) and the [dated production baseline and public-access checks](docs/creator-services-release.md#observed-production-baseline-read-only) before rollout.
 
 ---
 

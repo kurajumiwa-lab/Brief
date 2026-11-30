@@ -37,7 +37,7 @@ export default class ErrorBoundary extends Component {
         </div>
         <h2 className="text-lg font-bold text-ink-1">This screen stopped</h2>
         <p className="text-xs text-ink-3 mt-1.5 max-w-sm leading-relaxed">
-          Something in the page failed to render. Nothing you did was saved or lost — reloading usually clears it.
+          Reload to get the current version of this page. If you just submitted something, check your records before trying it again.
         </p>
         <p className="mt-3 text-micro font-mono text-ink-4 max-w-md truncate">{String(this.state.error?.message || this.state.error)}</p>
         <div className="mt-5 flex gap-2">

@@ -354,3 +354,37 @@ def test_the_deploy_gate_pins_the_rollout_to_the_commit_being_shipped():
 
     assert "--expect-commit" in workflow
     assert "COMMIT_SHA=${{ github.sha }}" in workflow
+
+
+def test_docker_placeholder_does_not_hide_the_platform_sha(monkeypatch):
+    from app.config import settings
+
+    for name in ("GIT_SHA", "GIT_COMMIT", "SOURCE_COMMIT", "VERCEL_GIT_COMMIT_SHA"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("COMMIT_SHA", "unknown")
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "ab" * 20)
+    assert settings.build_commit == "ab" * 20
+
+
+def test_checker_distinguishes_a_gateway_502_from_a_database_error(monkeypatch, capsys):
+    import check_deploy
+
+    monkeypatch.setattr(check_deploy, "_get", lambda _url: (502, b"<html>Bad Gateway</html>", "text/html"))
+    assert check_deploy.main(["https://example.test"]) == 1
+    output = capsys.readouterr().out
+    assert "HTTP 502" in output and "DATABASE_URL" not in output and "unreachable from here" not in output
+
+
+@pytest.mark.parametrize("state", [{}, {"reachable": False}])
+def test_inconclusive_catalog_read_never_proves_the_schema_healthy(state):
+    # An older host can even claim schema=true without completing its report.
+    ok, rows = verdict(health(schema=True, schema_state=state))
+    assert not ok and "schema inspection did not complete" in titles(rows)
+    assert "the schema works" not in titles(rows)
+
+
+def test_pinning_a_release_requires_the_db_stamp_even_when_the_columns_match():
+    data = health(commit="abc1234")
+    data["schema_state"].update(current="previous", at_head=False, pending_count=1)
+    ok, rows = verdict(data, expect_commit="abc1234")
+    assert not ok and "not at the code's migration head" in titles(rows)

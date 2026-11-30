@@ -498,9 +498,10 @@ async def api_root():
 async def health():
     """Liveness, a real database round-trip, and **where the schema actually is**.
 
-    `degraded` (503) means the database is unreachable *or* the schema is not at
-    the revision this code expects — the two things that make sign-in,
-    registration and shop fronts fail.
+    `degraded` (503) means the database or catalog could not be read, or a
+    critical table/column is missing. This diagnostic also supports API-only
+    deployments and create_all development databases. For a combined web
+    release at the exact migration head, use `/api/health/ready`.
 
     `schema_state` is the diagnostic that was missing when this endpoint could
     only answer "tables exist: yes". A database can have every table 0001 created
@@ -525,19 +526,17 @@ async def health():
         try:
             state = await schema.report()
         except Exception as exc:  # pragma: no cover - the report itself is guarded
-            log.warning("health: schema report failed: %s", exc)
-            state = {"error": _safe_error(exc)}
+            log.warning("health: schema report failed: %s", _safe_error(exc))
+            state = {"reachable": False}
 
     missing = state.get("missing_tables") or []
     drifted = state.get("drifted") or {}
     pending = state.get("pending_count") or 0
     current = state.get("current")
     head = state.get("head")
-    # The schema is healthy when the tables and columns this code reads actually
-    # exist. A create_all database is unstamped but complete; a stamped one that
-    # lags behind head is not. Both facts are reported; only a missing object
-    # makes the deployment degraded, because only a missing object breaks a page.
-    schema_ok = db_ok and not missing and not drifted
+    inspected = (state.get("reachable") is True and isinstance(state.get("missing_tables"), list)
+                 and isinstance(state.get("drifted"), dict))
+    schema_ok = db_ok and inspected and not missing and not drifted
 
     ok = schema_ok
     media_durable = settings.media_store in ("db", "s3")
@@ -573,17 +572,19 @@ async def health():
                 "Check DATABASE_URL in the deployment's environment variables "
                 "(percent-encode special characters in the password), then redeploy."
             )
+        elif not inspected:
+            payload["hint"] = "Postgres answered, but schema inspection did not finish. Check the API logs and runtime role."
         elif missing:
             payload["hint"] = (
                 "These tables are missing: " + ", ".join(missing) + ". "
-                "Run `alembic upgrade head` against this database, or set "
-                "RUN_MIGRATIONS_ON_BOOT=true and redeploy."
+                "Check the target database and restore point. Have the authorised migrator "
+                "run `alembic upgrade head`; do not enable DDL on web replicas."
             )
         else:
             payload["hint"] = (
                 "These tables exist but are missing columns this version writes: "
                 + "; ".join(f"{table}.{', '.join(cols)}" for table, cols in drifted.items())
-                + ". Run `alembic upgrade head` against this database — "
+                + ". Have the authorised migrator run `alembic upgrade head` — "
                 "`create_all` never adds a column to an existing table."
             )
     if not media_durable:
@@ -596,10 +597,37 @@ async def health():
     if pending and not (missing or drifted):
         payload["note"] = (
             f"{pending} migration(s) not recorded as applied (the schema is at "
-            f"{current or 'no revision'}, head is {head}). Harmless while the "
-            "tables and columns match, but stamp it: `alembic upgrade head`."
+            f"{current or 'no revision'}, head is {head}). Matching tables alone do not verify "
+            "permissions or data changes. Review with the authorised migrator before release."
         )
-    return JSONResponse(status_code=200 if ok else 503, content=payload)
+    return JSONResponse(status_code=200 if ok else 503, content=payload, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/health/ready", tags=["Ops"])
+async def web_ready():
+    """Traffic gate for the combined Railway image, not a liveness-only 200.
+
+    The normal health report also supports an unstamped development DB or an
+    API-only host. A combined release must actually serve the SPA and match
+    the migrations (including privilege-only revisions) before getting traffic.
+    """
+    reason = None
+    if not _serves_spa:
+        reason = "web_bundle_missing"
+    else:
+        try:
+            state = await asyncio.wait_for(schema.report(), timeout=4)
+        except Exception:
+            state = {}
+        if state.get("reachable") is not True:
+            reason = "schema_check_unavailable"
+        elif state.get("at_head") is not True or state.get("missing_tables") != [] or state.get("drifted") != {}:
+            reason = "schema_not_ready"
+    return JSONResponse(
+        status_code=503 if reason else 200,
+        content={"status": "not_ready", "reason": reason} if reason else {"status": "ready"},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 # --- a dead database is a 503 with a reason, not an opaque 500 --------------------
@@ -713,15 +741,35 @@ async def api_unknown(rest: str):
 
 # --- single-container deploys: serve the built frontend ---------------------------
 _dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", settings.FRONTEND_DIST))
-if os.path.isdir(_dist) and os.path.isfile(os.path.join(_dist, "index.html")):
+_index = os.path.join(_dist, "index.html")
+
+
+def _has_web_bundle(directory: str) -> bool:
+    # Vite's generated HTML names the hashed entry script. An empty assets/
+    # or assets from an older build next to new HTML would still blank a phone.
+    # The image is immutable: read this local file once, not on every probe.
+    try:
+        with open(os.path.join(directory, "index.html"), encoding="utf-8") as html:
+            entries = re.findall(r"""<script\b[^>]*?\bsrc=["']/assets/([^'"/]+\.js)["']""", html.read())
+        return bool(entries) and all(os.path.isfile(os.path.join(directory, "assets", name)) for name in entries)
+    except (OSError, UnicodeError):
+        return False
+
+
+_serves_spa = _has_web_bundle(_dist)
+if _serves_spa:
     app.mount("/assets", StaticFiles(directory=os.path.join(_dist, "assets")), name="assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa(full_path: str):
         candidate = os.path.join(_dist, full_path)
-        if full_path and os.path.isfile(candidate) and os.path.commonpath([_dist, os.path.abspath(candidate)]) == _dist:
+        if (full_path and os.path.abspath(candidate) != _index
+                and os.path.commonpath([_dist, os.path.abspath(candidate)]) == _dist
+                and os.path.isfile(candidate)):
             return FileResponse(candidate)
-        return FileResponse(os.path.join(_dist, "index.html"))
+        # Revalidate the HTML even on a deep link. Its hashed JS/CSS can
+        # change at every deploy; caching the old shell can hide new routes.
+        return FileResponse(_index, headers={"Cache-Control": "no-cache"})
 else:
     @app.get("/", include_in_schema=False)
     async def root():

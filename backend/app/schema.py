@@ -58,8 +58,7 @@ ALEMBIC_DIR = BACKEND_DIR / "alembic"
 LOCK_ID = 0x0B21EF
 
 #: The tables whose absence explains a whole class of broken screen. Checking
-#: five names is cheap (to_regclass is an index lookup) and turns "something is
-#: wrong" into "media_objects is missing".
+#: the catalog in one query turns "something is wrong" into "media_objects is missing".
 CRITICAL_TABLES = (
     "vendors",
     "vendor_profiles",
@@ -95,6 +94,9 @@ def _config():
     from alembic.config import Config
 
     cfg = Config(str(ALEMBIC_INI) if ALEMBIC_INI.exists() else None)
+    # Programmatic upgrades run inside Uvicorn. Leave its handlers (and our
+    # OAuth access-log filter) intact when the Alembic environment is loaded.
+    cfg.attributes["configure_logger"] = False
     cfg.set_main_option("script_location", str(ALEMBIC_DIR))
     cfg.set_main_option("prepend_sys_path", str(BACKEND_DIR))
     return cfg
@@ -219,14 +221,13 @@ def _read_revision(sync_conn) -> Optional[str]:
 
 
 async def _missing_tables(conn) -> list[str]:
-    missing = []
-    for name in CRITICAL_TABLES:
-        found = (
-            await conn.execute(text("SELECT to_regclass(:n)"), {"n": f"public.{name}"})
-        ).scalar()
-        if found is None:
-            missing.append(name)
-    return missing
+    # One catalog round trip, not one per critical table per health probe.
+    found = set((await conn.execute(text(
+        "SELECT relname FROM pg_catalog.pg_class "
+        "WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','p') "
+        "AND relname = ANY(CAST(:names AS text[]))"
+    ), {"names": list(CRITICAL_TABLES)})).scalars())
+    return [name for name in CRITICAL_TABLES if name not in found]
 
 
 async def report() -> dict:
@@ -234,7 +235,7 @@ async def report() -> dict:
     head = head_revision()
     state = await _read_state()
     current = state["current"]
-    pending = _revision_path(current, head) if (head and current != head) else []
+    pending = _revision_path(current, head) if (state["reachable"] and head and current != head) else []
     return {
         "current": current,
         "head": head,

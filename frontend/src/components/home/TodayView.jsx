@@ -14,6 +14,8 @@ import CounterShelf from "@/components/home/CounterShelf";
 import DiscoveryBand from "@/components/home/DiscoveryBand";
 import CommunityShelf from "@/components/home/CommunityShelf";
 import HomeHero from "@/components/home/HomeHero";
+import { HomeSalesShortcuts } from "@/components/workspace/SalesTools";
+import MarketingDeckShelf from "@/components/home/MarketingDeckShelf";
 import MarketBriefing from "@/components/home/MarketBriefing";
 
 /**
@@ -49,6 +51,7 @@ import MarketBriefing from "@/components/home/MarketBriefing";
  * business keeps its own books. It is simply no longer in the way.
  */
 export default function TodayView({
+  accountId,
   name = "there",
   firstName,
   rank,
@@ -119,6 +122,8 @@ export default function TodayView({
         now={now}
       />
 
+      <HomeSalesShortcuts />
+      <MarketingDeckShelf key={accountId || "editions"} accountId={accountId} />
       <MarketBriefing />
 
       {/* ── 4 · the five categories, as doors ────────────────────────────── */}
