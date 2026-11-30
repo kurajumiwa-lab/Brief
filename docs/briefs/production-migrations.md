@@ -1,6 +1,6 @@
 # Production migrations: where production is, and how it got there
 
-**Historical status: applied on 2026-11-23.** For the later `0087` production observation and `0091` candidate, see the [creator release runbook](../creator-services-release.md).
+**Historical status: applied on 2026-11-23.** The restart-based instructions below describe that deployment, not the current web command. For later observations and the separate authorised migrator, see the [Railway web checklist](../ops/railway-web-health.md) and [creator release runbook](../creator-services-release.md).
 
 | | |
 |---|---|

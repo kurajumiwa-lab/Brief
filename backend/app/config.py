@@ -605,7 +605,9 @@ class Settings(BaseSettings):
             "RAILWAY_GIT_COMMIT_SHA",
         ):
             value = (os.environ.get(marker) or "").strip()
-            if value:
+            # Older Docker images supply the literal "unknown". It must not
+            # mask the actual commit Railway supplies to the running service.
+            if value and value.lower() != "unknown":
                 return value[:40]
         return "unknown"
 

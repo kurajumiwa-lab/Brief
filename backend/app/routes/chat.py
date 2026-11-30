@@ -49,11 +49,19 @@ class ConnectionManager:
         """Called from the app lifespan; silently stays in-process when Redis is not reachable."""
         if not settings.REDIS_URL:
             return
+        client = None
         try:
             import redis.asyncio as aioredis
             client = aioredis.from_url(settings.REDIS_URL, socket_connect_timeout=1)
-            await client.ping()
+            # A TCP connection can succeed and then never return PONG. Bound
+            # the startup probe, not the lifetime of an idle pub/sub listener.
+            await asyncio.wait_for(client.ping(), timeout=2)
         except Exception as exc:
+            if client is not None:
+                try:
+                    await asyncio.wait_for(client.aclose(), timeout=1)
+                except Exception:
+                    pass
             log.info("chat fan-out: in-process (%s)", type(exc).__name__)
             return
         self._redis = client

@@ -11,7 +11,7 @@ RUN npm run build
 FROM python:3.11-slim
 # Which build is this? `/api/health` reports it, so a deploy can be graded
 # against the release it was meant to ship instead of merely being reachable.
-ARG COMMIT_SHA=unknown
+ARG COMMIT_SHA
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     FRONTEND_DIST=/app/frontend/dist AUTO_CREATE_TABLES=false \
     COMMIT_SHA=${COMMIT_SHA}

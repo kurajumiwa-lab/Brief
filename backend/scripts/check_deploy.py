@@ -75,9 +75,8 @@ def inspect_health(payload: dict, expect_commit: str | None = None) -> list[tupl
         rows.append((
             FAIL,
             "tables are missing: " + ", ".join(missing),
-            "Run `alembic upgrade head` against this database, or set "
-            "RUN_MIGRATIONS_ON_BOOT=true and redeploy. Boot-time migration needs "
-            "alembic/ to be deployed with the API.",
+            "Verify the target DB and restore point. Have the authorised migrator run "
+            "`alembic upgrade head`; do not enable DDL on web replicas.",
         ))
     if drifted:
         detail = "; ".join(f"{table}.{', '.join(cols)}" for table, cols in drifted.items())
@@ -87,20 +86,27 @@ def inspect_health(payload: dict, expect_commit: str | None = None) -> list[tupl
             "This is the state `create_all` leaves behind — it never adds a column "
             "to an existing table. Run `alembic upgrade head`.",
         ))
-    if not missing and not drifted:
+    inspected = (state.get("reachable") is True and isinstance(state.get("missing_tables"), list)
+                 and isinstance(state.get("drifted"), dict))
+    if not inspected or (not missing and not drifted and payload.get("schema") is not True):
+        rows.append((FAIL, "schema inspection did not complete", "Check the API logs and runtime DB role before routing traffic."))
+    elif not missing and not drifted:
         rows.append((PASS, "every table and column this code reads exists", ""))
 
     head, current = state.get("head"), state.get("current")
-    if head and current == head:
+    if inspected and head and current == head:
         rows.append((PASS, f"schema is at {head}", ""))
-    elif not missing and not drifted:
+    elif inspected and expect_commit:
+        rows.append((FAIL, "release database is not at the code's migration head",
+                     "Review the target and pending revisions with the migration owner before routing traffic."))
+    elif inspected and not current and not missing and not drifted:
         # Complete but unstamped is a working database with a debt: the next
         # migration cannot be ordered against a revision nobody recorded.
         rows.append((
             NOTE,
             f"the schema works but is not stamped (current: {current or 'no revision'}, head: {head})",
-            "Harmless while the tables and columns match; stamp it with "
-            "`alembic upgrade head` so the next migration has a starting point.",
+            "Have the migration owner verify the starting point before applying migrations. "
+            "Matching columns do not verify grants, constraints or data changes.",
         ))
     pending = state.get("pending_count") or 0
     if pending and current != head:
@@ -224,9 +230,22 @@ def _get(url: str) -> tuple[int, bytes, str]:
         return exc.code, exc.read(), exc.headers.get("content-type", "")
 
 
+class HealthResponseError(ValueError):
+    """The host answered, but not with the application's health report."""
+
+
 def fetch_health(base: str) -> tuple[dict, int]:
     status, body, _ = _get(f"{base.rstrip('/')}/api/health")
-    return json.loads(body.decode("utf-8") or "{}"), status
+    if status in (502, 504):
+        raise HealthResponseError(f"HTTP {status}: the gateway did not get a usable upstream response. "
+                                  "Check the service logs, restart/exit reason, and memory at the request time.")
+    try:
+        payload = json.loads(body)
+    except (UnicodeError, ValueError):
+        payload = None
+    if not isinstance(payload, dict) or "database" not in payload:
+        raise HealthResponseError(f"HTTP {status}: this URL answered, but did not return the app's health report.")
+    return payload, status
 
 
 def fetch_photo(base: str, path: str) -> dict:
@@ -260,6 +279,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         payload, status = fetch_health(args.base)
+    except HealthResponseError as exc:
+        print(f"FAIL  {exc}")
+        return 1
     except Exception as exc:  # noqa: BLE001
         print(f"FAIL  could not read {args.base}/api/health — {type(exc).__name__}: {exc}")
         print("      The host is unreachable from here, or the deployment does not exist.")
@@ -267,6 +289,9 @@ def main(argv: list[str] | None = None) -> int:
 
     photo = fetch_photo(args.base, args.photo) if args.photo else None
     ok, rows = verdict(payload, photo, args.expect_commit)
+    if status != 200:
+        rows.insert(0, (FAIL, f"health returned HTTP {status}", "Do not route a new deployment yet."))
+        ok = False
 
     if args.json:
         print(json.dumps({"base": args.base, "http_status": status, "ok": ok,
