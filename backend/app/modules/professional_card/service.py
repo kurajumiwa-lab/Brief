@@ -10,7 +10,8 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.vendor import Vendor
+from app.models.vendor import Vendor, VendorProfile
+from app.services.gallery_showcase import public_gallery_items
 from app.modules.credentials import service as credentials
 from app.modules.offerings.service import mode_rows
 from app.modules.schedule.domains import SERVICE_DOMAIN_LABELS
@@ -46,6 +47,9 @@ def _modes(s: BookableService, rows: list) -> list:
 
 async def card_for_vendor(db: AsyncSession, vendor_id: uuid.UUID) -> dict:
     vendor = await db.get(Vendor, vendor_id)
+    profile = (await db.execute(
+        select(VendorProfile).where(VendorProfile.vendor_id == vendor_id)
+    )).scalar_one_or_none()
     services = (await db.execute(
         select(BookableService).where(
             BookableService.vendor_id == vendor_id,
@@ -80,6 +84,10 @@ async def card_for_vendor(db: AsyncSession, vendor_id: uuid.UUID) -> dict:
         "location": vendor.physical_location if vendor else None,
         "name": vendor.business_name if vendor else None,
         "description": vendor.business_description if vendor else None,
+        "categories": (vendor.business_categories or []) if vendor else [],
+        "logo_url": profile.logo_url if profile else None,
+        "banner_url": profile.banner_url if profile else None,
+        "gallery_items": public_gallery_items(profile) if profile else [],
         "services": [
             {
                 "id": str(s.id),

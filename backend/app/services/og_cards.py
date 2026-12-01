@@ -304,6 +304,30 @@ async def delivery_warning(db: AsyncSession, vendor: Vendor) -> Optional[str]:
 
 
 async def profile_card(db: AsyncSession, handle: str, origin: str) -> Optional[dict]:
+    from app.models.business_page import BusinessPage
+    normalized = str(handle or "").lstrip("@").lower()
+    page = (await db.execute(select(BusinessPage).where(BusinessPage.handle == normalized))).scalar_one_or_none()
+    if page is None:
+        page = (await db.execute(select(BusinessPage).join(
+            Vendor, Vendor.id == BusinessPage.owner_vendor_id
+        ).where(Vendor.vendor_handle == normalized, BusinessPage.is_primary.is_(True)))).scalar_one_or_none()
+    if page is not None and not page.legacy_data:
+        owner = await db.get(Vendor, page.owner_vendor_id)
+        if owner is None or owner.fraud_suspended_at is not None:
+            return None
+        location = page.location or ""
+        categories = [str(value).replace("_", " ").strip().title() for value in (page.categories or ([page.category] if page.category else []))[:3] if str(value).strip()]
+        name = page.name
+        title = f"{name} • Local business"
+        if location:
+            title += f" in {location}"
+        return {
+            "name": name, "handle": page.handle, "level": 0, "rank_label": "Local business",
+            "trades": 0, "categories": " & ".join(categories), "city": location, "region": "",
+            "alert": None, "title": title, "description": page.description or "View this business page on Home Office.",
+            "url": f"{origin}/p/{page.handle}", "image_url": f"{origin}/og/p/{page.handle}.jpg",
+            "url_text": f"{origin.replace('https://', '').replace('http://', '')}/p/{page.handle}",
+        }
     vendor = (
         await db.execute(
             select(Vendor).where(Vendor.vendor_handle == str(handle or "").lstrip("@").lower())
@@ -314,14 +338,15 @@ async def profile_card(db: AsyncSession, handle: str, origin: str) -> Optional[d
 
     trades = int(vendor.movements_completed or 0) + int(vendor.confirmed_trade_proofs or 0)
     level = await _level_for(db, vendor)
-    city, region = _place_parts(vendor.physical_location)
+    city, region = _place_parts(page.location if page is not None else vendor.physical_location)
+    page_categories = (page.categories or ([page.category] if page.category else [])) if page is not None else vendor.business_categories or []
     categories = [
         str(value).replace("_", " ").strip().title()
-        for value in list(vendor.business_categories or [])[:3]
+        for value in list(page_categories)[:3]
         if str(value).strip()
     ]
     offers = await _offer_count(db, vendor.id)
-    name = vendor.business_name or vendor.display_name or vendor.vendor_handle
+    name = (page.name if page is not None else None) or vendor.business_name or vendor.display_name or vendor.vendor_handle
     trade_text = f"{trades:,} completed trade{'s' if trades != 1 else ''}"
     if trades == 0:
         trade_text = "No completed trades yet"

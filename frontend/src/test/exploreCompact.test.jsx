@@ -53,9 +53,10 @@ const ITEMS = [
   },
 ];
 
-const mocks = vi.hoisted(() => ({ setLocation: vi.fn(), feed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ setLocation: vi.fn(), feed: vi.fn(), pageDiscover: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({
+  businessPagesAPI: { discover: mocks.pageDiscover },
   outsideAPI: {
     shelves: vi.fn(() => ok({ shelves: [], scopes: {}, content_types: [], create_path: "/create", location: LOCATION })),
     feed: mocks.feed,
@@ -83,13 +84,14 @@ beforeEach(() => {
   mocks.feed.mockReset().mockImplementation(() => ok({
     items: ITEMS, next_cursor: null, center: {}, location: LOCATION,
   }));
+  mocks.pageDiscover.mockReset().mockImplementation(() => ok({ pages: [] }));
   try { localStorage.clear(); } catch { /* no storage in this env */ }
 });
 
-const renderExplore = async () => {
+const renderExplore = async (path = "/explore") => {
   const { default: ExplorePage } = await import("@/pages/explore/ExplorePage");
   return render(
-    <MemoryRouter initialEntries={["/explore"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes><Route path="*" element={<ExplorePage />} /></Routes>
     </MemoryRouter>,
   );
@@ -224,6 +226,23 @@ describe("3 · filters are consolidated, not deleted", () => {
     await waitFor(() => expect(screen.getByTestId("explore-kind-listing")).toHaveAttribute("aria-pressed", "false"));
     expect(screen.getByTestId("explore-more-filters")).not.toHaveTextContent("1");
     expect(screen.queryByTestId("explore-clear-all")).not.toBeInTheDocument();
+  });
+});
+
+describe("Business page discovery", () => {
+  it("leads with useful business categories and names page results by their offerings", async () => {
+    mocks.pageDiscover.mockResolvedValueOnce(ok({
+      pages: [{ id: "page-1", to: "/p/bakery", title: "Kondele Bakery", summary: "Fresh bread and cakes", category: "food", location: "Kisumu" }],
+    }));
+    await renderExplore("/regions?kind=person");
+    expect(await screen.findByRole("heading", { name: /discover businesses and services/i })).toBeInTheDocument();
+    expect(screen.getByText(/find something you need from businesses and independent service providers/i)).toBeInTheDocument();
+    for (const category of [/products & goods/i, /professional services/i, /events/i, /rentals/i]) {
+      expect(screen.getByRole("button", { name: category })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("heading", { name: /business pages around you/i })).toBeInTheDocument();
+    expect(screen.queryByText(/find people and businesses/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("public-pages-results")).toBeInTheDocument();
   });
 });
 

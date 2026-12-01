@@ -41,6 +41,16 @@ async def change_handle(db, vendor_id, raw):
     now = datetime.utcnow()
     if vendor.handle_changed_at and vendor.handle_changed_at > now - timedelta(days=30):
         raise HTTPException(429, 'HANDLE_COOLDOWN_ACTIVE')
+    from app.models.business_page import BusinessPage
+    primary_page = (await db.execute(select(BusinessPage).where(
+        BusinessPage.owner_vendor_id == vendor.id, BusinessPage.is_primary.is_(True)
+    ).with_for_update())).scalar_one_or_none()
+    if primary_page is None or primary_page.handle != handle:
+        collision = await db.scalar(select(BusinessPage.id).where(
+            BusinessPage.handle == handle, BusinessPage.id != (primary_page.id if primary_page else None)
+        ))
+        if collision is not None:
+            raise HTTPException(409, 'HANDLE_TAKEN')
     if (await db.execute(select(Vendor.id).where(Vendor.vendor_handle == handle))).scalar_one_or_none():
         raise HTTPException(409, 'HANDLE_TAKEN')
     alias = await db.get(ProfileHandleRedirect, handle)
@@ -49,8 +59,12 @@ async def change_handle(db, vendor_id, raw):
     if alias:
         await db.delete(alias)
         await db.flush()
-    db.add(ProfileHandleRedirect(old_handle=vendor.vendor_handle, vendor_id=vendor.id, created_at=now))
+    db.add(ProfileHandleRedirect(old_handle=vendor.vendor_handle, vendor_id=vendor.id,
+                                 business_page_id=primary_page.id if primary_page else None, created_at=now))
     vendor.vendor_handle = handle
     vendor.handle_changed_at = now
+    if primary_page is not None:
+        primary_page.handle = handle
+        primary_page.handle_changed_at = now
     await db.commit()
     return vendor

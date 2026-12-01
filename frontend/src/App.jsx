@@ -22,8 +22,6 @@ import LogisticsOrderPage from "@/pages/logistics/LogisticsOrderPage";
 import CalendarPage from "@/pages/calendar/CalendarPage";
 import BookPage from "@/pages/calendar/BookPage";
 import OffersBrowsePage from "@/pages/offers/OffersBrowsePage";
-import PublicPage from "@/pages/page/PublicPage";
-import PageEditor from "@/pages/page/PageEditor";
 import InviteShopPage from "@/pages/trades/InviteShopPage";
 import TrustBrowsePage from "@/pages/trust/TrustBrowsePage";
 import TrustBranchPage from "@/pages/trust/TrustBranchPage";
@@ -66,6 +64,10 @@ function InboxPageMail() {
 }
 
 const TodayPage = lazy(() => import("@/pages/home/TodayPage"));
+// Public storefront rendering and the owner editor are substantial, unrelated
+// route surfaces. Keep them out of the initial app entry and load on navigation.
+const PublicPage = lazy(() => import("@/pages/page/PublicPage"));
+const PageEditor = lazy(() => import("@/pages/page/PageEditor"));
 const RegionsPage = lazy(() => import("@/pages/regions/RegionsPage"));
 const DiscoverSectionPage = lazy(() => import("@/pages/discover/DiscoverSectionPage"));
 const DiscoverFavoritesPage = lazy(() => import("@/pages/discover/DiscoverFavoritesPage"));

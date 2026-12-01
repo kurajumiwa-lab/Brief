@@ -52,6 +52,9 @@ async def test_page_is_public_and_shows_per_mode_prices(client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["name"].lower().startswith("pg_pub")
+    assert body["categories"] == ["textiles"]
+    assert body["logo_url"] is None and body["banner_url"] is None
+    assert body["gallery_items"] == []
     assert body["hours"] == [{"day": "Mon", "windows": ["09:00–17:00"]}]
     svc_out = body["services"][0]
     modes = {m["mode"]: m for m in svc_out["modes"]}

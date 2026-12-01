@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Compass, Heart, MapPin, ShieldCheck, X } from "lucide-react";
+import { Compass, Heart, MapPin, Package, ShoppingBag, ShieldCheck, Store, Wrench, CalendarDays, ArrowRight, X } from "lucide-react";
 import MarketplaceSearch, { CategoryRow } from "@/components/search/MarketplaceSearch";
 import LocationBar from "@/components/outside/LocationBar";
 import RegionPicker from "@/components/regions/RegionPicker";
@@ -8,7 +8,7 @@ import ResultDeck from "@/components/discover/ResultDeck";
 import ListingCard from "@/components/listings/ListingCard";
 import Chip from "@/components/ui/Chip";
 import { SpotDealModal } from "@/components/spotted/SpottedDealUI";
-import { outsideAPI, serviceProviderAPI, spottedDealAPI } from "@/lib/api";
+import { businessPagesAPI, outsideAPI, serviceProviderAPI, spottedDealAPI } from "@/lib/api";
 import {
   DEFAULT_REGION, REGION_BY_SLUG, REGION_SCOPE_RADIUS_KM, regionAnchor, regionFromPlace,
 } from "@/config/regions";
@@ -100,6 +100,13 @@ const TYPE_FILTERS = [
 
 const REGION_KEY = "brief-discovery-region";
 
+const PAGE_DISCOVERY_CATEGORIES = [
+  { title: "Products & goods", description: "Shops, food, clothing, supplies", kind: "listing", Icon: ShoppingBag },
+  { title: "Professional services", description: "Repairs, beauty, consulting", kind: "service", Icon: Wrench },
+  { title: "Events", description: "Activities and bookings", kind: "event", Icon: CalendarDays },
+  { title: "Rentals", description: "Equipment, spaces, vehicles", kind: "rental", Icon: Package },
+];
+
 export default function ExplorePage({ demo = null }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -122,6 +129,10 @@ export default function ExplorePage({ demo = null }) {
   const spottedRequest = useRef(0);
   const [spottedError, setSpottedError] = useState("");
   const [providers, setProviders] = useState([]);
+  const [businessPages, setBusinessPages] = useState([]);
+  const [businessPagesStatus, setBusinessPagesStatus] = useState("idle");
+  const [businessPagesError, setBusinessPagesError] = useState("");
+  const [businessPagesReload, setBusinessPagesReload] = useState(0);
   const [providerStatus, setProviderStatus] = useState("idle");
   const [providerError, setProviderError] = useState("");
   const [providerReload, setProviderReload] = useState(0);
@@ -222,10 +233,38 @@ export default function ExplorePage({ demo = null }) {
   // button restore the previous results — and whenever the person's own
   // location arrives, because that is the scope of the results.
   useEffect(() => {
-    if (!demo && !isServices) {
+    if (!demo && !isServices && !isPages) {
       loadFeed({ kinds, query: q || null, scope: feedScope });
     }
-  }, [demo, isServices, kinds, q, loadFeed, feedScope, location]);
+  }, [demo, isServices, isPages, kinds, q, loadFeed, feedScope, location]);
+
+  useEffect(() => {
+    if (!isPages) return undefined;
+    if (demo) {
+      setBusinessPages((demo.items || []).filter((item) => item.kind === "person").map((item) => ({
+        id: item.id, to: item.to, title: item.title, summary: item.summary, category: item.category, location: item.location,
+      })));
+      setBusinessPagesStatus("ready");
+      setBusinessPagesError("");
+      return undefined;
+    }
+    let live = true;
+    setBusinessPagesStatus("loading");
+    setBusinessPagesError("");
+    businessPagesAPI.discover({ q: q || undefined, limit: 60 })
+      .then(({ data }) => {
+        if (!live) return;
+        setBusinessPages(Array.isArray(data?.pages) ? data.pages : []);
+        setBusinessPagesStatus("ready");
+      })
+      .catch(() => {
+        if (!live) return;
+        setBusinessPages([]);
+        setBusinessPagesStatus("error");
+        setBusinessPagesError("Business pages could not be loaded.");
+      });
+    return () => { live = false; };
+  }, [isPages, demo, q, businessPagesReload]);
 
   // COLD-START BACKFILL: nothing at the chosen radius is not the same as
   // nothing nearby. We ask for 50 km only when the clean feed is empty, and we
@@ -679,10 +718,10 @@ export default function ExplorePage({ demo = null }) {
         {/* THE CATEGORIES — the same five everywhere, in a wrapping grid that
             is never a carousel. A category hidden behind a swipe is a
             category missing from the product. */}
-        <CategoryRow value={isPages ? "" : category} onSelect={selectCategory} />
+        {!isPages && <CategoryRow value={category} onSelect={selectCategory} />}
         <button type="button" aria-pressed={isPages} onClick={() => patchParams({ kind: isPages ? "" : "person", filter: "", type: "", when: "", price: "", trust: "", min_level: "", public_sale: "" })}
           className={cn("rounded-full border px-3 py-2 text-xs font-bold", isPages ? "border-brand-700 bg-brand-50 text-brand-700" : "border-edge-2 text-ink-2")}>
-          Browse public Pages
+          {isPages ? "Business pages" : "Browse business pages"}
         </button>
       </div>
 
@@ -714,17 +753,42 @@ export default function ExplorePage({ demo = null }) {
 
       <section aria-live="polite" aria-busy={status === "loading"} className="space-y-3">
         {isPages ? (
-          <div className="space-y-3">
-            <div><h2 className="text-lg font-bold text-ink-1">Public Pages</h2><p className="text-xs text-ink-3">Find people and businesses in your area. Open a Page to see what they do.</p></div>
-            {status === "loading" && !items.length ? <FeedSkeleton /> : status === "error" && !items.length ? <FeedErrorPanel failure={failure} onRetry={retryFeed} region={region} onPublish={postHere} /> : (
-              <>
-                {visibleItems.length === 0 && !cursor && <p className="text-sm text-ink-3">No Pages found in this scope. Try another search or area.</p>}
-                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="public-pages-results">
-                  {visibleItems.map((item) => <li key={item.id}><Link to={item.to} className="block rounded-xl border border-edge-1 bg-surface-1 p-4 hover:border-brand-500"><span className="block font-bold text-ink-1">{item.title}</span>{item.summary && <span className="mt-1 block text-sm text-ink-3">{item.summary}</span>}<span className="mt-2 block text-xs text-ink-4">{[item.category, item.location].filter(Boolean).join(" · ")}</span><span className="mt-2 block text-xs font-semibold text-brand-700">View Page →</span></Link></li>)}
-                </ul>
-                {cursor && <button type="button" onClick={loadMore} disabled={status === "loading_more"} className="text-sm font-bold text-brand-700">{status === "loading_more" ? "Loading…" : "Load more Pages"}</button>}
-              </>
-            )}
+          <div className="space-y-5">
+            <section className="space-y-3 rounded-2xl border border-edge-1 bg-surface-1 p-4 sm:p-5" aria-labelledby="business-discovery-heading">
+              <div>
+                <p className="ds-eyebrow">Wasta · Discover</p>
+                <h2 id="business-discovery-heading" className="mt-1 text-xl font-black tracking-tight text-ink-1">Discover businesses and services</h2>
+                <p className="mt-1 text-sm text-ink-3">Find something you need from businesses and independent service providers near you.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {PAGE_DISCOVERY_CATEGORIES.map(({ title, description, kind: targetKind, Icon }) => (
+                  <button key={targetKind} type="button" onClick={() => navigate(`/regions?kind=${targetKind}${q ? `&q=${encodeURIComponent(q)}` : ""}`)} className="group min-h-28 rounded-xl bg-surface-2 p-3 text-left transition-colors hover:bg-brand-50 dark:hover:bg-brand-900/20">
+                    <Icon size={21} aria-hidden="true" className="mb-2 text-brand-700 dark:text-brand-300" />
+                    <span className="block text-sm font-bold text-ink-1">{title}</span>
+                    <span className="mt-0.5 block text-xs leading-4 text-ink-3">{description}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <section className="space-y-3" aria-labelledby="business-pages-heading">
+              <div className="flex items-end justify-between gap-2">
+                <div><p className="ds-eyebrow">Browse pages</p><h2 id="business-pages-heading" className="text-lg font-bold text-ink-1">Business pages around you</h2><p className="text-xs text-ink-3">Explore what each business offers before learning who operates it.</p></div>
+                <Store size={20} aria-hidden="true" className="mb-1 shrink-0 text-brand-700 dark:text-brand-300" />
+              </div>
+              {businessPagesStatus === "loading" ? <FeedSkeleton /> : businessPagesStatus === "error" ? <div role="alert" className="rounded-xl border border-edge-1 p-4 text-sm text-ink-2">{businessPagesError}<button type="button" onClick={() => setBusinessPagesReload((value) => value + 1)} className="ml-2 font-bold text-brand-700">Try again</button></div> : (
+                <>
+                  {businessPages.length === 0 && <p className="text-sm text-ink-3">No discoverable business pages found. Try another search or location.</p>}
+                  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="public-pages-results">
+                    {businessPages.map((item) => <li key={item.id}><Link to={item.to} className="group block h-full rounded-xl border border-edge-1 bg-surface-1 p-4 transition-colors hover:border-brand-500">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-3"><Store size={13} aria-hidden="true" />{item.category || "Business or service"}{item.location ? ` · ${item.location}` : ""}</span>
+                      <span className="mt-2 block text-base font-bold text-ink-1">{item.title || "Business page"}</span>
+                      {item.summary && <span className="mt-1 line-clamp-3 block text-sm text-ink-3">{item.summary}</span>}
+                      <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">View offerings <ArrowRight size={13} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
+                    </Link></li>)}
+                  </ul>
+                </>
+              )}
+            </section>
           </div>
         ) : isServices ? (
           <ServiceProvidersPanel

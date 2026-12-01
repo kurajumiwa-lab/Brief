@@ -1166,6 +1166,20 @@ export const credentialsAPI = {
 /** Professional profile card (Phase 5). Behind PROFESSIONAL_PROFILE_ENABLED on the backend. */
 export const profileHandleAPI = { change: (new_handle) => api.patch("/profile/handle", { new_handle }) };
 
+export const businessPagesAPI = {
+  discover: (params = {}) => api.get("/business-pages/discover", { params: noEmpty(params) }),
+  list: () => api.get("/business-pages/me/pages"),
+  create: (body) => api.post("/business-pages/me/pages", body),
+  get: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}`),
+  update: (id, body) => api.put(`/business-pages/me/pages/${encodeURIComponent(id)}`, body),
+  remove: (id) => api.delete(`/business-pages/me/pages/${encodeURIComponent(id)}`),
+  setPrimary: (id) => api.post(`/business-pages/me/pages/${encodeURIComponent(id)}/primary`),
+  offerings: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}/offerings`),
+  createOffering: (id, body) => api.post(`/business-pages/me/pages/${encodeURIComponent(id)}/offerings`, body),
+  updateOffering: (id, offeringId, body) => api.put(`/business-pages/me/pages/${encodeURIComponent(id)}/offerings/${encodeURIComponent(offeringId)}`, body),
+  removeOffering: (id, offeringId) => api.delete(`/business-pages/me/pages/${encodeURIComponent(id)}/offerings/${encodeURIComponent(offeringId)}`),
+};
+
 export const professionalAPI = {
   card: (handle) => api.get(`/professional/${handle}`),
   // The public Page: no sign-in. Verified registrations only.

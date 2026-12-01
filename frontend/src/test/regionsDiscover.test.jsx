@@ -42,7 +42,7 @@ const ITEMS = [
   },
 ];
 
-const mocks = vi.hoisted(() => ({ feed: vi.fn(), market: vi.fn() }));
+const mocks = vi.hoisted(() => ({ feed: vi.fn(), market: vi.fn(), businessPages: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({
   outsideAPI: {
@@ -56,6 +56,7 @@ vi.mock("@/lib/api", () => ({
     activity: vi.fn(() => ok({ groups: [], counts: {} })),
   },
   marketsAPI: { around: mocks.market, list: mocks.market },
+  businessPagesAPI: { discover: mocks.businessPages },
   serviceProviderAPI: { list: vi.fn(() => ok({ providers: [], count: 0, total: 0, limit: 24, filters: {}, note: "" })) },
   spottedDealAPI: { list: vi.fn(() => ok([])) },
   geoAPI: { geocode: vi.fn(() => ok({ lat: -0.095, lng: 34.77 })) },
@@ -66,6 +67,7 @@ beforeEach(() => {
   mocks.feed.mockReset().mockImplementation(() =>
     ok({ items: ITEMS, next_cursor: null, center: {}, location: LOCATION }));
   mocks.market.mockReset().mockImplementation(() => ok({ markets: [] }));
+  mocks.businessPages.mockReset().mockImplementation(() => ok({ pages: [] }));
   try { localStorage.clear(); } catch { /* no storage */ }
 });
 
@@ -313,13 +315,13 @@ describe("6 · the region list never covers the permanent search", () => {
   });
 });
 
-describe("public Page discovery", () => {
-  it("offers a directory and links its results directly to the public Page", async () => {
-    mocks.feed.mockImplementation(({ kinds }) => ok({ items: kinds?.includes("person") ? [{ id: "p1", kind: "person", title: "Amina Bakery", summary: "Fresh bread", location: "Kisumu", to: "/p/amina" }] : ITEMS, next_cursor: null, center: {}, location: LOCATION }));
+describe("business-page discovery", () => {
+  it("offers a directory and links its results directly to the public business page", async () => {
+    mocks.businessPages.mockResolvedValue(ok({ pages: [{ id: "p1", title: "Amina Bakery", summary: "Fresh bread", location: "Kisumu", category: "Bakery", to: "/page/amina" }] }));
     await renderRegions();
-    fireEvent.click(screen.getByRole("button", { name: "Browse public Pages" }));
-    expect(await screen.findByRole("link", { name: /Amina Bakery/ })).toHaveAttribute("href", "/p/amina");
+    fireEvent.click(screen.getByRole("button", { name: "Browse business pages" }));
+    expect(await screen.findByRole("link", { name: /Amina Bakery/ })).toHaveAttribute("href", "/page/amina");
     expect(screen.getByTestId("location")).toHaveTextContent("kind=person");
-    expect(mocks.feed).toHaveBeenCalledWith(expect.objectContaining({ kinds: ["person"] }));
+    expect(mocks.businessPages).toHaveBeenCalledWith(expect.objectContaining({ limit: 60 }));
   });
 });

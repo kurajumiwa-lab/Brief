@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Check, Copy, Eye, Globe, Share2, Trash2, X } from "lucide-react";
 import Avatar from "@/components/ui/Avatar";
@@ -10,7 +10,7 @@ import Textarea from "@/components/ui/Textarea";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/Toast";
 import SocialTrustEditor from "@/components/social/SocialTrustEditor";
-import { fileAPI, professionalAPI, profileHandleAPI, vendorAPI, apiError } from "@/lib/api";
+import { fileAPI, businessPagesAPI, apiError } from "@/lib/api";
 import { pageAddress, shareLinks } from "@/lib/pageShare";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
@@ -27,7 +27,7 @@ function formSnapshot(form) {
   if (!form) return "";
   return JSON.stringify({
     display_name: form.display_name, phone: form.phone, town: form.town,
-    tagline: form.tagline, about: form.about, preset: form.preset,
+    tagline: form.tagline, about: form.about, category: form.category, preset: form.preset,
     discoverable: form.discoverable, show_whatsapp: form.show_whatsapp,
     show_offers: form.show_offers, show_hours: form.show_hours,
     show_credentials: form.show_credentials,
@@ -42,8 +42,17 @@ function formSnapshot(form) {
  */
 export default function PageEditor() {
   const vendor = useAuthStore((s) => s.vendor);
-  const setVendor = useAuthStore((s) => s.setVendor);
   const [form, setForm] = useState(null);
+  const [pages, setPages] = useState([]);
+  const [pageId, setPageId] = useState(null);
+  const [activePage, setActivePage] = useState(null);
+  const [offerings, setOfferings] = useState([]);
+  const [offeringName, setOfferingName] = useState("");
+  const [offeringPrice, setOfferingPrice] = useState("");
+  const [offeringKind, setOfferingKind] = useState("product");
+  const [creatingPage, setCreatingPage] = useState(false);
+  const [newPage, setNewPage] = useState({ name: "", handle: "", category: "", description: "", location: "" });
+  const [creatingPageSaving, setCreatingPageSaving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
@@ -52,22 +61,47 @@ export default function PageEditor() {
   const [logoUrl, setLogoUrl] = useState(vendor?.logo_url || vendor?.avatar_url || "");
   const [logoSaving, setLogoSaving] = useState(false);
   const logoInputRef = useRef(null);
+  const offeringsRequest = useRef(0);
   // What was last saved, so the bar can say honestly whether there is anything
   // to save. A form that never admits to being dirty makes people hunt for a
   // button; one that does makes the next step obvious.
   const [saved, setSaved] = useState(null);
 
-  useEffect(() => {
-    professionalAPI.myPage()
-      .then((r) => {
-        const loaded = { tagline: r.data.tagline || "", about: r.data.about || "",
-          show_offers: r.data.show_offers, show_hours: r.data.show_hours, show_credentials: r.data.show_credentials,
-          display_name: r.data.display_name || "", phone: r.data.phone || "", town: r.data.town || "", preset: r.data.preset || "service", discoverable: r.data.discoverable !== false, show_whatsapp: !!r.data.show_whatsapp, payment_type: r.data.payment_type || "", payment_number: r.data.payment_number || "", payment_account: r.data.payment_account || "" };
-        setForm(loaded);
-        setSaved(formSnapshot(loaded));
-      })
-      .catch((e) => toast.error(apiError(e, "Could not load your Page.")));
+  const applyPage = useCallback((page) => {
+    const loaded = { tagline: page.tagline || "", about: page.about || page.description || "", category: page.category || (page.categories || [])[0] || "",
+      show_offers: page.show_offers !== false, show_hours: page.show_hours !== false, show_credentials: page.show_credentials !== false,
+      display_name: page.display_name || page.name || "", phone: page.phone || "", town: page.town || page.location || "", preset: page.preset || "service", discoverable: page.discoverable !== false, show_whatsapp: !!page.show_whatsapp, payment_type: page.payment_type || "", payment_number: page.payment_number || "", payment_account: page.payment_account || "" };
+    setActivePage(page);
+    setPageId(page.id);
+    setForm(loaded);
+    setSaved(formSnapshot(loaded));
+    setLogoUrl(page.logo_url || "");
+    const requestId = ++offeringsRequest.current;
+    setOfferings([]);
+    setOfferingName("");
+    setOfferingPrice("");
+    try { localStorage.setItem("brief.activeBusinessPage", page.id); } catch { /* private browsing */ }
+    businessPagesAPI.offerings(page.id).then(({ data }) => {
+      if (requestId === offeringsRequest.current) setOfferings(data.offerings || []);
+    }).catch(() => {
+      if (requestId === offeringsRequest.current) setOfferings([]);
+    });
   }, []);
+
+  const loadPages = useCallback(async (preferredId) => {
+    const { data } = await businessPagesAPI.list();
+    setPages(data.pages || []);
+    let storedId = null;
+    try { storedId = localStorage.getItem("brief.activeBusinessPage"); } catch { /* private browsing */ }
+    const selected = (data.pages || []).find((p) => p.id === preferredId)
+      || (data.pages || []).find((p) => p.id === storedId)
+      || (data.pages || []).find((p) => p.is_primary) || data.pages?.[0];
+    if (selected) applyPage(selected);
+  }, [applyPage]);
+
+  useEffect(() => {
+    loadPages().catch((e) => toast.error(apiError(e, "Could not load your business pages.")));
+  }, [loadPages]);
 
   if (!form) return <PageSpinner />;
 
@@ -82,7 +116,7 @@ export default function PageEditor() {
     if (problem) return toast.error(problem);
     setSaving(true);
     try {
-      const { data } = await professionalAPI.savePage({ ...toPayload(form), display_name: form.display_name, phone: form.phone, town: form.town, preset: form.preset, discoverable: form.discoverable, show_whatsapp: form.show_whatsapp, payment_type: form.payment_type || null, payment_number: form.payment_number || null, payment_account: form.payment_account || null });
+      const { data } = await businessPagesAPI.update(pageId, { ...toPayload(form), name: form.display_name, category: form.category, categories: form.category ? [form.category] : [], phone: form.phone, town: form.town, preset: form.preset, discoverable: form.discoverable, show_whatsapp: form.show_whatsapp, payment_type: form.payment_type || null, payment_number: form.payment_number || null, payment_account: form.payment_account || null });
       const next = {
         ...form, ...data,
         phone: data.phone || "", town: data.town || "",
@@ -93,7 +127,8 @@ export default function PageEditor() {
       // The bar goes back to "All changes saved" from the form the server echoed,
       // not from what was sent — otherwise a normalised field reads as dirty.
       setSaved(formSnapshot(next));
-      setVendor({ business_name: data.display_name, phone: data.phone, physical_location: data.town });
+      setActivePage(data);
+      setPages((current) => current.map((page) => page.id === data.id ? data : page));
       toast.success("Page saved. It is live now.");
     } catch (err) {
       toast.error(apiError(err, "Could not save your Page."));
@@ -110,10 +145,10 @@ export default function PageEditor() {
       const { data: uploaded } = await fileAPI.upload(file);
       const url = uploaded?.url || uploaded?.file_url || "";
       if (!url) throw new Error("Upload did not return an image URL.");
-      await vendorAPI.updateProfile({ logo_url: url, avatar_url: url });
+      await businessPagesAPI.update(pageId, { logo_url: url });
       setLogoUrl(url);
-      setVendor({ logo_url: url, avatar_url: url });
-      toast.success("Profile photo & logo updated.");
+      setActivePage((page) => ({ ...page, logo_url: url }));
+      toast.success("Business page logo updated.");
     } catch (err) {
       toast.error(apiError(err, "Could not update your logo."));
     } finally {
@@ -125,9 +160,9 @@ export default function PageEditor() {
   async function handleLogoRemove() {
     setLogoSaving(true);
     try {
-      await vendorAPI.updateProfile({ logo_url: null, avatar_url: null });
+      await businessPagesAPI.update(pageId, { logo_url: null });
       setLogoUrl("");
-      setVendor({ logo_url: null, avatar_url: null });
+      setActivePage((page) => ({ ...page, logo_url: null }));
       toast.success("Logo removed.");
     } catch (err) {
       toast.error(apiError(err, "Could not remove your logo."));
@@ -136,14 +171,16 @@ export default function PageEditor() {
     }
   }
 
-  const handle = vendor?.vendor_handle;
+  const handle = activePage?.handle;
   const links = shareLinks({ handle, title: form.display_name || "My page" });
 
   async function changeVisibility(e) {
     const next = e.target.checked;
     setVisibilitySaving(true);
     try {
-      await professionalAPI.savePage({ discoverable: next });
+      const { data } = await businessPagesAPI.update(pageId, { discoverable: next });
+      setActivePage(data);
+      setPages((current) => current.map((page) => page.id === data.id ? data : page));
       setForm((f) => ({ ...f, discoverable: next }));
       // This toggle saves on its own, so the baseline moves with it — otherwise
       // the save bar would keep saying "unsaved changes" for a change already saved.
@@ -168,15 +205,136 @@ export default function PageEditor() {
 
   const dirty = saved !== null && formSnapshot(form) !== saved;
 
+  async function switchPage(nextId) {
+    if (saving) return;
+    if (dirty && !window.confirm("Discard unsaved changes and switch business pages?")) return;
+    const selected = pages.find((page) => page.id === nextId);
+    if (selected) applyPage(selected);
+  }
+
+  async function createPage(event) {
+    event?.preventDefault();
+    if (dirty && !window.confirm("Discard unsaved changes and create a new business page?")) return;
+    if (!newPage.name.trim() || !newPage.handle.trim()) return;
+    setCreatingPageSaving(true);
+    try {
+      const { data } = await businessPagesAPI.create({
+        name: newPage.name.trim(), handle: newPage.handle.trim(), category: newPage.category.trim() || null,
+        categories: newPage.category.trim() ? [newPage.category.trim()] : [],
+        description: newPage.description.trim() || null, location: newPage.location.trim() || null,
+        preset: "service",
+      });
+      setPages((current) => [...current, data]);
+      applyPage(data);
+      setNewPage({ name: "", handle: "", category: "", description: "", location: "" });
+      setCreatingPage(false);
+      toast.success("Business page created.");
+    } catch (err) { toast.error(apiError(err, "Could not create this business page.")); }
+    finally { setCreatingPageSaving(false); }
+  }
+
+  function setNewPageName(value) {
+    const handle = value.trim().toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+    setNewPage((current) => ({ ...current, name: value, handle: current.handle ? current.handle : handle }));
+  }
+
+  async function addOffering(event) {
+    event.preventDefault();
+    if (!offeringName.trim()) return;
+    try {
+      const { data } = await businessPagesAPI.createOffering(pageId, { kind: offeringKind, name: offeringName.trim(), price_kes: offeringPrice === "" ? null : Number(offeringPrice) });
+      setOfferings((current) => [data, ...current]);
+      setOfferingName("");
+      setOfferingPrice("");
+      toast.success("Offering added to this page.");
+    } catch (err) { toast.error(apiError(err, "Could not add this offering.")); }
+  }
+
+  async function renameOffering(offering) {
+    const name = window.prompt("Edit this offering name", offering.name);
+    if (!name?.trim()) return;
+    const priceText = window.prompt("Set a price in KES, or leave blank for no listed price", offering.price_kes ?? "");
+    if (priceText === null) return;
+    const price = priceText.trim() === "" ? null : Number(priceText);
+    if (price !== null && (!Number.isFinite(price) || price < 0)) return toast.error("Enter a valid non-negative KES price.");
+    try {
+      const { data } = await businessPagesAPI.updateOffering(pageId, offering.id, { name: name.trim(), price_kes: price });
+      setOfferings((current) => current.map((row) => row.id === offering.id ? data : row));
+    } catch (err) { toast.error(apiError(err, "Could not update this offering.")); }
+  }
+
+  async function deleteOffering(offeringId) {
+    try {
+      await businessPagesAPI.removeOffering(pageId, offeringId);
+      setOfferings((current) => current.filter((row) => row.id !== offeringId));
+    } catch (err) { toast.error(apiError(err, "Could not remove this offering.")); }
+  }
+
+  async function makePrimary() {
+    try {
+      const { data } = await businessPagesAPI.setPrimary(pageId);
+      setActivePage(data);
+      await loadPages(pageId);
+      toast.success("Primary business page updated.");
+    } catch (err) { toast.error(apiError(err, "Could not change the primary page.")); }
+  }
+
+  async function deletePage() {
+    if (pages.length <= 1) return toast.error("Keep at least one business page on your account.");
+    if (saving) return;
+    if (dirty && !window.confirm("Discard unsaved changes and delete this business page?")) return;
+    if (!window.confirm(`Delete “${activePage?.name}”? Its page-owned offerings will also be deleted.`)) return;
+    try {
+      await businessPagesAPI.remove(pageId);
+      await loadPages();
+      toast.success("Business page deleted.");
+    } catch (err) { toast.error(apiError(err, "Could not delete this business page.")); }
+  }
+
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 pb-28 pt-6">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Your Page</h1>
-          <p className="text-sm text-ink-3 mt-1">What strangers see on your public Page. Only you can change it.</p>
+          <h1 className="text-2xl font-semibold">Your business page</h1>
+          <p className="text-sm text-ink-3 mt-1">What customers see when they discover your business. Only you can change it.</p>
         </div>
-        {handle && <Link to={`/p/${handle}`} className="text-sm text-brand-700 underline whitespace-nowrap">View Page</Link>}
+        {handle && <Link to={`/p/${handle}`} className="text-sm text-brand-700 underline whitespace-nowrap">Preview storefront</Link>}
       </header>
+
+      <section className="flex flex-wrap items-end gap-3 rounded-xl border border-edge-1 bg-surface-0 p-3" aria-label="Manage business pages">
+        <label className="min-w-[220px] flex-1 text-xs font-semibold text-ink-2">Your business pages
+          <select aria-label="Active business page" value={pageId || ""} onChange={(event) => switchPage(event.target.value)} className="mt-1 block w-full rounded-lg border border-edge-1 bg-surface-0 px-3 py-2 text-sm text-ink-1">
+            {pages.map((page) => <option key={page.id} value={page.id}>{page.name}{page.is_primary ? " · primary" : ""} — /p/{page.handle}</option>)}
+          </select>
+        </label>
+        <Button type="button" onClick={() => setCreatingPage((open) => !open)}>{creatingPage ? "Cancel new page" : "Add business page"}</Button>
+        {activePage && !activePage.is_primary && <button type="button" onClick={makePrimary} className="rounded-lg border border-edge-1 px-3 py-2 text-xs font-bold">Make primary</button>}
+        {pages.length > 1 && <button type="button" onClick={deletePage} className="inline-flex items-center gap-1 rounded-lg border border-red-300 px-3 py-2 text-xs font-bold text-red-700"><Trash2 size={14}/> Delete page</button>}
+      </section>
+
+      {creatingPage && <Card><CardHeader><CardTitle>Create a business page</CardTitle></CardHeader>
+        <p className="mb-3 text-xs text-ink-3">A separate public identity, profile, settings and catalogue under your account.</p>
+        <form onSubmit={createPage} className="grid gap-3 sm:grid-cols-2">
+          <Input required label="Business or service name" value={newPage.name} onChange={(event) => setNewPageName(event.target.value)} maxLength={200} />
+          <Input required label="Public page handle" value={newPage.handle} onChange={(event) => setNewPage((current) => ({ ...current, handle: event.target.value.toLowerCase() }))} maxLength={30} hint="Letters, digits and single hyphens." />
+          <Input label="Category" value={newPage.category} onChange={(event) => setNewPage((current) => ({ ...current, category: event.target.value }))} maxLength={100} />
+          <Input label="Town / area" value={newPage.location} onChange={(event) => setNewPage((current) => ({ ...current, location: event.target.value }))} maxLength={240} />
+          <div className="sm:col-span-2"><Textarea label="Description" value={newPage.description} onChange={(event) => setNewPage((current) => ({ ...current, description: event.target.value }))} maxLength={4000} rows={3} /></div>
+          <div className="flex gap-2 sm:col-span-2"><Button type="submit" loading={creatingPageSaving} disabled={!newPage.name.trim() || !newPage.handle.trim()}>Create page</Button><Button type="button" variant="secondary" onClick={() => setCreatingPage(false)}>Cancel</Button></div>
+        </form>
+      </Card>}
+
+      <Card>
+        <CardHeader><CardTitle>Goods and services on this page</CardTitle></CardHeader>
+        <p className="mb-3 text-xs text-ink-3">These offers belong to this business page only; switching pages keeps each catalogue separate.</p>
+        <form onSubmit={addOffering} className="flex flex-wrap items-end gap-2">
+          <label className="text-xs font-medium text-ink-2">Type<select aria-label="Offering type" value={offeringKind} onChange={(event) => setOfferingKind(event.target.value)} className="mt-1 block rounded-lg border border-edge-1 bg-surface-0 px-2 py-2 text-sm"><option value="product">Product</option><option value="service">Service</option><option value="rental">Rental</option><option value="event">Event</option></select></label>
+          <div className="min-w-[180px] flex-1"><Input label="Name" value={offeringName} onChange={(event) => setOfferingName(event.target.value)} maxLength={200} placeholder="e.g. Custom curtains" /></div>
+          <div className="w-32"><Input label="Price (KES)" type="number" min="0" step="0.01" value={offeringPrice} onChange={(event) => setOfferingPrice(event.target.value)} placeholder="Optional" /></div>
+          <Button type="submit" disabled={!offeringName.trim() || (offeringPrice !== "" && (!Number.isFinite(Number(offeringPrice)) || Number(offeringPrice) < 0))}>Add offering</Button>
+        </form>
+        <ul className="mt-3 divide-y divide-edge-1">{offerings.map((offering) => <li key={offering.id} className="flex items-center justify-between gap-2 py-2 text-sm"><span><span className="mr-2 rounded bg-surface-2 px-1.5 py-0.5 text-xs uppercase">{offering.kind}</span>{offering.name}{offering.price_kes != null && <span className="ml-2 text-xs text-ink-3">KES {Number(offering.price_kes).toLocaleString()}</span>}</span><span className="flex gap-3"><button type="button" onClick={() => renameOffering(offering)} aria-label={`Edit ${offering.name}`} className="text-xs text-brand-700">Edit</button><button type="button" onClick={() => deleteOffering(offering.id)} aria-label={`Delete ${offering.name}`} className="text-xs text-red-700">Remove</button></span></li>)}</ul>
+      </Card>
 
       {handle && (
         <Card>
@@ -199,7 +357,7 @@ export default function PageEditor() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <div className="mt-4 space-y-2"><Input label="Change page handle" placeholder="e.g. kisumu-shop" maxLength={30} value={newHandle} onChange={e=>setNewHandle(e.target.value)} hint="Letters, digits and single hyphens. Changes are limited to once every 30 days; old links redirect." /><button type="button" disabled={handleSaving || !newHandle.trim()} className="rounded-lg border border-edge-1 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{setHandleSaving(true); try {const {data} = await profileHandleAPI.change(newHandle); setVendor({vendor_handle:data.handle}); setNewHandle(""); toast.success("Page address updated");} catch(e) {toast.error(apiError(e,"Could not change your handle."));} finally {setHandleSaving(false);} }}>Update address</button></div>
+          <div className="mt-4 space-y-2"><Input label="Change page handle" placeholder="e.g. kisumu-shop" maxLength={30} value={newHandle} onChange={e=>setNewHandle(e.target.value)} hint="Letters, digits and single hyphens. Changes are limited to once every 30 days; old links redirect." /><button type="button" disabled={handleSaving || !newHandle.trim()} className="rounded-lg border border-edge-1 px-3 py-2 text-xs font-bold disabled:opacity-50" onClick={async()=>{setHandleSaving(true); try {const {data} = await businessPagesAPI.update(pageId, {handle:newHandle}); setActivePage(data); setPages((current)=>current.map((page)=>page.id===data.id?data:page)); setNewHandle(""); toast.success("Page address updated");} catch(e) {toast.error(apiError(e,"Could not change your handle."));} finally {setHandleSaving(false);} }}>Update address</button></div>
           <div className="mt-2 flex flex-wrap gap-2">
             <Link
               to={`/p/${handle}`}
@@ -231,7 +389,7 @@ export default function PageEditor() {
             />
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-xs text-ink-3">
-                Shown on your profile, public page, and marketplace listings.
+                Shown on this business page and its public storefront.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -270,7 +428,8 @@ export default function PageEditor() {
         </Card>
 
         <Card><CardHeader><CardTitle>Contact &amp; reachability</CardTitle></CardHeader>
-          <div className="space-y-3"><Input required label="Display name" maxLength={200} value={form.display_name} onChange={set("display_name")} />
+          <div className="space-y-3"><Input required label="Business or service name" maxLength={200} value={form.display_name} onChange={set("display_name")} />
+          <Input label="Business category" maxLength={100} value={form.category} onChange={set("category")} placeholder="e.g. Tailoring" />
           <Input label="WhatsApp / phone number" type="tel" value={form.phone} onChange={set("phone")} hint="Kenyan mobile: 07…, 01… or +254…. Changing it resets phone verification." />
           <Input label="Primary town / corridor" maxLength={240} value={form.town} onChange={set("town")} hint="Shown publicly. Use a town or corridor, not a private address." />
           <label className="flex gap-2 text-sm"><input type="checkbox" checked={form.show_whatsapp} onChange={toggle("show_whatsapp")} /> Show my number on my public Page for WhatsApp contact</label></div>
@@ -323,13 +482,13 @@ export default function PageEditor() {
               <span>
                 {form.discoverable ? (
                   <>
-                    <strong className="font-semibold text-ink-1">People browsing Public Pages in Explore</strong> can find
-                    you by name, handle, town or category. This is switched <strong>on</strong>.
+                    <strong className="font-semibold text-ink-1">People browsing businesses in Explore</strong> can find
+                    this page by business name, handle, town or category. This is switched <strong>on</strong>.
                   </>
                 ) : (
                   <>
-                    <strong className="font-semibold text-ink-1">Not in Regions.</strong> People cannot find
-                    you by browsing — only the direct link works. This is switched <strong>off</strong>.
+                    <strong className="font-semibold text-ink-1">Not discoverable in Explore.</strong> People cannot find
+                    this page by browsing — only the direct link works. This is switched <strong>off</strong>.
                   </>
                 )}
               </span>
@@ -353,7 +512,7 @@ export default function PageEditor() {
               data-testid="page-discoverable"
             />
             <span>
-              Let people find me in Public Pages on Explore
+              Let people discover this business page in Explore
               <span className="mt-0.5 block text-2xs text-ink-3">
                 Saves the moment you tick it. This one does not wait for the save bar.
               </span>
@@ -362,11 +521,11 @@ export default function PageEditor() {
 
           <div className="mt-4 flex items-end gap-3">
             <div className="w-40 shrink-0" aria-hidden="true">
-              <p className="mb-1.5 text-2xs font-bold uppercase tracking-wide text-ink-4">Your card in Regions</p>
-              <RegionCard item={{ kind: "person", id: vendor?.id || "preview", to: handle ? `/p/${handle}` : "#", title: form.display_name || "Your name", category: (vendor?.business_categories || [])[0], location: form.town, owner: { ...vendor, name: form.display_name, handle } }} />
+              <p className="mb-1.5 text-2xs font-bold uppercase tracking-wide text-ink-4">Business card in Explore</p>
+              <RegionCard item={{ kind: "person", id: vendor?.id || "preview", to: handle ? `/p/${handle}` : "#", title: form.display_name || "Your name", category: form.category, location: form.town, owner: { ...vendor, name: form.display_name, handle } }} />
             </div>
             <Link className="text-xs font-semibold text-brand-700 hover:underline" to="/regions?kind=person">
-              Browse public Pages →
+              Browse business pages →
             </Link>
           </div>
           <p className="mt-3 text-micro text-ink-4">
@@ -383,7 +542,7 @@ export default function PageEditor() {
         <Card>
           <CardHeader><CardTitle>About</CardTitle></CardHeader>
           <Textarea label="About (optional)" rows={5} value={form.about} onChange={set("about")} maxLength={ABOUT_MAX}
-            hint={`${form.about.length} / ${ABOUT_MAX}. Leave blank to show ${aboutSource(form, vendor?.business_description)}.`} />
+            hint={`${form.about.length} / ${ABOUT_MAX}. Leave blank to show ${aboutSource(form, activePage?.description)}.`} />
         </Card>
 
         <Card>

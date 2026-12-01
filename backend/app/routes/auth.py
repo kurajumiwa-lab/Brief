@@ -175,10 +175,13 @@ async def register_vendor(data: VendorRegister, db: AsyncSession = Depends(get_d
 
     from app.services.profile_handles import lock_namespace, RESERVED
     from app.models.vendor import ProfileHandleRedirect
+    from app.models.business_page import BusinessPage
     if handle in RESERVED:
         raise HTTPException(400, "Handle is reserved")
     await lock_namespace(db)
     if await db.get(ProfileHandleRedirect, handle):
+        raise HTTPException(409, "HANDLE_TAKEN")
+    if await db.scalar(select(BusinessPage.id).where(BusinessPage.handle == handle)):
         raise HTTPException(409, "HANDLE_TAKEN")
     existing = (await db.execute(
         select(Vendor).where((Vendor.email == email) | (Vendor.vendor_handle == handle))
@@ -201,6 +204,17 @@ async def register_vendor(data: VendorRegister, db: AsyncSession = Depends(get_d
     )
     db.add(vendor)
     await db.flush()
+
+    # The public storefront is a first-class page from signup onward. Keep the
+    # account handle as the primary page's canonical handle for backwards compatibility.
+    db.add(BusinessPage(
+        owner_vendor_id=vendor.id, handle=handle, name=name,
+        category=(data.business_categories or [None])[0], categories=list(data.business_categories or []),
+        description=data.business_description, location=None if hide_exact else data.physical_location,
+        phone=data.phone, settings={"preset": "service", "discoverable": True,
+                   "sections": {"offers": True, "hours": True, "credentials": True}},
+        is_primary=True, legacy_data=True,
+    ))
 
     db.add(VendorProfile(vendor_id=vendor.id, primary_goods=list(data.business_categories)))
     # Rule 3: every person has a private home office from the start (never public by default).
