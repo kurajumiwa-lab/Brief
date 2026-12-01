@@ -63,9 +63,9 @@ export default function PublicPage() {
 
   return (
     <Shell>
-      <article className="overflow-hidden rounded-3xl border border-edge-1 bg-surface-1 shadow-sm">
+      <article className="overflow-hidden rounded-[1.75rem] border border-edge-1 bg-surface-1 shadow-sm">
         {(card.banner_url || card.logo_url) ? (
-          <div className="relative h-44 bg-surface-2 sm:h-56">
+          <div className="relative h-52 bg-brand-50 sm:h-72">
             <Media
               src={card.banner_url || card.logo_url}
               alt={`${card.name || "Business"} cover`}
@@ -73,7 +73,7 @@ export default function PublicPage() {
               fallback={<div className="flex h-full items-center justify-center text-brand-600"><Store size={40} aria-hidden="true" /></div>}
             />
             {card.banner_url && card.logo_url && (
-              <Media src={card.logo_url} alt={`${card.name || "Business"} logo`} className="absolute bottom-3 left-4 h-16 w-16 rounded-2xl border-2 border-white bg-white object-cover shadow" />
+              <Media src={card.logo_url} alt={`${card.name || "Business"} logo`} className="absolute bottom-4 left-5 h-20 w-20 rounded-2xl border-4 border-white bg-white object-cover shadow-md" />
             )}
           </div>
         ) : (
@@ -108,9 +108,9 @@ export default function PublicPage() {
               {offers.length === 0 ? (
                 <Card><p className="text-sm text-ink-3">No offerings are published yet. Contact the business to ask what is currently available.</p></Card>
               ) : (
-                <ul className="space-y-2">
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {offers.map((offer) => (
-                    <li key={offer.id} className="rounded-2xl border border-edge-1 bg-surface-0 p-3">
+                    <li key={offer.id} className="rounded-2xl border border-edge-1 bg-surface-0 p-4 transition-colors hover:border-brand-200">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="font-bold text-ink-1">{offer.name}</h3>
@@ -187,5 +187,5 @@ function offerPrice(offer) {
 }
 
 function Shell({ children }) {
-  return <main className="min-h-screen bg-surface-0 px-4 py-6 sm:py-8"><div className="mx-auto max-w-2xl">{children}</div></main>;
+  return <main className="min-h-screen bg-surface-0 px-4 py-6 sm:px-6 sm:py-10"><div className="mx-auto max-w-4xl">{children}</div></main>;
 }

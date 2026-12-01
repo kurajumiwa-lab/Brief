@@ -67,18 +67,14 @@ function renderHome(overrides = {}) {
 }
 
 describe("Home opens on discovery", () => {
-  it("leads with the greeting, Chats and Notifications — with separate counts", () => {
+  it("leads with the greeting and keeps inbox shortcuts in the global header", () => {
     renderHome({ attention: { chats: 1, notifications: 2, waiting: 0 } });
     expect(screen.getByRole("heading", { name: /Amina/ })).toBeInTheDocument();
-    const chats = screen.getByTestId("home-chats");
-    const notifications = screen.getByTestId("home-notifications");
-    expect(chats).toHaveAttribute("href", "/inbox?tab=chats");
-    expect(chats).toHaveAccessibleName(/1 unread message/i);
-    expect(notifications).toHaveAttribute("href", "/inbox?tab=notifications");
-    expect(notifications).toHaveAccessibleName(/2 unread/i);
-    // A combined "waiting" badge cannot say which messages need a reply.
-    expect(notifications.textContent).toContain("2");
-    expect(chats.textContent).toContain("1");
+    expect(screen.getByTestId("home-hero")).toHaveTextContent(/the power of the right connections/i);
+    // Chats and Notifications are persistent actions in AppHeader. Home must
+    // not repeat the same controls or counts inside a second header surface.
+    expect(screen.queryByTestId("home-chats")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("home-notifications")).not.toBeInTheDocument();
   });
 
   it("puts one compact location control under the greeting", () => {

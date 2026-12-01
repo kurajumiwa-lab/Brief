@@ -59,6 +59,15 @@
     @apply text-micro font-bold uppercase tracking-[0.14em] text-ink-4;
   }
 
+  /* The discovery masthead: a single forest surface that gives Home a
+     distinctive first impression without adding another color or asset.
+     The soft bloom is decorative only; all copy and controls stay opaque. */
+  .home-hero::after {
+    content: "";
+    @apply pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full;
+    background: radial-gradient(circle, rgb(var(--brand-500) / 0.42), transparent 68%);
+  }
+
   /* ── 2. Cards ─────────────────────────────────────────────────────────── */
   .ds-card {
     @apply rounded-2xl border border-edge-1 bg-surface-1 shadow-xs;

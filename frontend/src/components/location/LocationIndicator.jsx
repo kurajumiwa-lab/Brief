@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
  * The panel is the existing `LocationBar`, unchanged in behaviour, so the
  * street screen and this one can never disagree about where the person is.
  */
-export default function LocationIndicator({ className, children = null }) {
+export default function LocationIndicator({ className, children = null, tone = "default" }) {
   const location = useOutsideStore((s) => s.location);
   const locationStatus = useOutsideStore((s) => s.locationStatus);
   const loadLocation = useOutsideStore((s) => s.loadLocation);
@@ -61,15 +61,17 @@ export default function LocationIndicator({ className, children = null }) {
           data-testid="location-indicator-toggle"
           className={cn(
             "inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-3 text-2xs font-semibold transition-colors",
-            unavailable
-              ? "border-dashed border-edge-2 text-ink-3 hover:border-ink-4 hover:text-ink-1"
-              : "border-edge-2 bg-surface-1 text-ink-1 hover:border-brand-500",
+            tone === "inverse"
+              ? "border-white/30 bg-white/10 text-white hover:border-white/60 hover:bg-white/15"
+              : unavailable
+                ? "border-dashed border-edge-2 text-ink-3 hover:border-ink-4 hover:text-ink-1"
+                : "border-edge-2 bg-surface-1 text-ink-1 hover:border-brand-500",
           )}
         >
           <MapPin
             size={13}
             aria-hidden="true"
-            className={cn("shrink-0", unavailable ? "text-ink-4" : "text-brand-600 dark:text-brand-300")}
+            className={cn("shrink-0", tone === "inverse" ? "text-brand-100" : unavailable ? "text-ink-4" : "text-brand-600 dark:text-brand-300")}
           />
           <span className="truncate" data-testid="location-indicator-label">
             {label}
@@ -77,7 +79,7 @@ export default function LocationIndicator({ className, children = null }) {
           <ChevronDown
             size={13}
             aria-hidden="true"
-            className={cn("shrink-0 text-ink-4 transition-transform", open && "rotate-180")}
+            className={cn("shrink-0 transition-transform", tone === "inverse" ? "text-white/70" : "text-ink-4", open && "rotate-180")}
           />
         </button>
 
@@ -87,7 +89,12 @@ export default function LocationIndicator({ className, children = null }) {
           disabled={locating}
           aria-label="Refresh my location and results"
           data-testid="location-indicator-refresh"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-edge-2 text-ink-3 transition-colors hover:border-brand-500 hover:text-brand-700 disabled:opacity-60"
+          className={cn(
+            "grid h-9 w-9 shrink-0 place-items-center rounded-full border transition-colors disabled:opacity-60",
+            tone === "inverse"
+              ? "border-white/30 bg-white/10 text-white/80 hover:border-white/60 hover:text-white"
+              : "border-edge-2 text-ink-3 hover:border-brand-500 hover:text-brand-700",
+          )}
         >
           <RefreshCw size={13} className={cn(refreshing && "animate-spin")} aria-hidden="true" />
         </button>
