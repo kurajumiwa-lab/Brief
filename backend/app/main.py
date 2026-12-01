@@ -333,6 +333,8 @@ app.include_router(credentials_routes.router, prefix="/api/credentials", tags=["
 app.include_router(credentials_routes.ops_router, prefix="/api/ops/credentials", tags=["Credentials (operators)"])
 app.include_router(ratings_routes.router, prefix="/api/post-trade-ratings", tags=["Post-trade ratings"])
 app.include_router(professional_card_routes.router, prefix="/api/professional", tags=["Professional profile card"])
+from app.modules.business_pages.router import router as business_pages_router  # noqa: E402
+app.include_router(business_pages_router, prefix="/api/business-pages", tags=["Business pages"])
 app.include_router(receipt_routes.router, prefix="/api/receipts", tags=["Receipt rewards"])
 app.include_router(integrations_routes.router, prefix="/api/integrations", tags=["Ecosystem integrations"])
 app.include_router(integrations_routes.ops_router, prefix="/api/ops/integrations", tags=["Ecosystem integrations (operators)"])

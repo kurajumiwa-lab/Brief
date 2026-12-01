@@ -40,6 +40,9 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         "/api/grabhub/public/",
                         # The public Page (/page/:handle): one read per business, no account.
                         "/api/professional/page/",
+                        # Storefront discovery/public card reads; owner routes under this
+                        # prefix independently require the signed-in account.
+                        "/api/business-pages/",
                         # A business's trust card, ticker and endorsements: published
                         # precisely so a stranger can check them, GET only.
                         "/api/merit/public/",

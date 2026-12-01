@@ -124,6 +124,10 @@ class Vendor(Base):
 
     # Relationships
     profile = relationship("VendorProfile", back_populates="vendor", uselist=False)
+    business_pages = relationship(
+        "BusinessPage", back_populates="owner", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="BusinessPage.created_at",
+    )
     stock_items = relationship("StockItem", back_populates="vendor", foreign_keys="StockItem.vendor_id")
     pos_connections = relationship("POSConnection", back_populates="vendor")
     created_events = relationship("Event", back_populates="organizer")
@@ -145,8 +149,9 @@ class ProfileHandleRedirect(Base):
     __tablename__ = "profile_handle_redirects"
     old_handle = Column(String(100), primary_key=True)
     vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False)
+    business_page_id = Column(UUID(as_uuid=True), ForeignKey("business_pages.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=sa_text("now()"))
-    __table_args__ = (Index("idx_profile_handle_redirects_vendor", "vendor_id"),)
+    __table_args__ = (Index("idx_profile_handle_redirects_vendor", "vendor_id"), Index("ix_profile_handle_redirects_page", "business_page_id"))
 
 
 class VendorProfile(Base):

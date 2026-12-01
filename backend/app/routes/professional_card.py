@@ -65,6 +65,34 @@ async def save_my_page_settings(body: page_settings.PageSettingsIn, vendor: Vend
     elif re.search(r"[\x00-\x1f\x7f]", account):
         raise HTTPException(422, "Invalid payment account reference")
     vendor.public_page = page_settings.clean(raw)
+    # Compatibility writes from older clients are still page-scoped: project them
+    # onto this account's primary BusinessPage rather than leaving public identity
+    # behind on the Vendor row.
+    from app.models.business_page import BusinessPage
+    primary = (await db.execute(select(BusinessPage).where(
+        BusinessPage.owner_vendor_id == vendor.id, BusinessPage.is_primary.is_(True)
+    ).with_for_update())).scalar_one_or_none()
+    if primary is not None:
+        page_settings_raw = vendor.public_page or {}
+        primary.name = vendor.business_name
+        primary.description = (page_settings_raw.get("about") or "").strip() or vendor.business_description
+        primary.tagline = page_settings_raw.get("tagline")
+        primary.location = None if vendor.hide_exact_location else vendor.physical_location
+        primary.phone = vendor.phone
+        primary.show_whatsapp = bool(page_settings_raw.get("show_whatsapp"))
+        primary.settings = {
+            **(primary.settings or {}),
+            "preset": page_settings_raw.get("preset", "service"),
+            "discoverable": bool(page_settings_raw.get("discoverable", True)),
+            "sections": {
+                "offers": bool((page_settings_raw.get("sections") or {}).get("offers", True)),
+                "hours": bool((page_settings_raw.get("sections") or {}).get("hours", True)),
+                "credentials": bool((page_settings_raw.get("sections") or {}).get("credentials", True)),
+            },
+            "payment_type": page_settings_raw.get("payment_type"),
+            "payment_number": page_settings_raw.get("payment_number"),
+            "payment_account": page_settings_raw.get("payment_account"),
+        }
     await db.commit()
     await db.refresh(vendor)
     return {**page_settings.view(vendor.public_page), "display_name": vendor.business_name, "town": vendor.physical_location, "phone": vendor.phone}
@@ -72,8 +100,20 @@ async def save_my_page_settings(body: page_settings.PageSettingsIn, vendor: Vend
 
 @router.get("/page/{handle}")
 async def public_page(handle: str, db: AsyncSession = Depends(get_db)):
-    """The public Page (/page/:handle). No sign-in. Same data as the card, nothing private."""
+    """The public Page (/page/:handle). Resolve the page identity, never the operator account."""
+    from app.modules.business_pages.service import public_card
+    card = await public_card(db, handle)
+    if card is not None:
+        return card
     vendor = (await db.execute(select(Vendor).where(Vendor.vendor_handle == handle.lstrip("@").lower()))).scalar_one_or_none()
+    if vendor is not None:
+        from app.models.business_page import BusinessPage
+        primary = (await db.execute(select(BusinessPage).where(
+            BusinessPage.owner_vendor_id == vendor.id, BusinessPage.is_primary.is_(True)
+        ))).scalar_one_or_none()
+        if primary is not None and primary.handle != vendor.vendor_handle:
+            from fastapi.responses import RedirectResponse
+            return RedirectResponse(f"/api/professional/page/{primary.handle}", status_code=301, headers={"Cache-Control": "no-store"})
     if vendor is None:
         from app.services.profile_handles import resolve_alias
         from fastapi.responses import RedirectResponse
@@ -82,6 +122,7 @@ async def public_page(handle: str, db: AsyncSession = Depends(get_db)):
             return RedirectResponse(f"/api/professional/page/{canonical}", status_code=301, headers={"Cache-Control": "no-store"})
         raise HTTPException(404, "Business not found")
     card = await service.card_for_vendor(db, vendor.id)
+    card["operator_handle"] = vendor.vendor_handle
     # The Page shows verified registrations only. Self-declared ones stay on the signed-in card.
     card["registrations"] = [r for r in card["registrations"] if r["status"] == "verified"]
     card = page_settings.apply_public(card, vendor.public_page)

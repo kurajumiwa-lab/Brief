@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import PageEditor from "@/pages/page/PageEditor";
 
 const page = {
+  id: "page-1", handle: "amina", name: "Amina Nursing", is_primary: true,
   tagline: "Home nursing, booked same day",
   about: "We visit you.",
   show_offers: true,
@@ -21,12 +22,12 @@ const page = {
 };
 
 const mocks = vi.hoisted(() => ({
-  myPage: vi.fn(),
-  savePage: vi.fn(),
+  list: vi.fn(), create: vi.fn(), update: vi.fn(), offerings: vi.fn(), createOffering: vi.fn(), removeOffering: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
-  professionalAPI: { myPage: mocks.myPage, savePage: mocks.savePage },
+  businessPagesAPI: { list: mocks.list, create: mocks.create, update: mocks.update, offerings: mocks.offerings, createOffering: mocks.createOffering, removeOffering: mocks.removeOffering },
+  fileAPI: { upload: vi.fn() },
   vendorAPI: { profile: vi.fn().mockResolvedValue({ data: {} }) },
   apiError: (_e, fallback) => fallback,
 }));
@@ -53,9 +54,15 @@ const renderEditor = () =>
     </MemoryRouter>,
   );
 
+const setup = (value = page) => {
+  mocks.list.mockResolvedValue({ data: { pages: [value] } });
+  mocks.offerings.mockResolvedValue({ data: { offerings: [] } });
+  mocks.update.mockImplementation((_id, body) => ({ data: { ...value, ...body, name: body?.name || value.name, display_name: body?.name || value.display_name } }));
+};
+
 describe("the page editor's one save", () => {
   it("puts the save in a bar that is always on screen", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
+    setup(page);
     renderEditor();
     const bar = await screen.findByTestId("page-save-bar");
     expect(bar.className).toContain("fixed");
@@ -63,14 +70,14 @@ describe("the page editor's one save", () => {
   });
 
   it("says plainly when there is nothing to save", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
+    setup(page);
     renderEditor();
     expect(await screen.findByText("All changes saved")).toBeInTheDocument();
     expect(screen.getByTestId("page-save")).toBeDisabled();
   });
 
   it("admits the moment a change is unsaved, so nobody hunts for the button", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
+    setup(page);
     renderEditor();
     const phone = await screen.findByDisplayValue("0700000000");
     fireEvent.change(phone, { target: { value: "0711111111" } });
@@ -79,41 +86,71 @@ describe("the page editor's one save", () => {
   });
 
   it("saves from the bar and goes back to clean", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
-    mocks.savePage.mockResolvedValue({ data: { ...page, phone: "0711111111" } });
+    setup(page);
+    mocks.update.mockResolvedValue({ data: { ...page, phone: "0711111111" } });
     renderEditor();
     const phone = await screen.findByDisplayValue("0700000000");
     fireEvent.change(phone, { target: { value: "0711111111" } });
     fireEvent.click(screen.getByTestId("page-save"));
-    await waitFor(() => expect(mocks.savePage).toHaveBeenCalled());
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText("All changes saved")).toBeInTheDocument());
   });
 
+  it("switches business page context before saving, instead of changing the account profile", async () => {
+    const second = { ...page, id: "page-2", handle: "amina-bakery", name: "Amina Bakery", display_name: "Amina Bakery", is_primary: false };
+    try { localStorage.clear(); } catch { /* private mode */ }
+    setup(page);
+    mocks.list.mockResolvedValue({ data: { pages: [page, second] } });
+    renderEditor();
+    const selector = await screen.findByLabelText("Active business page");
+    fireEvent.change(selector, { target: { value: "page-2" } });
+    const name = await screen.findByDisplayValue("Amina Bakery");
+    expect(name).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tagline (optional)"), { target: { value: "Bread every morning" } });
+    fireEvent.click(screen.getByTestId("page-save"));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("page-2", expect.objectContaining({ tagline: "Bread every morning" })));
+  });
+
+  it("creates a second page with its own profile and switches the editor to it", async () => {
+    setup(page);
+    const created = { ...page, id: "page-3", name: "Amina Bakery", display_name: "Amina Bakery", handle: "amina-bakery", is_primary: false, description: "Fresh bread" };
+    mocks.create.mockResolvedValue({ data: created });
+    renderEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Add business page" }));
+    fireEvent.change(screen.getAllByLabelText(/Business or service name/)[0], { target: { value: "Amina Bakery" } });
+    fireEvent.change(screen.getAllByLabelText("Category")[0], { target: { value: "Bakery" } });
+    fireEvent.change(screen.getByLabelText("Town / area"), { target: { value: "Kisumu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create page" }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Amina Bakery", category: "Bakery", location: "Kisumu" })));
+    expect(await screen.findByDisplayValue("Amina Bakery")).toBeInTheDocument();
+    expect(screen.getByLabelText("Active business page")).toHaveValue("page-3");
+  });
+
   it("answers 'who can see this' in words before it offers a switch", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
+    setup(page);
     renderEditor();
     const card = await screen.findByTestId("page-visibility");
     expect(card).toHaveTextContent(/Anyone with the link/i);
-    expect(card).toHaveTextContent(/People browsing Regions/i);
+    expect(card).toHaveTextContent(/People browsing businesses in Explore/i);
     expect(card).toHaveTextContent(/never turns off/i);
   });
 
   it("says the discovery switch is off in words a person can act on", async () => {
-    mocks.myPage.mockResolvedValue({ data: { ...page, discoverable: false } });
+    setup({ ...page, discoverable: false });
     renderEditor();
     const card = await screen.findByTestId("page-visibility");
-    expect(card).toHaveTextContent(/Not in Regions/i);
+    expect(card).toHaveTextContent(/Not discoverable in Explore/i);
     expect(card).toHaveTextContent(/only the direct link works/i);
   });
 
   it("marks the discovery toggle as its own immediate save, and keeps the bar clean", async () => {
-    mocks.myPage.mockResolvedValue({ data: page });
-    mocks.savePage.mockResolvedValue({ data: { ...page, discoverable: false } });
+    setup(page);
+    mocks.update.mockResolvedValue({ data: { ...page, discoverable: false } });
     renderEditor();
     const toggle = await screen.findByTestId("page-discoverable");
     fireEvent.click(toggle);
     expect(screen.getByText(/Saves the moment you tick it/i)).toBeInTheDocument();
-    await waitFor(() => expect(mocks.savePage).toHaveBeenCalledWith({ discoverable: false }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("page-1", { discoverable: false }));
     // an instant save must not leave the bar claiming there is more to save
     expect(screen.getByText("All changes saved")).toBeInTheDocument();
   });
