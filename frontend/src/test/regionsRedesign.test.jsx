@@ -312,7 +312,10 @@ describe("5 · a failed nearby list says why, and stays alive", () => {
   });
 
   it("retries the same request when asked", async () => {
-    mocks.feed.mockRejectedValueOnce(Object.assign(new Error("boom"), { response: { status: 500 } }));
+    // Location resolution can trigger a second feed request during first
+    // paint. Keep the request failing until the error state is visible, then
+    // swap in a successful response to exercise the explicit retry action.
+    mocks.feed.mockRejectedValue(Object.assign(new Error("boom"), { response: { status: 500 } }));
     await renderRegions();
 
     await screen.findByTestId("explore-error");

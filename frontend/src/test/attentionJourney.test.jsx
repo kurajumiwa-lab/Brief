@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 /**
- * ATTENTION IS A ROUTE, NOT A DASHBOARD NUMBER.
+ * ATTENTION IS A ROUTE, NOT A DUPLICATE HOME SURFACE.
  *
- * Home must say separately how many chats and notifications need attention,
- * and each shortcut must land on the Inbox tab that answers it. These are the
- * user journeys behind the UI simplification: a person sees a count, taps it,
- * and arrives at the right list.
+ * Chats and Notifications are persistent shortcuts in AppHeader, with
+ * separate counts and the matching Inbox destinations. Home keeps its focus
+ * on discovery and only surfaces a trade waiting when one needs attention.
  */
 
 vi.mock("@/components/location/LocationIndicator", () => ({
@@ -48,27 +47,11 @@ function renderHome() {
   );
 }
 
-describe("Home's communication-first shortcuts", () => {
-  it("shows separate unread message and notification counts, plus the trade waiting", () => {
+describe("Home keeps its attention surface focused", () => {
+  it("shows a waiting trade without duplicating the global Inbox shortcuts", () => {
     renderHome();
-    const chats = screen.getByTestId("home-chats");
-    const notifications = screen.getByTestId("home-notifications");
-    expect(chats).toHaveAccessibleName(/4 unread messages/i);
-    expect(notifications).toHaveAccessibleName(/2 unread/i);
-    expect(chats.textContent).toContain("4");
-    expect(notifications.textContent).toContain("2");
     expect(screen.getByText(/1 trade waiting on your confirmation/i)).toBeInTheDocument();
-  });
-
-  it("lands each shortcut on the Inbox tab it names", () => {
-    const first = renderHome();
-    fireEvent.click(screen.getByTestId("home-notifications"));
-    expect(screen.getByTestId("location")).toHaveTextContent("/inbox?tab=notifications");
-    first.unmount();
-
-    const second = renderHome();
-    fireEvent.click(screen.getByTestId("home-chats"));
-    expect(screen.getByTestId("location")).toHaveTextContent("/inbox?tab=chats");
-    second.unmount();
+    expect(screen.queryByTestId("home-chats")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("home-notifications")).not.toBeInTheDocument();
   });
 });

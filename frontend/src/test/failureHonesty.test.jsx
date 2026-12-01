@@ -550,6 +550,10 @@ describe("a document picker accepts what a phone actually produces", () => {
         } else if (/\.jsx?$/.test(entry.name)) {
           const source = fs.readFileSync(full, "utf8");
           for (const match of source.matchAll(/accept="(\.[^"]+)"/g)) {
+            // This rule is for image/document evidence pickers, not unrelated
+            // formats such as the slide-deck importer, which intentionally
+            // accepts only .pptx files.
+            if (/\.pptx/i.test(match[1])) continue;
             seen += 1;
             if (!/\.heic|\.heif|image\/\*/.test(match[1])) {
               offenders.push(`${path.relative(root, full)}: accept="${match[1]}"`);

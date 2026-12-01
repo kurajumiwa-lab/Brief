@@ -110,7 +110,7 @@ export default function TodayView({
   );
 
   return (
-    <div className="ds-stack mx-auto w-full max-w-2xl">
+    <div className="ds-stack mx-auto w-full max-w-5xl">
       {/* ── 1–3 · greeting, notifications, location, search ──────────────── */}
       <HomeHero
         name={name}

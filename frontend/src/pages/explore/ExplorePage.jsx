@@ -598,13 +598,14 @@ export default function ExplorePage({ demo = null }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-3">
+    <div className="mx-auto w-full max-w-5xl space-y-5">
       {/* ── 1 · the masthead: what this screen is, and where it is looking ── */}
       <header className="space-y-2.5" data-testid="discover-masthead">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="ds-eyebrow">Wasta · Explore</p>
-            <h1 className="mt-0.5 text-title-page font-black tracking-tight text-ink-1">Explore</h1>
+            <h1 className="mt-0.5 text-title-page font-black tracking-tight text-ink-1 sm:text-3xl">Explore</h1>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-3">Discover goods, services, events and trusted local businesses.</p>
           </div>
           <div className="mt-1 flex shrink-0 items-center gap-3">
             {/* SAVED is a route, not a filter: the cards live on this device,
@@ -754,11 +755,11 @@ export default function ExplorePage({ demo = null }) {
       <section aria-live="polite" aria-busy={status === "loading"} className="space-y-3">
         {isPages ? (
           <div className="space-y-5">
-            <section className="space-y-3 rounded-2xl border border-edge-1 bg-surface-1 p-4 sm:p-5" aria-labelledby="business-discovery-heading">
+            <section className="space-y-4 rounded-[1.5rem] border border-edge-1 bg-surface-1 p-5 shadow-xs sm:p-7" aria-labelledby="business-discovery-heading">
               <div>
                 <p className="ds-eyebrow">Wasta · Discover</p>
-                <h2 id="business-discovery-heading" className="mt-1 text-xl font-black tracking-tight text-ink-1">Discover businesses and services</h2>
-                <p className="mt-1 text-sm text-ink-3">Find something you need from businesses and independent service providers near you.</p>
+                <h2 id="business-discovery-heading" className="mt-1 text-xl font-black tracking-tight text-ink-1 sm:text-2xl">Discover businesses and services</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-3">Find something you need from businesses and independent service providers near you.</p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {PAGE_DISCOVERY_CATEGORIES.map(({ title, description, kind: targetKind, Icon }) => (
