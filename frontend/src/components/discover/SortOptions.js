@@ -10,8 +10,12 @@
  * treated as free, and "Newest first" reads the record's own timestamp.
  */
 export const SORT_OPTIONS = [
-  { value: "popular", label: "Popular" },
-  { value: "price_low", label: "Price: low to high" },
-  { value: "price_high", label: "Price: high to low" },
-  { value: "newest", label: "Newest first" },
+  { value: "popular", label: "Most popular" },
+  { value: "closest", label: "Closest to me" },
+  { value: "price_low", label: "Lowest price" },
+  { value: "price_high", label: "Highest price" },
+  { value: "newest", label: "Newest listings" },
+  // "Highest rated" is deliberately absent: there is no buyer rating in the
+  // data model, so a sort by rating would be a sort by nothing. It is listed
+  // in TRUST_GAPS (components/trust/TrustBadges) and arrives when ratings do.
 ];

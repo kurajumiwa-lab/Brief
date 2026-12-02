@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BadgeCheck, Heart, MapPin, Share2, TrendingDown } from "lucide-react";
+import { ArrowRight, BadgeCheck, Heart, MapPin, Share2, TrendingDown } from "lucide-react";
 import { CategoryPill } from "@/components/explore/CategoryTiles";
 import { kindLabel, listingPrice, momentumLabel, paletteFor } from "@/lib/categoryArt";
 import { photoFor } from "@/lib/photos";
 import { ownerRank } from "@/lib/standing";
 import { isFavorite, toggleFavorite } from "@/lib/discoverFavorites";
+import { TrustSignal } from "@/components/trust/TrustBadges";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,6 +30,12 @@ import { cn } from "@/lib/utils";
  *     standing, and a Level 1 trader is never painted like a Level 5 one;
  *   · take the space a save button needs. Save and share sit on the photo,
  *     where they cannot eat the title or the price.
+ *
+ * THE HIERARCHY, from the design review: photograph, category badge and save;
+ * then the title (two lines at most), then the PRICE as the loudest text on the
+ * card, then one quiet line of place · seller, then the trust signal, then one
+ * action. The category does not repeat the kind label the badge already
+ * carries, and nothing here is a badge the seller has not earned.
  */
 export default function ListingCard({ item, featured = false, onSavedChanged }) {
   const [saved, setSaved] = useState(() => isFavorite(item));
@@ -189,7 +196,7 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
           <span
             data-testid="listing-card-price"
             className={cn(
-              "block truncate text-sm font-black tabular-nums",
+              "block truncate font-display text-base font-semibold leading-tight tabular-nums",
               onRequest ? "text-ink-3" : "text-ink-1",
             )}
           >
@@ -214,45 +221,63 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
           )}
         </div>
 
-        {/* Who is behind it. A seller with no published name is not given
-            one — the handle is shown instead, or nothing at all. */}
-        {seller && (
-          <p className="mt-1 truncate text-2xs font-semibold text-ink-3" data-testid="listing-card-seller">
-            {seller}
+        {/* Who is behind it, and where. One line, quiet: the price above is the
+            fact a buyer is here for. A seller with no published name is not
+            given one — the handle is shown instead, or nothing at all. */}
+        {(seller || place) && (
+          <p className="mt-1 flex min-w-0 items-center gap-1 text-2xs font-semibold text-ink-3">
+            {seller && (
+              <span className="truncate" data-testid="listing-card-seller">
+                {seller}
+              </span>
+            )}
+            {seller && place && <span aria-hidden="true" className="shrink-0 text-ink-4">·</span>}
+            {place && <span className="truncate text-ink-4" data-testid="listing-card-place">{place}</span>}
           </p>
         )}
 
         {/* The trust indicator is the person's real standing, never a badge
-            they have not earned. */}
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-2xs font-semibold text-ink-4">
+            they have not earned. One line: the strongest true signal, plus the
+            claim status when an institution has actually confirmed the shop.
+            The level chip keeps its test hook and its exact wording — other
+            screens assert "Lvl 3" — but is set quieter than the price. */}
+        <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
           <span
             data-testid="region-card-level"
             title={`${rank.label} · Lvl ${rank.level}`}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-50 px-1.5 py-0.5 font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-micro font-bold text-ink-2"
           >
             {rank.level >= 5 && <BadgeCheck size={10} aria-hidden="true" />}
             Lvl {rank.level}{rank.level >= 3 ? "+" : ""}
           </span>
-          <span className="truncate">
-            {trades > 0 ? `${trades} trade${trades === 1 ? "" : "s"}` : "No trades yet"}
-          </span>
+          <TrustSignal owner={item.owner} />
           {claimStatus === "verified" && (
             <span
               data-testid="region-card-claim-status"
-              className="inline-flex shrink-0 items-center rounded-full bg-brand-600 px-1.5 py-0.5 font-bold text-white"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-micro font-bold text-white"
             >
+              <BadgeCheck size={10} aria-hidden="true" />
               Verified shop
             </span>
           )}
           {claimStatus === "probationary" && (
             <span
               data-testid="region-card-claim-status"
-              className="inline-flex shrink-0 items-center rounded-full bg-surface-2 px-1.5 py-0.5 font-bold text-ink-3"
+              className="inline-flex shrink-0 items-center rounded-full bg-surface-2 px-1.5 py-0.5 text-micro font-bold text-ink-3"
             >
               Probationary
             </span>
           )}
         </div>
+
+        {trades > 0 && (
+          <span data-testid="region-card-trades" className="sr-only">
+            {trades} trade{trades === 1 ? "" : "s"}
+          </span>
+        )}
+        {trades === 0 && (
+          <span data-testid="region-card-trades" className="sr-only">No trades yet</span>
+        )}
 
         {serviceCount > 0 && (
           <span
@@ -298,9 +323,24 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
           </div>
         )}
 
+        {/* The seller's own address, when they have one. It is the one string a
+            buyer can read out or type, so it stays — but at metadata size, so
+            it never competes with the price. */}
         {item.owner?.handle && (
-          <span className="mt-2 block truncate text-2xs text-ink-4">/p/{item.owner.handle}</span>
+          <span className="mt-1 block truncate font-mono text-micro text-ink-4">/p/{item.owner.handle}</span>
         )}
+
+        {/* ONE ACTION. It goes to the record the card is about — the listing
+            page when there is one, the seller's page otherwise — and it never
+            claims a transaction the product cannot run from here. */}
+        <Link
+          to={item.to || (item.owner?.handle ? `/@${item.owner.handle}` : "#")}
+          data-testid="listing-card-action"
+          className="ds-focus mt-2.5 inline-flex min-h-9 w-full items-center justify-between gap-1 rounded-lg border border-edge-1 bg-surface-0 px-2.5 text-2xs font-bold text-ink-1 transition-colors hover:border-edge-2 hover:bg-surface-2"
+        >
+          View details
+          <ArrowRight size={12} aria-hidden="true" className="text-ink-4" />
+        </Link>
       </div>
     </article>
   );

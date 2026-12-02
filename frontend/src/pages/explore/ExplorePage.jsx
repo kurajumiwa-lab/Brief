@@ -423,6 +423,18 @@ export default function ExplorePage({ demo = null }) {
       });
     } else if (sort === "newest") {
       rows.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    } else if (sort === "closest") {
+      // Records with no position go to the end, not the top: "closest" cannot
+      // claim a distance the record does not have, and a missing distance is
+      // not a short one.
+      rows.sort((a, b) => {
+        const av = a.distance_km == null ? null : Number(a.distance_km);
+        const bv = b.distance_km == null ? null : Number(b.distance_km);
+        if (av == null && bv == null) return 0;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return av - bv;
+      });
     }
     return rows;
   }, [renderableStandard, sort]);
@@ -475,11 +487,14 @@ export default function ExplorePage({ demo = null }) {
   }, [navigate, region]);
 
   /** Where the results are looking from, said in one honest line. */
+  // The sentence LEADS WITH THE PLACE, not the radius. "Within 15 km of
+  // Kondele" makes a person read a number before a neighbourhood; the radius
+  // is still there, in the panel, when they go to change it.
   const scopeDetail = useMemo(() => {
-    if (anchor) return `Centred on ${anchor.hub} · within ${REGION_SCOPE_RADIUS_KM} km`;
+    if (anchor) return `Centred on ${anchor.hub}`;
     if (!location || location.source === "unset") return "No area set — showing everything the network has";
-    return `Within ${radius} km of ${locationLabel(location)}`;
-  }, [anchor, location, radius]);
+    return `Near ${locationLabel(location)}`;
+  }, [anchor, location]);
 
   // The filter door: everything that is not the search and not the category.
   const filterControls = (
@@ -599,13 +614,19 @@ export default function ExplorePage({ demo = null }) {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
-      {/* ── 1 · the masthead: what this screen is, and where it is looking ── */}
-      <header className="space-y-2.5" data-testid="discover-masthead">
-        <div className="flex items-start justify-between gap-2">
+      {/* ── 1 · the masthead: short, and where the results are looking ──────
+          The review's first finding was height before the first listing. So
+          this header is three lines and one location row: a title, one
+          sentence, then the scope. The eyebrow and the second location line are
+          gone — the app header already says Wasta, and the sentence under the
+          controls said the same thing as the controls. The radius is no longer
+          printed here; it lives in the panel behind "Change", where a person
+          goes when they actually want to move it. */}
+      <header className="space-y-2" data-testid="discover-masthead">
+        <div className="flex items-start justify-between gap-3">
           <div className="ds-masthead min-w-0">
-            <p className="ds-eyebrow">Wasta · Explore</p>
             <h1>Explore</h1>
-            <p>Discover goods, services, events and trusted local businesses.</p>
+            <p>Find goods, services and trusted businesses near you.</p>
           </div>
           <div className="mt-1 flex shrink-0 items-center gap-3">
             {/* SAVED is a route, not a filter: the cards live on this device,
@@ -629,18 +650,12 @@ export default function ExplorePage({ demo = null }) {
           </div>
         </div>
 
-        {/* THE SCOPE — one knob, one sentence, and one panel behind it.
-            The knob chooses a corridor; the sentence says what the results
-            are actually looking from — the chosen corridor, or the person's
-            own point. The sentence is also the door to the full controls
-            (GPS, typed area, radius), so a person whose device refuses a
-            location never has to hunt for the alternative.
-
-            There is deliberately no second location pill here: the screen
-            used to print the region in the knob, the person's town in a pill
-            and the radius in a third line, which is three answers to one
-            question. */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* THE SCOPE, directly under the heading. One knob and one sentence:
+            the knob chooses a corridor, the sentence says what the results are
+            actually looking from and opens the full controls (GPS, typed area,
+            radius). A person whose device refuses a location never has to hunt
+            for the alternative. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <RegionPicker
             region={region}
             onSelect={chooseRegion}
@@ -657,27 +672,23 @@ export default function ExplorePage({ demo = null }) {
               Look around me
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setScopeOpen((value) => !value)}
+            aria-expanded={scopeOpen}
+            aria-controls="explore-scope-panel"
+            data-testid="regions-scope-label"
+            title="Change the area the results are looking from"
+            className={cn(
+              "inline-flex max-w-full items-center gap-1 text-left text-2xs transition-colors",
+              scopeOpen ? "text-brand-700 dark:text-brand-300" : "text-ink-4 hover:text-ink-2",
+            )}
+          >
+            <MapPin size={10} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{scopeDetail}</span>
+            <span className="shrink-0 font-bold underline underline-offset-2">Change</span>
+          </button>
         </div>
-
-        {/* The sentence is a caption, not a second pill: a screen that wears
-            two identical location buttons has said the same thing twice and
-            made neither of them clear. One press opens the full controls. */}
-        <button
-          type="button"
-          onClick={() => setScopeOpen((value) => !value)}
-          aria-expanded={scopeOpen}
-          aria-controls="explore-scope-panel"
-          data-testid="regions-scope-label"
-          title="Change the area the results are looking from"
-          className={cn(
-            "-mt-1 inline-flex max-w-full items-center gap-1 text-left text-2xs transition-colors",
-            scopeOpen ? "text-brand-700 dark:text-brand-300" : "text-ink-4 hover:text-ink-2",
-          )}
-        >
-          <MapPin size={10} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{scopeDetail}</span>
-          <span className="shrink-0 font-bold underline underline-offset-2">Change</span>
-        </button>
 
         {scopeOpen && (
           <div
@@ -716,15 +727,35 @@ export default function ExplorePage({ demo = null }) {
           {filterControls}
         </MarketplaceSearch>
 
-        {/* THE CATEGORIES — the same five everywhere, in a wrapping grid that
-            is never a carousel. A category hidden behind a swipe is a
-            category missing from the product. */}
-        {!isPages && <CategoryRow value={category} onSelect={selectCategory} />}
-        <button type="button" aria-pressed={isPages} onClick={() => patchParams({ kind: isPages ? "" : "person", filter: "", type: "", when: "", price: "", trust: "", min_level: "", public_sale: "" })}
-          className={cn("rounded-full border px-3 py-2 text-xs font-bold", isPages ? "border-brand-700 bg-brand-50 text-brand-700" : "border-edge-2 text-ink-2")}>
-          {isPages ? "Business pages" : "Browse business pages"}
-        </button>
       </div>
+
+      {/* ── 2b · the categories, once, outside the sticky bar ──────────────
+          The same five everywhere, wrapping and never a carousel. They sit
+          below the search rather than inside it so the sticky bar stays one
+          row tall on a phone. "Browse business pages" is a secondary door,
+          set beside them at the same weight as a category — not a fifth
+          filled button competing with the filters. */}
+      {!isPages && (
+        <div className="flex items-start gap-2">
+          <CategoryRow
+            value={category}
+            onSelect={selectCategory}
+            className="min-w-0 flex-1"
+          />
+          <button
+            type="button"
+            aria-pressed={isPages}
+            onClick={() => patchParams({ kind: isPages ? "" : "person", filter: "", type: "", when: "", price: "", trust: "", min_level: "", public_sale: "" })}
+            className="inline-flex min-h-[56px] shrink-0 items-center gap-1 rounded-xl border border-edge-1 bg-surface-1 px-2.5 text-micro font-bold text-ink-2 transition-colors hover:border-edge-2 hover:bg-surface-2"
+          >
+            <Store size={14} aria-hidden="true" />
+            {/* The visible label stays short beside the categories; the
+                accessible name stays the full phrase the product uses. */}
+            <span aria-hidden="true">Pages</span>
+            <span className="sr-only">Browse business pages</span>
+          </button>
+        </div>
+      )}
 
       {!demo && !isServices && !isPages && (
         <>

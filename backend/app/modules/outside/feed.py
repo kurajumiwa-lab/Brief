@@ -143,6 +143,10 @@ def _owner(vendor) -> Optional[dict]:
             or getattr(vendor, "email_verified_at", None)
         ),
         "page_live": bool(vendor.vendor_handle and vendor.business_name),
+        # WHEN THE ACCOUNT JOINED. A card may say "On Wasta since …" from this
+        # and from nothing else — a missing value means the card says nothing
+        # rather than guessing from a first listing.
+        "created_at": vendor.created_at.isoformat() if getattr(vendor, "created_at", None) else None,
     }
 
 
