@@ -602,10 +602,10 @@ export default function ExplorePage({ demo = null }) {
       {/* ── 1 · the masthead: what this screen is, and where it is looking ── */}
       <header className="space-y-2.5" data-testid="discover-masthead">
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <div className="ds-masthead min-w-0">
             <p className="ds-eyebrow">Wasta · Explore</p>
-            <h1 className="mt-0.5 text-title-page font-black tracking-tight text-ink-1 sm:text-3xl">Explore</h1>
-            <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-3">Discover goods, services, events and trusted local businesses.</p>
+            <h1>Explore</h1>
+            <p>Discover goods, services, events and trusted local businesses.</p>
           </div>
           <div className="mt-1 flex shrink-0 items-center gap-3">
             {/* SAVED is a route, not a filter: the cards live on this device,

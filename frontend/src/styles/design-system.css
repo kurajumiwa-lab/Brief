@@ -38,7 +38,7 @@
 @layer components {
   /* ── 1. Type: three levels, named ─────────────────────────────────────── */
   .ds-display {
-    @apply text-title-page font-extrabold leading-tight tracking-tight text-ink-1 sm:text-[1.875rem];
+    @apply font-display text-title-page font-semibold leading-tight tracking-tight text-ink-1 sm:text-[1.875rem];
   }
 
   .ds-title {
@@ -65,7 +65,7 @@
   .home-hero::after {
     content: "";
     @apply pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full;
-    background: radial-gradient(circle, rgb(var(--brand-500) / 0.42), transparent 68%);
+    background: radial-gradient(circle, rgb(var(--gold-400) / 0.20), transparent 68%);
   }
 
   /* ── 2. Cards ─────────────────────────────────────────────────────────── */
@@ -141,3 +141,109 @@
 /* Reduced motion is handled once, globally, in `index.css`: every transition
    and animation collapses to a single frame there. Nothing in this file may
    reintroduce motion, and nothing here needs a second copy of that rule. */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE PREMIUM MARKETPLACE LAYER
+   ---------------------------------------------------------------------------
+   The second Wasta design review asks for a premium modern African
+   marketplace: the same forest-green identity, warmer and more editorial.
+   This layer is additive — existing `.ds-*` primitives keep their contract —
+   and it gives the new screens one vocabulary for the details that make a
+   marketplace feel considered:
+
+     · THE WEAVE. A kente-inspired rhythm of forest, gold and terracotta.
+       It is decoration only: it never sits behind body copy, never carries
+       meaning, and is always aria-hidden.
+     · THE NUMBER. Earnings, points and counts are the loudest figures on a
+       card, set in the display face with tabular numerals.
+     · THE PROGRESS. A reward is a distance to close, not a mystery balance.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  /* A short woven band. Used at the top of the hero and on premium cards. */
+  .wasta-kente {
+    height: 5px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(var(--gold-400)) 0 14px,
+      rgb(var(--brand-500)) 14px 30px,
+      rgb(var(--accent-600)) 30px 38px,
+      rgb(var(--brand-700)) 38px 54px
+    );
+  }
+
+  /* A quiet woven field for large decorative areas. */
+  .wasta-weave {
+    background-image:
+      linear-gradient(45deg, rgb(var(--gold-400) / 0.08) 25%, transparent 25%, transparent 75%, rgb(var(--gold-400) / 0.08) 75%),
+      linear-gradient(45deg, rgb(var(--gold-400) / 0.08) 25%, transparent 25%, transparent 75%, rgb(var(--gold-400) / 0.08) 75%);
+    background-position: 0 0, 10px 10px;
+    background-size: 20px 20px;
+  }
+
+  /* The premium card: a hairline, a little warmth, no floating. */
+  .ds-card-premium {
+    @apply relative overflow-hidden rounded-2xl border border-edge-1 bg-surface-1 shadow-sm;
+  }
+
+  /* The figure a screen is read for. */
+  .ds-number {
+    @apply font-display text-3xl font-semibold leading-none tabular-nums tracking-tight text-ink-1;
+  }
+
+  /* A small premium label — gold ink on a warm tint. */
+  .ds-badge-gold {
+    @apply inline-flex items-center gap-1 rounded-full bg-gold-100 px-2.5 py-1 text-2xs font-bold text-gold-800 dark:bg-gold-500/15 dark:text-gold-300;
+  }
+
+  /* Progress: one track, one fill, always labelled by the caller. */
+  .ds-progress {
+    @apply h-2 w-full overflow-hidden rounded-full bg-surface-3;
+  }
+  .ds-progress > span {
+    @apply block h-full rounded-full bg-brand-600 transition-[width] duration-3 ease-out;
+  }
+
+  /* A section heading with the review's hierarchy: eyebrow, title, action.
+     The title is the *section* size on a phone and steps up to the page size
+     on a wide screen, because a shelf that opens a page should be louder than
+     the rows inside it and quieter than the page's own h1. */
+  .ds-section-head {
+    @apply flex items-end justify-between gap-3;
+  }
+  .ds-section-head h2 {
+    @apply text-xl font-extrabold leading-snug tracking-tight text-ink-1 sm:text-2xl;
+  }
+
+  /* THE PAGE MASTHEAD. Every screen's opening block: eyebrow, title, one
+     sentence, and (optionally) the actions that belong to the page. Declaring
+     it once is what stops eleven screens each picking their own h1 size. */
+  .ds-masthead {
+    @apply space-y-1.5;
+  }
+  .ds-masthead h1 {
+    @apply font-display text-title-page font-semibold leading-tight tracking-tight text-ink-1 sm:text-[1.875rem];
+  }
+  .ds-masthead p {
+    @apply max-w-2xl text-sm leading-relaxed text-ink-3;
+  }
+
+  /* THE FIGURE. A number a person came to read — a payout, a balance, a
+     count. Set in the display face with tabular numerals so two of them in a
+     column line up, and never smaller than the label that explains it. */
+  .ds-stat {
+    @apply text-2xl font-bold leading-none tracking-tight text-ink-1 tabular-nums;
+  }
+  .ds-stat-label {
+    @apply mt-1 block text-micro font-bold uppercase tracking-[0.12em] text-ink-4;
+  }
+
+  /* Category doors: equal height, one shape, one icon plate. */
+  /* `group` is applied by the caller in JSX: Tailwind refuses to @apply it. */
+  .ds-category-card {
+    @apply flex h-full min-h-[7.5rem] flex-col overflow-hidden rounded-2xl border border-edge-1 bg-surface-1 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-2 ease-out hover:-translate-y-0.5 hover:border-edge-2 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60;
+  }
+  .ds-category-icon {
+    @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl;
+  }
+}

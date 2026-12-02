@@ -45,9 +45,9 @@ export default function MobileTabBar() {
                 >
                   <span
                     className={cn(
-                      "grid h-11 w-11 place-items-center rounded-full shadow-sm ring-4 ring-surface-1 transition-colors",
+                      "grid h-11 w-11 place-items-center rounded-full shadow-sm ring-4 ring-surface-0 transition-colors",
                       active
-                        ? "bg-accent-700 text-white"
+                        ? "bg-brand-700 text-white"
                         : "bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800",
                     )}
                   >
@@ -56,7 +56,7 @@ export default function MobileTabBar() {
                   <span
                     className={cn(
                       "truncate max-w-full text-2xs font-semibold",
-                      active ? "text-accent-700 dark:text-accent-300" : "text-ink-2",
+                      active ? "text-brand-800 dark:text-brand-300" : "text-ink-3",
                     )}
                   >
                     {item.label}

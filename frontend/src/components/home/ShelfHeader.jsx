@@ -13,15 +13,15 @@ export default function ShelfHeader({ eyebrow, title, to, linkLabel, id }) {
   return (
     <div className="flex items-end justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h2 id={id} className="mt-1 text-base font-extrabold tracking-tight text-ink-1">
+        {eyebrow && <p className="ds-eyebrow">{eyebrow}</p>}
+        <h2 id={id} className="mt-1 text-xl font-extrabold leading-snug tracking-tight text-ink-1 sm:text-2xl">
           {title}
         </h2>
       </div>
       {to && (
         <Link
           to={to}
-          className="inline-flex shrink-0 items-center gap-1 text-micro font-bold text-brand-700 hover:underline dark:text-brand-400"
+          className="ds-action shrink-0"
         >
           {linkLabel}
           <ArrowUpRight size={12} aria-hidden="true" />

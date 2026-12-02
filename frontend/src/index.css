@@ -38,6 +38,17 @@
     text-wrap: balance;
   }
 
+  /* THE PAGE TITLE WEARS THE DISPLAY FACE.
+     Every screen's <h1> is the product's editorial voice — a warm serif over
+     the sans body — and declaring it once here is what keeps 100+ pages from
+     each deciding for themselves. Section titles (h2) stay in the sans face:
+     the serif is for the page, not for every shelf on it. A screen that wants
+     a size or weight other than the defaults still wins with a utility. */
+  h1 {
+    font-family: theme("fontFamily.display");
+    font-weight: 600;
+  }
+
   /* Figures line up in columns everywhere — a trading app reads numbers. */
   .tnum,
   table,

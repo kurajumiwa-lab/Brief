@@ -41,25 +41,23 @@ const STAT = {
 function StatCard({ icon: Icon, tone = "neutral", label, value, hint, to, action }) {
   const body = (
     <>
-      <span className={cn("grid h-8 w-8 place-items-center rounded-xl", STAT.tone[tone] || STAT.tone.neutral)}>
-        <Icon size={15} aria-hidden="true" />
+      <span className={cn("grid h-9 w-9 place-items-center rounded-xl", STAT.tone[tone] || STAT.tone.neutral)}>
+        <Icon size={16} aria-hidden="true" />
       </span>
-      <span className="mt-2 block text-2xl font-extrabold tabular-nums leading-none text-ink-1">
-        {value}
-      </span>
-      <span className="mt-1 block text-xs font-bold text-ink-1">{label}</span>
-      <span className="mt-0.5 block text-2xs leading-snug text-ink-4">{hint}</span>
+      <span className="ds-number mt-2.5 block text-2xl">{value}</span>
+      <span className="ds-stat-label">{label}</span>
+      <span className="mt-1.5 block text-2xs leading-snug text-ink-3">{hint}</span>
     </>
   );
   const classes =
-    "ds-card ds-card-interactive ds-focus block p-3 text-left";
+    "ds-card ds-card-interactive ds-focus flex h-full flex-col p-3.5 text-left";
 
   if (to) {
     return (
       <Link to={to} className={classes} data-testid="workspace-stat">
         {body}
         {action && (
-          <span className="mt-2 inline-flex items-center gap-1 text-2xs font-bold text-brand-700 dark:text-brand-300">
+          <span className="mt-auto inline-flex items-center gap-1 pt-2 text-2xs font-bold text-brand-700 dark:text-brand-300">
             {action}
             <ArrowUpRight size={12} aria-hidden="true" />
           </span>
@@ -67,7 +65,7 @@ function StatCard({ icon: Icon, tone = "neutral", label, value, hint, to, action
       </Link>
     );
   }
-  return <div className="ds-card p-3" data-testid="workspace-stat">{body}</div>;
+  return <div className="ds-card flex h-full flex-col p-3.5" data-testid="workspace-stat">{body}</div>;
 }
 
 export default function WorkspaceView({
@@ -82,18 +80,27 @@ export default function WorkspaceView({
 
   return (
     <div className="ds-stack mx-auto w-full max-w-2xl">
-      <header>
-        <p className="ds-eyebrow">Business workspace</p>
-        <h1 className="ds-display mt-1.5">{name}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+      <header
+        className="relative isolate overflow-hidden rounded-2xl bg-brand-600 p-5 text-white shadow-sm"
+        data-testid="workspace-masthead"
+      >
+        <div className="wasta-kente absolute inset-x-0 top-0" aria-hidden="true" />
+        <div className="wasta-weave pointer-events-none absolute inset-0 -z-10 opacity-40" aria-hidden="true" />
+        <p className="ds-eyebrow text-gold-300">Business workspace</p>
+        <h1 className="mt-1.5 font-display text-2xl font-semibold leading-tight tracking-tight text-white sm:text-[1.875rem]">{name}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {rank && <RankChip rank={rank} />}
           {vendor?.vendor_handle && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-2xs font-bold text-ink-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-2xs font-bold text-white">
               <Store size={12} aria-hidden="true" />
               /p/{vendor.vendor_handle}
             </span>
           )}
         </div>
+        <p className="mt-3 max-w-lg text-xs leading-relaxed text-white/85">
+          Your own side of Wasta: the shelf, the records and the trades that are
+          waiting on your word. Buyers never see this screen.
+        </p>
       </header>
 
       {/* ── Where the business stands ──────────────────────────────────── */}

@@ -33,9 +33,9 @@ export default function CreatorDirectoryPage() {
   }, [params, page]);
   const bind = (key) => ({ value: filters[key], onChange: (e) => setFilters({ ...filters, [key]: e.target.value }) });
   return <main className="mx-auto max-w-4xl space-y-4">
-    <header className="space-y-1"><Link className="text-xs font-semibold text-brand-700 underline dark:text-brand-300" to="/campaigns">Brand Campaigns</Link>
-      <h1 className="text-2xl font-bold tracking-tight">Find a creator</h1>
-      <p className="text-sm text-ink-3">Start with your audience, location and budget. Compare published services, not just follower counts.</p></header>
+    <header className="ds-masthead"><Link className="text-xs font-semibold text-brand-700 underline dark:text-brand-300" to="/campaigns">Brand Campaigns</Link>
+      <h1>Find a creator</h1>
+      <p>Start with your audience, location and budget. Compare published services, not just follower counts.</p></header>
     <Card><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); setPage(0); setParams({ ...(params.has("campaign") ? { campaign: params.get("campaign") } : {}), ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== "")) }); }}>
       <div className="grid gap-3 sm:grid-cols-3"><Input label="City" placeholder="Nairobi" {...bind("city")} /><Input label="Niche" placeholder="Food" {...bind("niche")} />
         <Select label="Platform" placeholder="Any platform" options={Object.entries(PLATFORMS).map(([value, label]) => ({ value, label }))} {...bind("platform")} />

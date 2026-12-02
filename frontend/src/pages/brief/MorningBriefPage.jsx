@@ -78,10 +78,10 @@ export default function MorningBriefPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-2xs uppercase tracking-wide text-ink-4">Your business · today</p>
-          <h1 className="text-xl font-extrabold tracking-tight text-ink-1">Good morning.</h1>
-          <p className="text-sm text-ink-3 mt-0.5">
+        <div className="ds-masthead">
+          <p className="ds-eyebrow">Your business · today</p>
+          <h1>Good morning.</h1>
+          <p className="text-sm">
             {brief?.empty
               ? "Nothing needs your attention right now."
               : "Here is what needs your attention — each line links to its record."}

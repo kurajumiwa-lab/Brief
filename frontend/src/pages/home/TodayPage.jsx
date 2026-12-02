@@ -224,6 +224,7 @@ export default function TodayPage() {
     <>
       <TodayView
       accountId={vendor?.id}
+      identity={identity}
       name={name}
       firstName={firstName}
       agenda={agenda}

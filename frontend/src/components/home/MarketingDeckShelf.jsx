@@ -49,19 +49,19 @@ export default function MarketingDeckShelf({ accountId }) {
     <section aria-labelledby="marketing-deck-heading" className="min-w-0 space-y-3">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="ds-eyebrow flex items-center gap-1.5"><Layers size={13} aria-hidden="true" /> Wasta Editions</p>
+          <p className="ds-eyebrow flex items-center gap-1.5"><Layers size={13} aria-hidden="true" /> Wasta Editions · Editorial library</p>
           <h2 className="ds-title mt-0.5" id="marketing-deck-heading">Marketing decks</h2>
         </div>
         {accountId && <Button ref={addButton} size="sm" variant="secondary" icon={Plus} className="ds-focus min-h-11 shrink-0" disabled={storage !== "ready"} onClick={() => setAdding(true)}>Add deck</Button>}
       </div>
-      <p className="text-xs text-ink-3">Swipe through field guides, product specs and feature walkthroughs.</p>
+      <p className="max-w-xl text-xs leading-relaxed text-ink-3">Field guides, product stories and campaign playbooks, collected as a browsable library. New editions sit beside the ones you add yourself.</p>
       {storage === "unavailable" && <p className="ds-meta">Browser storage is unavailable. You can still read and download the Wasta editions.</p>}
       <Shelf ariaLabel="Marketing PowerPoints" arrows="always" fade={false} resetKey={`${filter}:${local[0]?.id || ""}`}
         toolbar={<div role="group" aria-label="Filter decks by topic" className="flex flex-wrap items-center gap-1">
           {FILTERS.map(([id, name]) => <button type="button" key={id} aria-pressed={filter === id} onClick={() => { setFilter(id); setMessage(""); }}
             className="ds-focus min-h-11 sm:min-h-9 rounded-full border border-edge-2 px-3 text-2xs font-bold text-ink-3 hover:bg-surface-2 aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white">{name}</button>)}
         </div>}>
-        {cards.map((card) => <div key={card.id} role="listitem" className="shelf-item w-[78%] max-w-[17rem] sm:w-[16rem]">
+        {cards.map((card) => <div key={card.id} role="listitem" className="shelf-item w-[78%] max-w-[18rem] sm:w-[17rem]">
           <button type="button" aria-label={`Read ${card.title}`} aria-haspopup="dialog" aria-describedby={`deck-topic-${card.id} deck-count-${card.id}`} onClick={() => setReading(card)}
             className="ds-focus ds-card ds-card-interactive group flex h-full w-full flex-col overflow-hidden text-left focus-visible:ring-inset">
             <DeckPlate title={card.title} category={card.category} image={card.cover} />

@@ -160,26 +160,31 @@ export default function ReceiptRewardsPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
-      <header>
-        <p className="eyebrow">Receipt rewards</p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-1">
+      <header className="ds-masthead">
+        <p className="ds-eyebrow">Receipt rewards</p>
+        <h1>
           Scan it while it is fresh
         </h1>
-        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-3">
+        <p className="max-w-md text-xs">
           A receipt scanned within 15 minutes gets the full merchant-funded reward. After that
           the ladder falls: one hour, one day, one week. The shop funds the points from prepaid
           credit — the platform never mints them.
         </p>
       </header>
 
-      <div className="grid grid-cols-3 gap-2">
+      {/* THE LADDER — the reward is a distance to close, so it is drawn as one.
+          The active step is the only one that is tinted, and the percentage is
+          the loudest figure on each step: a person should be able to see, at a
+          glance, what waiting has cost them. */}
+      <div className="grid grid-cols-3 gap-2" aria-label="Reward windows">
         {[
-          ["15 min", "Full reward", priority],
-          ["60 min", "70%", age !== null && age > 15 && age <= 60],
-          ["24 hours", "40%", age !== null && age > 60 && age <= 1440],
-        ].map(([label, value, active]) => (
+          ["15 min", "100%", "Full reward", priority],
+          ["60 min", "70%", "Ladder falls", age !== null && age > 15 && age <= 60],
+          ["24 hours", "40%", "Ladder falls", age !== null && age > 60 && age <= 1440],
+        ].map(([label, value, caption, active]) => (
           <div
             key={label}
+            aria-current={active ? "step" : undefined}
             className={cn(
               "rounded-2xl border px-3 py-2.5",
               active
@@ -187,10 +192,11 @@ export default function ReceiptRewardsPage() {
                 : "border-edge-1 bg-surface-1",
             )}
           >
-            <p className="text-micro font-bold uppercase tracking-wide text-ink-4">{label}</p>
-            <p className={cn("mt-0.5 text-sm font-extrabold", active ? "text-brand-700 dark:text-brand-300" : "text-ink-1")}>
+            <p className="text-micro font-bold uppercase tracking-[0.12em] text-ink-4">{label}</p>
+            <p className={cn("mt-1 text-lg font-bold leading-none tabular-nums", active ? "text-brand-700 dark:text-brand-300" : "text-ink-1")}>
               {value}
             </p>
+            <p className="mt-1 text-micro leading-snug text-ink-4">{caption}</p>
           </div>
         ))}
       </div>
@@ -370,9 +376,15 @@ export default function ReceiptRewardsPage() {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               <CheckCircle2 size={20} aria-hidden="true" />
             </span>
-            <div>
-              <p className="text-sm font-extrabold text-ink-1">
-                {result.points_awarded > 0 ? `${result.points_awarded} points funded` : "Recorded, not funded"}
+            <div className="min-w-0">
+              <p className="ds-number text-2xl text-brand-700 dark:text-brand-300">
+                {result.points_awarded > 0 ? result.points_awarded : "0"}
+                <span className="ml-1 font-sans text-xs font-bold text-ink-3">points</span>
+              </p>
+              <p className="mt-1 text-xs font-bold text-ink-1">
+                {result.points_awarded > 0
+                  ? `${result.points_awarded} points funded by the shop`
+                  : "Recorded, not funded"}
               </p>
               <p className="mt-0.5 text-2xs leading-relaxed text-ink-3">{result.note}</p>
             </div>

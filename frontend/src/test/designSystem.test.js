@@ -36,11 +36,11 @@ describe("the Wasta 2.0 palette is the brief's palette", () => {
   it("pins the five named colours and the ivory canvas", () => {
     // The brief names these exact values. Anything else is a near-match, and a
     // near-match is how six anchors became eleven greens.
-    expect(hex("brand-600")).toBe("#10372D"); // primary
-    expect(hex("brand-50")).toBe("#DCEAE2"); // secondary
-    expect(hex("surface-0")).toBe("#F7F6F1"); // background
-    expect(hex("accent-600")).toBe("#B64B32"); // accent
-    expect(hex("ink-1")).toBe("#282B29"); // text
+    expect(hex("brand-600")).toBe("#103D32"); // forest green
+    expect(hex("brand-50")).toBe("#E5F0E9"); // mint
+    expect(hex("surface-0")).toBe("#F7F5EF"); // warm cream
+    expect(hex("accent-600")).toBe("#C14E36"); // terracotta
+    expect(hex("ink-1")).toBe("#282D2B"); // charcoal
   });
 
   it("keeps the two radii the system separates", () => {
