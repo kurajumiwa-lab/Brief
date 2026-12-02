@@ -19,6 +19,7 @@ import ProductGallery from "@/components/stock/ProductGallery";
 import StockCard from "@/components/stock/StockCard";
 import SourceDialog from "@/components/stock/SourceDialog";
 import { ReliabilityMeter, TrustRow } from "@/components/trust/TrustSignals";
+import { TrustFacts } from "@/components/trust/TrustBadges";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
 import { useStockStore } from "@/stores/stockStore";
@@ -399,6 +400,22 @@ export default function ListingPage() {
                 }}
               />
             </div>
+
+            {/* THE FULL, HONEST LIST. The card shows one signal; this page has
+                room for every true one, and shows none when there is nothing
+                true to say. Ratings and response rates are deliberately absent
+                — see TRUST_GAPS in TrustBadges. */}
+            <TrustFacts
+              className="mt-3"
+              owner={{
+                ...vendor,
+                handle: item.vendor_handle,
+                name: item.vendor_business,
+                movements_completed: vendor?.movements_completed,
+                confirmed_trade_proofs: vendor?.confirmed_trade_proofs,
+                is_verified: vendor?.is_verified,
+              }}
+            />
 
             <ReliabilityMeter
               className="mt-4"

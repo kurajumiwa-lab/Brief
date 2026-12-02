@@ -44,19 +44,23 @@ export default function MobileTabBar() {
                   className="flex flex-col items-center justify-center gap-1 min-h-16 py-2"
                 >
                   <span
+                    // Create stays the one prominent action, but it is now part
+                    // of the row rather than a button perched on it: forest at
+                    // rest, terracotta only while Create is open, and a ring in
+                    // the bar's own colour so it reads as set into the bar.
                     className={cn(
-                      "grid h-11 w-11 place-items-center rounded-full shadow-sm ring-4 ring-surface-1 transition-colors",
+                      "grid h-10 w-10 place-items-center rounded-full shadow-sm ring-4 ring-surface-0 transition-colors",
                       active
-                        ? "bg-accent-700 text-white"
-                        : "bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800",
+                        ? "bg-accent-600 text-white ring-accent-100"
+                        : "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
                     )}
                   >
-                    <Icon size={20} strokeWidth={2.4} aria-hidden="true" />
+                    <Icon size={19} strokeWidth={2.4} aria-hidden="true" />
                   </span>
                   <span
                     className={cn(
                       "truncate max-w-full text-2xs font-semibold",
-                      active ? "text-accent-700 dark:text-accent-300" : "text-ink-2",
+                      active ? "text-brand-800 dark:text-brand-300" : "text-ink-3",
                     )}
                   >
                     {item.label}
@@ -84,12 +88,25 @@ export default function MobileTabBar() {
                   )
                 }
               >
+                {/* THE ACTIVE TAB IS KNOWN THREE WAYS: a filled pill behind
+                    the icon, a weight change, and a 2px rule across the top of
+                    the tab. Colour alone fails for a person who cannot
+                    distinguish it, and one of the three is always visible. */}
                 <span
                   className={cn(
-                    "relative grid place-items-center w-8 h-7 rounded-full transition-colors",
-                    active && "bg-brand-100 dark:bg-brand-500/15"
+                    "relative grid h-7 w-9 place-items-center rounded-full transition-colors",
+                    active && (isDiscovery ? "bg-mk-orange-soft" : "bg-brand-50 dark:bg-brand-500/15")
                   )}
                 >
+                  {active && (
+                    <span
+                      className={cn(
+                        "absolute -top-[13px] h-[3px] w-8 rounded-full",
+                        isDiscovery ? "bg-mk-orange" : "bg-brand-700 dark:bg-brand-300",
+                      )}
+                      aria-hidden="true"
+                    />
+                  )}
                   <Icon size={19} strokeWidth={active ? 2.4 : 1.9} aria-hidden="true" />
                 </span>
                 <span className="truncate max-w-full">{item.label}</span>

@@ -95,6 +95,20 @@ class Vendor(Base):
     plan_watches_limit = Column(Integer, nullable=False, default=10, server_default="10")
     plan_updated_at = Column(DateTime, nullable=True)
 
+    # WHEN THE ACCOUNT JOINED.
+    #
+    # A listing card wants to say "On Wasta since Feb 2024" — one of the few
+    # trust facts a marketplace can show without inventing one. The column
+    # belongs here rather than being derived from a first listing, because a
+    # person can join, look around for a month and then publish.
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        server_default=sa_text("now()"),
+        index=True,
+    )
+
     # Network Stats
     network_score = Column(Float, default=0.0, nullable=False)  # How active/valuable in network
     total_stock_moved = Column(Integer, default=0, nullable=False)

@@ -42,9 +42,12 @@ export default function ResultDeck({
     >
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="ds-eyebrow">Results</p>
-          <h2 id="result-deck-heading" className="mt-0.5 text-title-section font-black tracking-tight text-ink-1">
-            What&apos;s on offer
+          {/* The heading answers "what is this list?", which is what a person
+              arriving from a search needs; the count below says how much of it
+              there is. It used to say "Results" over "What's on offer" — two
+              titles for one list. */}
+          <h2 id="result-deck-heading" className="text-xl font-extrabold leading-snug tracking-tight text-ink-1 sm:text-2xl">
+            Discover what&apos;s nearby
           </h2>
         </div>
         {dirty && (
@@ -112,15 +115,15 @@ export default function ResultDeck({
         </div>
 
         {onSort && (
-          <label className="mt-2 block">
-            <span className="sr-only">Sort results</span>
-            <span className="relative block">
+          <label className="mt-2 flex items-center gap-2">
+            <span className="shrink-0 text-micro font-bold uppercase tracking-[0.1em] text-ink-4">Sort</span>
+            <span className="relative block min-w-0 flex-1">
               <select
                 value={sort}
                 onChange={(event) => onSort(event.target.value)}
                 aria-label="Sort results"
                 data-testid="explore-sort"
-                className="h-10 w-full appearance-none rounded-lg border border-edge-1 bg-surface-0 px-2.5 pr-8 text-2xs font-bold text-ink-1"
+                className="h-9 w-full appearance-none rounded-lg border border-edge-1 bg-surface-0 px-2.5 pr-8 text-2xs font-bold text-ink-1"
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>

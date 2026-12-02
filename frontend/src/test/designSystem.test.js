@@ -34,13 +34,18 @@ const hex = (token) => {
 
 describe("the Wasta 2.0 palette is the brief's palette", () => {
   it("pins the five named colours and the ivory canvas", () => {
-    // The brief names these exact values. Anything else is a near-match, and a
+    // The SECOND design review named these exact values, and a later opinion
+    // is not a licence to drift: anything else is a near-match, and a
     // near-match is how six anchors became eleven greens.
-    expect(hex("brand-600")).toBe("#10372D"); // primary
-    expect(hex("brand-50")).toBe("#DCEAE2"); // secondary
-    expect(hex("surface-0")).toBe("#F7F6F1"); // background
-    expect(hex("accent-600")).toBe("#B64B32"); // accent
-    expect(hex("ink-1")).toBe("#282B29"); // text
+    //
+    // #104C3D / #B84C35 / #F5F3ED / #252525 replaced the first review's
+    // #103D32 / #C14E36 / #F7F5EF / #282D2B. The two palettes are one step
+    // apart, so no screen had to be rewritten: every use goes through a token.
+    expect(hex("brand-600")).toBe("#104C3D"); // forest green
+    expect(hex("brand-50")).toBe("#E5F0E9"); // mint
+    expect(hex("surface-0")).toBe("#F5F3ED"); // warm cream
+    expect(hex("accent-600")).toBe("#B84C35"); // terracotta
+    expect(hex("ink-1")).toBe("#252525"); // charcoal
   });
 
   it("keeps the two radii the system separates", () => {

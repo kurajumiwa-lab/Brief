@@ -48,9 +48,10 @@ export default function WorkPage() {
       <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "Work" }]} />
 
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-ink-1 tracking-tight">Work</h1>
-          <p className="text-2xs text-ink-3 mt-1">
+        <div className="ds-masthead">
+          <p className="ds-eyebrow">Find work</p>
+          <h1>Work</h1>
+          <p>
             Everything in flight — what you owe, what is owed to you, and what is waiting on your word.
           </p>
         </div>

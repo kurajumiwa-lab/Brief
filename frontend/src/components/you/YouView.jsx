@@ -29,6 +29,13 @@ import { pageAddress } from "@/lib/pageShare";
 import { regionFromPlace } from "@/config/regions";
 import { cn } from "@/lib/utils";
 
+/**
+ * The profile draws its own banner, so it was the one screen still naming the
+ * old brand hexes directly — which is why a palette change would have left a
+ * strip of the previous forest across the top of it. Every colour here is now
+ * a token, so this page follows the palette like every other screen.
+ */
+
 const CAPABILITY_META = {
   sell_goods: { shortTitle: "Sell goods", icon: Package, activeLabel: "Active" },
   offer_services: { shortTitle: "Offer services", icon: Briefcase, activeLabel: "Active" },
@@ -79,15 +86,15 @@ export default function YouView({
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 px-5 py-2 sm:px-6">
       {/* 01. Profile identity */}
-      <header className="overflow-hidden rounded-[20px] border border-edge-1 bg-[#FFFFFF] dark:bg-surface-1">
-        <div className="h-20 w-full bg-gradient-to-r from-[#103D32] via-[#176B53] to-[#1F8466]" />
+      <header className="overflow-hidden rounded-[20px] border border-edge-1 bg-surface-1 dark:bg-surface-1">
+        <div className="h-20 w-full bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500" />
         <div className="p-5">
           <div className="-mt-11 flex items-end justify-between gap-3">
             <Avatar
               name={name}
               src={profile.avatar_url || vendor?.avatar_url || vendor?.logo_url}
               size="xl"
-              className="rounded-[18px] ring-4 ring-[#FFFFFF] dark:ring-surface-1"
+              className="rounded-[18px] ring-4 ring-surface-1 dark:ring-surface-1"
             />
             <div className="mb-1 flex gap-1.5">
               <Button as={Link} to="/you/page" size="sm" variant="secondary" icon={PenLine}>
@@ -107,20 +114,20 @@ export default function YouView({
 
           {handle && (
             <div className="mt-3 flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-xl bg-[#F5F4EF] px-3 py-1.5 text-micro text-ink-3 dark:bg-surface-0">
+              <code className="min-w-0 flex-1 truncate rounded-xl bg-surface-2 px-3 py-1.5 text-micro text-ink-3 dark:bg-surface-0">
                 {pageAddress(handle)}
               </code>
               <button
                 type="button"
                 onClick={onCopy}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-micro font-bold text-ink-3 hover:bg-[#F5F4EF] hover:text-ink-1 focus-visible:ring-2 focus-visible:ring-[#103D32] dark:hover:bg-surface-2"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-micro font-bold text-ink-3 hover:bg-surface-2 hover:text-ink-1 focus-visible:ring-2 focus-visible:ring-brand-700 dark:hover:bg-surface-2"
               >
                 {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                 {copied ? "Copied" : "Copy"}
               </button>
               <Link
                 to={pagePath(handle)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#E7F1EC] px-2.5 py-1.5 text-micro font-bold text-[#103D32] hover:bg-[#D5E8DF] dark:bg-brand-500/15 dark:text-brand-300"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-2.5 py-1.5 text-micro font-bold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300"
               >
                 Open
                 <ArrowUpRight size={12} aria-hidden="true" />
@@ -128,7 +135,7 @@ export default function YouView({
             </div>
           )}
 
-          <dl className="mt-4 grid grid-cols-3 divide-x divide-edge-1 rounded-2xl border border-edge-1 bg-[#F5F4EF] py-3 dark:bg-surface-0">
+          <dl className="mt-4 grid grid-cols-3 divide-x divide-edge-1 rounded-2xl border border-edge-1 bg-surface-2 py-3 dark:bg-surface-0">
             {[
               ["On the page", counts.offers ?? 0],
               ["Trades", counts.trades ?? 0],
@@ -148,7 +155,7 @@ export default function YouView({
       {/* 02. Your standing */}
       {rank && (
         <section
-          className="rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 dark:bg-surface-1"
+          className="rounded-[20px] border border-edge-1 bg-surface-1 p-5 dark:bg-surface-1"
           aria-labelledby="rank-heading"
           data-testid="rank-ladder"
         >
@@ -161,13 +168,13 @@ export default function YouView({
                 {rank.label} — Level {rank.level}/5
               </h2>
             </div>
-            <span className="inline-flex items-center rounded-full bg-[#E7F1EC] px-2.5 py-1 text-micro font-bold text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-1 text-micro font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               {rank.level} of 5
             </span>
           </div>
 
           <div
-            className="mt-3 h-2 overflow-hidden rounded-full bg-[#F5F4EF] dark:bg-surface-3"
+            className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2 dark:bg-surface-3"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
@@ -175,13 +182,13 @@ export default function YouView({
             aria-label={rank.next ? `Progress to ${rank.next.label}` : "Maximum level reached"}
           >
             <div
-              className="h-full rounded-full bg-[#176B53] transition-all duration-300"
+              className="h-full rounded-full bg-brand-600 transition-all duration-300"
               style={{ width: `${Math.max(8, rank.progress ?? 0)}%` }}
             />
           </div>
 
           {rank.level < 5 && rank.next ? (
-            <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-[#F5F4EF] p-3.5 sm:flex-row sm:items-center sm:justify-between dark:bg-surface-0">
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-surface-2 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:bg-surface-0">
               <div className="min-w-0">
                 <p className="text-2xs font-bold text-ink-1">
                   Next milestone: {rank.next.label}
@@ -193,7 +200,7 @@ export default function YouView({
               {nextAction?.to && (
                 <Link
                   to={nextAction.to}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#103D32] px-3.5 py-2 text-micro font-bold text-white transition-colors hover:bg-[#176B53]"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-micro font-bold text-white transition-colors hover:bg-brand-600"
                 >
                   Complete action
                   <ArrowRight size={13} aria-hidden="true" />
@@ -208,7 +215,7 @@ export default function YouView({
             type="button"
             onClick={() => setLevelsOpen((v) => !v)}
             aria-expanded={levelsOpen}
-            className="mt-3 inline-flex items-center gap-1 text-micro font-bold text-[#103D32] hover:underline dark:text-brand-400"
+            className="mt-3 inline-flex items-center gap-1 text-micro font-bold text-brand-700 hover:underline dark:text-brand-400"
           >
             {levelsOpen ? "Hide the five levels" : "How the five levels work"}
             {levelsOpen ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
@@ -224,8 +231,8 @@ export default function YouView({
                       className={cn(
                         "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-micro font-bold",
                         reached
-                          ? "bg-[#103D32] text-white"
-                          : "bg-[#F5F4EF] text-ink-4 dark:bg-surface-2",
+                          ? "bg-brand-700 text-white"
+                          : "bg-surface-2 text-ink-4 dark:bg-surface-2",
                       )}
                     >
                       {item.level}
@@ -246,7 +253,7 @@ export default function YouView({
 
       {/* 03. What I do */}
       <section
-        className="rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 dark:bg-surface-1"
+        className="rounded-[20px] border border-edge-1 bg-surface-1 p-5 dark:bg-surface-1"
         aria-labelledby="capabilities-heading"
       >
         <div className="flex items-start justify-between gap-3">
@@ -277,10 +284,10 @@ export default function YouView({
                 onClick={() => onToggleCapability?.(capability.value)}
                 aria-pressed={active}
                 className={cn(
-                  "flex flex-col items-start justify-between gap-2.5 rounded-[18px] border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#103D32]",
+                  "flex flex-col items-start justify-between gap-2.5 rounded-[18px] border p-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-brand-700",
                   active
-                    ? "border-[#176B53]/30 bg-[#E7F1EC] dark:border-brand-500/30 dark:bg-brand-500/10"
-                    : "border-transparent bg-[#F5F4EF] hover:border-edge-2 dark:bg-surface-0",
+                    ? "border-brand-600/30 bg-brand-50 dark:border-brand-500/30 dark:bg-brand-500/10"
+                    : "border-transparent bg-surface-2 hover:border-edge-2 dark:bg-surface-0",
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-2">
@@ -288,8 +295,8 @@ export default function YouView({
                     className={cn(
                       "grid h-8 w-8 place-items-center rounded-xl",
                       active
-                        ? "bg-[#103D32] text-white"
-                        : "bg-[#FFFFFF] text-ink-3 dark:bg-surface-2",
+                        ? "bg-brand-700 text-white"
+                        : "bg-surface-1 text-ink-3 dark:bg-surface-2",
                     )}
                   >
                     <Icon size={16} aria-hidden="true" />
@@ -298,8 +305,8 @@ export default function YouView({
                     className={cn(
                       "rounded-full px-2 py-0.5 text-micro font-bold",
                       active
-                        ? "bg-[#FFFFFF] text-[#103D32] dark:bg-brand-500/20 dark:text-brand-300"
-                        : "bg-[#FFFFFF]/70 text-ink-4 dark:bg-surface-2",
+                        ? "bg-surface-1 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
+                        : "bg-surface-1/70 text-ink-4 dark:bg-surface-2",
                     )}
                   >
                     {active ? meta.activeLabel : "Off"}
@@ -315,7 +322,7 @@ export default function YouView({
           <Link
             to={`/p/${handle}?add=photos`}
             data-testid="you-add-work-photos"
-            className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-edge-1 bg-[#F5F4EF] px-3.5 py-2.5 hover:border-edge-2 dark:bg-surface-0"
+            className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-edge-1 bg-surface-2 px-3.5 py-2.5 hover:border-edge-2 dark:bg-surface-0"
           >
             <span className="min-w-0">
               <span className="block text-xs font-bold text-ink-1">Add photos of your work</span>
@@ -328,7 +335,7 @@ export default function YouView({
         )}
 
         {!selling && (
-          <p className="mt-3 rounded-2xl bg-[#F5F4EF] px-3.5 py-2.5 text-2xs leading-relaxed text-ink-3 dark:bg-surface-0">
+          <p className="mt-3 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-2xs leading-relaxed text-ink-3 dark:bg-surface-0">
             Stock is off because &ldquo;Sell goods&rdquo; is not active. Existing buyer saves remain intact.
           </p>
         )}
@@ -336,7 +343,7 @@ export default function YouView({
 
       {/* 04. Identity & verification */}
       <section
-        className="rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 dark:bg-surface-1"
+        className="rounded-[20px] border border-edge-1 bg-surface-1 p-5 dark:bg-surface-1"
         aria-labelledby="identity-heading"
       >
         <div className="flex items-start justify-between gap-3">
@@ -350,7 +357,7 @@ export default function YouView({
           </div>
           <Link
             to="/you/identity"
-            className="shrink-0 text-micro font-bold text-[#103D32] hover:underline dark:text-brand-400"
+            className="shrink-0 text-micro font-bold text-brand-700 hover:underline dark:text-brand-400"
           >
             Manage
           </Link>
@@ -358,20 +365,20 @@ export default function YouView({
 
         <ul className="mt-3 divide-y divide-edge-1">
           <li className="flex items-center gap-3 py-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#F5F4EF] text-ink-2 dark:bg-surface-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2 dark:bg-surface-2">
               <Sparkles size={14} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-2xs font-bold text-ink-1">Why you joined</span>
               <span className="block text-micro text-ink-4">{intent?.label || "Not chosen yet"}</span>
             </span>
-            <Link to="/start" className="text-micro font-bold text-[#103D32] hover:underline dark:text-brand-400">
+            <Link to="/start" className="text-micro font-bold text-brand-700 hover:underline dark:text-brand-400">
               Change
             </Link>
           </li>
 
           <li className="flex items-center gap-3 py-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#F5F4EF] text-ink-2 dark:bg-surface-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2 dark:bg-surface-2">
               <Building2 size={14} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -385,7 +392,7 @@ export default function YouView({
           </li>
 
           <li className="flex items-center gap-3 py-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#F5F4EF] text-ink-2 dark:bg-surface-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-2 dark:bg-surface-2">
               <ShieldCheck size={14} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -401,7 +408,7 @@ export default function YouView({
             {licenceVerified ? (
               <ClaimBadge claim={licence} />
             ) : licenceDeclared && !licence ? (
-              <span className="rounded-full bg-[#E7F1EC] px-2.5 py-0.5 text-micro font-bold text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-micro font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                 Declared
               </span>
             ) : (
@@ -414,8 +421,8 @@ export default function YouView({
               className={cn(
                 "grid h-8 w-8 shrink-0 place-items-center rounded-xl",
                 isVerified
-                  ? "bg-[#E7F1EC] text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300"
-                  : "bg-[#F5F4EF] text-ink-3 dark:bg-surface-2",
+                  ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+                  : "bg-surface-2 text-ink-3 dark:bg-surface-2",
               )}
             >
               <Check size={14} aria-hidden="true" />
@@ -430,8 +437,8 @@ export default function YouView({
               className={cn(
                 "rounded-full px-2.5 py-0.5 text-micro font-bold",
                 isVerified
-                  ? "bg-[#E7F1EC] text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300"
-                  : "bg-[#F5F4EF] text-ink-4 dark:bg-surface-2",
+                  ? "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+                  : "bg-surface-2 text-ink-4 dark:bg-surface-2",
               )}
             >
               {isVerified ? "Verified" : "Unverified"}
@@ -442,15 +449,15 @@ export default function YouView({
 
       {/* 05. Business workspace */}
       <section
-        className="rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 dark:bg-surface-1"
+        className="rounded-[20px] border border-edge-1 bg-surface-1 p-5 dark:bg-surface-1"
         aria-labelledby="office-heading"
       >
         <p className="text-micro font-semibold uppercase tracking-wider text-ink-4">
           Business workspace
         </p>
-        <div className="mt-3 rounded-2xl bg-[#F5F4EF] p-4 dark:bg-surface-0">
+        <div className="mt-3 rounded-2xl bg-surface-2 p-4 dark:bg-surface-0">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E7F1EC] text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               <Building2 size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
@@ -467,7 +474,7 @@ export default function YouView({
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <Link
               to="/office"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#103D32] px-3.5 py-2 text-micro font-bold text-white transition-colors hover:bg-[#176B53]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-micro font-bold text-white transition-colors hover:bg-brand-600"
             >
               {institution ? "Open home office" : "Create or join an office"}
               <ArrowRight size={13} aria-hidden="true" />
@@ -475,7 +482,7 @@ export default function YouView({
             {!institution && (
               <Link
                 to="/you/identity"
-                className="inline-flex items-center rounded-xl px-3 py-2 text-micro font-bold text-[#103D32] hover:bg-[#E7F1EC] dark:text-brand-400"
+                className="inline-flex items-center rounded-xl px-3 py-2 text-micro font-bold text-brand-700 hover:bg-brand-50 dark:text-brand-400"
               >
                 Claim an institution
               </Link>
@@ -488,9 +495,9 @@ export default function YouView({
       <section className="space-y-2.5" aria-label="Opportunities and earnings">
         <Link
           to="/you/earnings"
-          className="flex items-center gap-3 rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
+          className="flex items-center gap-3 rounded-[20px] border border-edge-1 bg-surface-1 p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
         >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E7F1EC] text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
             <Wallet size={18} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
@@ -508,15 +515,15 @@ export default function YouView({
         {selling && (
           <Link
             to="/stock"
-            className="flex items-center gap-3 rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
+            className="flex items-center gap-3 rounded-[20px] border border-edge-1 bg-surface-1 p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E7F1EC] text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               <Package size={18} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="text-sm font-bold text-ink-1">Your stock</p>
-                <span className="rounded-full bg-[#E7F1EC] px-2 py-0.5 text-micro font-bold text-[#103D32] dark:bg-brand-500/15 dark:text-brand-300">
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-micro font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                   {counts.offers ?? 0} published
                 </span>
               </div>
@@ -530,10 +537,10 @@ export default function YouView({
 
         <Link
           to="/more"
-          className="flex items-center justify-between gap-3 rounded-[20px] border border-edge-1 bg-[#FFFFFF] p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
+          className="flex items-center justify-between gap-3 rounded-[20px] border border-edge-1 bg-surface-1 p-5 transition-colors hover:border-edge-2 dark:bg-surface-1"
         >
           <span className="flex items-center gap-3 text-sm font-bold text-ink-1">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#F5F4EF] text-ink-3 dark:bg-surface-2">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-2 text-ink-3 dark:bg-surface-2">
               <Settings size={16} aria-hidden="true" />
             </span>
             <span>

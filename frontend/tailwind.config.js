@@ -35,14 +35,21 @@ export default {
     "ds-tap", "ds-tap-icon", "ds-tap-row",
     // Focus and rhythm
     "ds-focus", "ds-stack", "ds-shelf",
+    // The premium marketplace layer
+    "ds-masthead", "ds-stat", "ds-stat-label", "ds-section-head",
+    "ds-card-premium", "ds-category-card", "ds-category-icon",
+    "ds-number", "ds-badge-gold", "ds-progress",
+    "wasta-kente", "wasta-weave",
   ],
   theme: {
     extend: {
       colors: {
         // The one action colour: trade green — go, confirm, source.
         brand: scale("brand", RAMP),
-        // The heritage gold, kept for money, markets and vendor-stated prices.
+        // Terracotta: the second voice — merchandising, referrals, rewards.
         accent: scale("accent", RAMP),
+        // Premium gold: verified standing, featured moments and the weave.
+        gold: scale("gold", RAMP),
         // Merchandising only: a spotlit sale, a trending lane, a discount, or
         // the Level 3+ verified badge. Never a status or a price claim.
         hot: { DEFAULT: token("hot"), soft: token("hot-soft") },
@@ -118,7 +125,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Inter var", "Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        sans: ["Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter var", "Inter", "system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        display: ["Fraunces", "Plus Jakarta Sans Variable", "Georgia", "serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
         // Opt-in seven-segment readout, now reserved for hero figures only.
         digital: ['"DSEG7 Classic"', "Orbitron", "JetBrains Mono", "ui-monospace", "monospace"],

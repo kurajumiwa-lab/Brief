@@ -17,6 +17,8 @@ import HomeHero from "@/components/home/HomeHero";
 import { HomeSalesShortcuts } from "@/components/workspace/SalesTools";
 import MarketingDeckShelf from "@/components/home/MarketingDeckShelf";
 import MarketBriefing from "@/components/home/MarketBriefing";
+import OpportunitiesNearYou from "@/components/home/OpportunitiesNearYou";
+import MeetNearbyCard from "@/components/home/MeetNearbyCard";
 
 /**
  * HOME — the marketplace first, the person's own records second.
@@ -52,6 +54,7 @@ import MarketBriefing from "@/components/home/MarketBriefing";
  */
 export default function TodayView({
   accountId,
+  identity = null,
   name = "there",
   firstName,
   rank,
@@ -109,8 +112,25 @@ export default function TodayView({
     [deals, matches],
   );
 
+  // The opportunities list is a scan of records Home already holds. Community
+  // asks come first because they are the ones a person can answer, then the
+  // trade within reach, then the rest of the neighbourhood's activity.
+  const opportunityItems = useMemo(() => {
+    const seen = new Set();
+    const asks = community.filter((item) => ["wanted", "opportunity"].includes(item.kind));
+    const rest = community.filter((item) => !["wanted", "opportunity"].includes(item.kind));
+    return [...asks, ...nearby, ...rest].filter((item) => {
+      const key = `${item.kind}:${item.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [community, nearby]);
+
+  const intent = identity?.intent || null;
+
   return (
-    <div className="ds-stack mx-auto w-full max-w-5xl">
+    <div className="ds-stack mx-auto w-full max-w-5xl" data-intent={intent || undefined}>
       {/* ── 1–3 · greeting, notifications, location, search ──────────────── */}
       <HomeHero
         name={name}
@@ -122,18 +142,35 @@ export default function TodayView({
         now={now}
       />
 
-      <HomeSalesShortcuts />
-      <MarketingDeckShelf key={accountId || "editions"} accountId={accountId} />
-      <MarketBriefing />
-
-      {/* ── 4 · the five categories, as doors ────────────────────────────── */}
+      {/* ── 4 · the four marketplace doors ──────────────────────────────── */}
       <DiscoveryBand />
 
+      {/* ── 5 · what a person can act on nearby ──────────────────────────── */}
+      <OpportunitiesNearYou items={opportunityItems} region={region} />
+
+      {/* ── 6 · the people layer, with its privacy promise ──────────────── */}
+      <MeetNearbyCard activityCount={happening.length} />
+
+      {/* ── 5 · what is within reach ─────────────────────────────────────── */}
+      <NearbyShelf items={nearbyMatches} region={region} />
+
+      {/* ── 6 · recommendations: real deals, expiring soonest first ──────── */}
+      <FeaturedDealsShelf deals={dealMatches} />
+
+      {/* ── 7 · what is happening, and what the neighbourhood is saying ──── */}
+      <HappeningShelf items={happeningMatches} region={region} />
+
+      <CommunityShelf items={communityMatches} />
+
+      {/* ── the secondary layer: creator tools, the editorial library and
+          the day's briefing. Still on Home, deliberately below the market. */}
+      <HomeSalesShortcuts />
+      <MarketingDeckShelf key={accountId || "editions"} accountId={accountId} />
+      <MarketBriefing intent={intent} capabilities={identity?.capabilities || []} />
+
       {/* ── what is on this week ──────────────────────────────────────────
-          Rounds and RSVPs, work and routines. These moved here from the Inbox
-          so that screen could be messages and nothing else. Placed after the
-          doors and before the shelves: a thing with a date outranks a thing
-          you might like. */}
+          Rounds, RSVPs, work and routines. Personal and dated, so it sits
+          below the public market rather than in front of it. */}
       <WeekBand
         agenda={agenda}
         agendaLoading={agendaLoading}
@@ -150,17 +187,6 @@ export default function TodayView({
         sharePrompts={sharePrompts}
         onShared={onShared}
       />
-
-      {/* ── 5 · what is within reach ─────────────────────────────────────── */}
-      <NearbyShelf items={nearbyMatches} region={region} />
-
-      {/* ── 6 · recommendations: real deals, expiring soonest first ──────── */}
-      <FeaturedDealsShelf deals={dealMatches} />
-
-      {/* ── 7 · what is happening, and what the neighbourhood is saying ──── */}
-      <HappeningShelf items={happeningMatches} region={region} />
-
-      <CommunityShelf items={communityMatches} />
 
       {/* ── and then, the person's own records ───────────────────────────── */}
       {/* Identity sits under discovery: one box, one share action, and the

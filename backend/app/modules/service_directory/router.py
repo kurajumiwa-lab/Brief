@@ -80,6 +80,7 @@ def _provider(vendor: Vendor) -> dict:
                 or getattr(vendor, "email_verified_at", None)
             ),
             "page_live": bool(vendor.vendor_handle and vendor.business_name),
+            "created_at": vendor.created_at.isoformat() if getattr(vendor, "created_at", None) else None,
         },
     }
 

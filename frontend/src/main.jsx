@@ -1,3 +1,6 @@
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource/fraunces/600.css";
+import "@fontsource/fraunces/700.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

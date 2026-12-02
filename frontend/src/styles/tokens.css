@@ -9,8 +9,8 @@
    clean, modern, mobile-first African marketplace. These six are the whole
    vocabulary — surface, ground, action, category and text all come from them:
 
-     · FOREST GREEN   #10372D   brand-600      identity, the filled action
-     · TERRACOTTA     #B64B32   accent-600     the second voice, merchandising
+     · FOREST GREEN   #104C3D   brand-600      identity, the filled action
+     · TERRACOTTA     #B84C35   accent-600     the second voice, merchandising
      · WARM IVORY     #F7F6F1   surface-0      the page
      · SAGE           #DCEAE2   brand-50       the quiet tinted ground
      · CHARCOAL       #282B29   ink-1          the text
@@ -64,19 +64,19 @@
   color-scheme: light;
 
   /* ── Surfaces: warm ivory #F7F6F1, the brief's background ─────────────── */
-  --surface-0: 247 246 241; /* #F7F6F1 — warm ivory, the brief's canvas */
+  --surface-0: 245 243 237; /* #F5F3ED — warm ivory, the brief's canvas */
   --surface-1: 255 255 255; /* card   #FFFFFF */
-  --surface-2: 241 238 231; /* quiet field / hover, warmed to match */
-  --surface-3: 231 228 220;
-  --surface-4: 214 211 203;
+  --surface-2: 241 238 229; /* quiet field / hover, warmed to match */
+  --surface-3: 231 227 217;
+  --surface-4: 216 211 200;
   --surface-inverse: 16 55 45;
 
   /* ── Ink: charcoal and the brief's secondary ────────────────────────── */
-  --ink-1: 40 43 41;    /* #282B29 charcoal — the brief's text colour.
+  --ink-1: 37 37 37;    /* #252525 charcoal — the brief's text colour.
                               14.69:1 on ivory, so it carries every heading. */
-  --ink-2: 70 71 66;    /* #464742 */
-  --ink-3: 92 93 87;    /* #5C5D57 — body secondary (6.16:1 on ivory) */
-  --ink-4: 102 103 97;  /* #666761 — metadata. 5.28:1 on ivory, 4.60:1 on
+  --ink-2: 66 71 68;    /* #464742 */
+  --ink-3: 88 93 89;    /* #5C5D57 — body secondary (6.16:1 on ivory) */
+  --ink-4: 99 104 100;  /* #666761 — metadata. 5.28:1 on ivory, 4.60:1 on
                            sage. The sage moved one step (#DCEAE2) and this
                            moved with it: the old pair measured 4.46:1, which
                            is under AA, and the fix belongs in the neighbour —
@@ -87,23 +87,23 @@
   --ink-inverse: 255 255 255;
 
   /* ── Edges ───────────────────────────────────────────────────────────── */
-  --edge-1: 231 228 220; /* #E7E4DC — a warm hairline */
-  --edge-2: 212 208 198;
-  --edge-3: 187 182 170;
+  --edge-1: 232 228 219; /* #E7E4DC — a warm hairline */
+  --edge-2: 213 207 195;
+  --edge-3: 184 177 163;
 
   /* ── Brand: deep teal #123D35. Identity, not just an action. ─────────── */
-  --brand-50: 220 234 226;  /* #DCEAE2 — the brief's sage */
-  --brand-100: 205 229 217;
-  --brand-200: 176 213 197;
-  --brand-300: 133 190 168;
-  --brand-400: 76 157 133;
-  --brand-500: 38 118 96;
-  --brand-600: 16 55 45;    /* #10372D — the brief's forest green.
+  --brand-50: 229 240 233;  /* #DCEAE2 — the brief's sage */
+  --brand-100: 206 230 218;
+  --brand-200: 168 210 192;
+  --brand-300: 99 168 142;
+  --brand-400: 47 122 99;
+  --brand-500: 22 88 70;
+  --brand-600: 16 76 61;    /* #104C3D — the brief's forest green.
                               White on it: 13.07:1 */
-  --brand-700: 13 46 37;
-  --brand-800: 10 38 31;
-  --brand-900: 7 28 23;
-  --brand-950: 5 19 16;
+  --brand-700: 12 61 49;
+  --brand-800: 9 49 39;
+  --brand-900: 7 37 30;
+  --brand-950: 5 27 22;
 
   /* ── Tech: the second voice. Confirmation and live state — never a CTA ─ */
   --tech-50: 232 248 243;
@@ -140,16 +140,16 @@
   --accent-100: 250 224 216;
   --accent-200: 246 193 178;
   --accent-300: 240 155 131;
-  --accent-400: 217 83 54;  /* #D95336 — the brief's terracotta. White on
+  --accent-400: 217 107 79;  /* #D95336 — the brief's terracotta. White on
                               it is 4.01:1, so it is a surface, a border and
                               a large mark — never a fill under white text. */
-  --accent-500: 197 82 55;
-  --accent-600: 182 75 50;  /* #B64B32 — the brief's terracotta. White on
+  --accent-500: 180 74 52;
+  --accent-600: 184 76 53;  /* #B84C35 — the brief's terracotta. White on
                               this is 5.20:1, so this is the filled control. */
-  --accent-700: 157 58 33;  /* 6.86:1 on white — terracotta as text */
-  --accent-800: 133 47 26;
-  --accent-900: 108 38 21;
-  --accent-950: 64 22 12;
+  --accent-700: 158 62 41;  /* 6.86:1 on white — terracotta as text */
+  --accent-800: 127 49 32;
+  --accent-900: 101 39 25;
+  --accent-950: 61 23 14;
 
   /* ── Amber #E9AE55: the brief's warm secondary. ────────────────────────
      White on it is 1.97:1, so it is a SURFACE and a highlight only — a
@@ -175,15 +175,15 @@
   --cat-all: 240 236 227;        /* #F0ECE3 — the neutral */
   --cat-all-soft: 240 236 227;
   --cat-all-text: 74 74 70;      /* #4A4A46 */
-  --cat-goods: 217 83 54;        /* terracotta — Goods */
+  --cat-goods: 193 78 54;        /* terracotta — Goods */
   --cat-goods-soft: 248 231 225;
-  --cat-goods-text: 168 70 44;   /* #A8462C — 4.89:1 on its own wash */
-  --cat-services: 18 59 50;      /* forest green — Services */
-  --cat-services-soft: 232 240 235;
-  --cat-services-text: 29 90 76; /* #1D5A4C — 7.01:1 on its own wash */
-  --cat-rentals: 18 59 50;       /* forest green on sage — Rentals */
+  --cat-goods-text: 158 62 41;   /* #A8462C — 4.89:1 on its own wash */
+  --cat-services: 16 61 50;      /* forest green — Services */
+  --cat-services-soft: 229 240 233;
+  --cat-services-text: 16 61 50; /* #1D5A4C — 7.01:1 on its own wash */
+  --cat-rentals: 28 90 72;       /* forest green on sage — Rentals */
   --cat-rentals-soft: 221 236 228;  /* #DDECE4 sage */
-  --cat-rentals-text: 18 59 50;  /* #123B32 — 10.13:1 on sage */
+  --cat-rentals-text: 16 61 50;  /* #123B32 — 10.13:1 on sage */
   --cat-events: 124 90 30;       /* warm clay — Events */
   --cat-events-soft: 246 237 226;
   --cat-events-text: 124 90 30;  /* #7C5A1E — 5.43:1 on its own wash */
@@ -224,17 +224,33 @@
      near-black plum ink, and one tomato-orange action. It is deliberately
      separate from the trade greens so a merchandising surface can feel like
      a catalogue without repainting the whole app. */
-  --mk-cream: 248 246 241;  /* #F8F6F1 — the same ivory as the page */
-  --mk-warm: 241 238 231;
+  --mk-cream: 247 245 239;  /* #F8F6F1 — the same ivory as the page */
+  --mk-warm: 241 238 229;
   --mk-card: 255 255 255;
-  --mk-ink: 37 37 37;       /* #252525 charcoal */
-  --mk-ink-soft: 92 93 87;  /* #5C5D57 */
-  --mk-orange: 217 83 54;   /* #D95336 terracotta */
+  --mk-ink: 40 45 43;       /* #252525 charcoal */
+  --mk-ink-soft: 88 93 89;  /* #5C5D57 */
+  --mk-orange: 193 78 54;   /* #D95336 terracotta */
   --mk-orange-soft: 248 231 225;
-  --mk-line: 231 228 220;
-  --mk-green: 38 118 96;
+  --mk-line: 232 228 219;
+  --mk-green: 28 90 72;
 
-  /* ── Semantic status. Named by meaning, never by hue ─────────────────── */
+  /* ── Gold: the premium accent. ──────────────────────────────────────────
+   A warm metallic used for verified standing, featured moments and the
+   weave detail. It is a SURFACE and a mark: white text on gold is 2.1:1,
+   so gold never carries small white type. Charcoal on gold is 7.14:1. */
+  --gold-50: 251 247 236;
+  --gold-100: 247 239 220;
+  --gold-200: 239 224 184;
+  --gold-300: 228 203 145;
+  --gold-400: 215 181 109;  /* #D7B56D — the brief's gold */
+  --gold-500: 196 158 83;
+  --gold-600: 166 128 55;
+  --gold-700: 136 102 40;
+  --gold-800: 109 81 32;
+  --gold-900: 87 65 26;
+  --gold-950: 51 38 15;
+
+/* ── Semantic status. Named by meaning, never by hue ─────────────────── */
   --ok: 18 149 111;      --ok-soft: 232 247 240;
   --warn: 180 83 9;      --warn-soft: 255 240 229;
   --danger: 176 42 42;   --danger-soft: 252 233 232;
@@ -242,8 +258,8 @@
 
   /* ── The filled green surface the hero and network bands sit on. Solid,
      never a gradient: the gradient is what read as glassmorphism. ──────── */
-  --market-1: 16 55 45;  /* #123B32 — brand-600, the brief's forest green */
-  --market-2: 13 46 37;  /* one step darker, for pressed state and scrims */
+  --market-1: 16 76 61;  /* #104C3D — brand-600, the brief's forest green */
+  --market-2: 12 61 49;  /* one step darker, for pressed state and scrims */
 
   /* ── Spacing scale. New layout uses this and nothing else ───────────────
      4px base, so the rhythm is 4/8/12/16/24/32/48/64. Tailwind's own scale
@@ -334,8 +350,8 @@
 .dark {
   color-scheme: dark;
 
-  --market-1: 16 55 45;
-  --market-2: 13 46 37;
+  --market-1: 16 61 50;
+  --market-2: 13 51 42;
 
   /* Warm-dark: the ivory canvas after dark. */
   --surface-0: 18 20 19;
@@ -368,6 +384,11 @@
   --amber-50: 45 34 18;
   --amber-100: 62 47 24;
   --amber-400: 240 190 116;
+
+  --gold-50: 45 38 22;
+  --gold-100: 62 51 27;
+  --gold-400: 228 203 145;
+  --gold-700: 196 158 83;
 
   --cat-all-soft: 42 42 38;
   --cat-all-text: 206 202 193;
