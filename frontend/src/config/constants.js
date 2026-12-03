@@ -46,7 +46,25 @@ export const EVENT_TYPES = [
   { value: "corporate_event", label: "Corporate Event" },
   { value: "conference", label: "Conference" },
   { value: "party", label: "Party" },
+  // ACTIVITIES — the owner's "dinner dates, not limited to dinner". Same table,
+  // same booking engine and the same waitlist as a trade fair; a different
+  // kind of evening.
+  { value: "dinner_date", label: "Dinner date", group: "activity" },
+  { value: "pool", label: "Pool", group: "activity" },
+  { value: "tennis", label: "Tennis", group: "activity" },
+  { value: "golf", label: "Golf", group: "activity" },
+  { value: "running", label: "Running", group: "activity" },
+  { value: "gym", label: "Gym", group: "activity" },
+  { value: "cooking_club", label: "Cooking club", group: "activity" },
+  { value: "hike", label: "Hike", group: "activity" },
+  { value: "cycling", label: "Cycling", group: "activity" },
+  { value: "book_club", label: "Book club", group: "activity" },
+  { value: "games_night", label: "Games night", group: "activity" },
+  { value: "coffee", label: "Coffee", group: "activity" },
 ];
+
+/** The activity half of EVENT_TYPES, for a picker that asks the question first. */
+export const ACTIVITY_TYPES = EVENT_TYPES.filter((t) => t.group === "activity");
 
 // backend/app/modules/event_desk/models.py · EVENT_VENDOR_CATEGORIES
 export const EVENT_VENDOR_CATEGORIES = [

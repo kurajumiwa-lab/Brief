@@ -131,7 +131,9 @@ describe("the page editor's one save", () => {
     renderEditor();
     const card = await screen.findByTestId("page-visibility");
     expect(card).toHaveTextContent(/Anyone with the link/i);
-    expect(card).toHaveTextContent(/People browsing businesses in Explore/i);
+    // Discovery is no longer a general directory: the sentence promises the
+    // niche, and only the niche, which is the rule the panel exists to explain.
+    expect(card).toHaveTextContent(/People browsing a niche in Explore/i);
     expect(card).toHaveTextContent(/never turns off/i);
   });
 

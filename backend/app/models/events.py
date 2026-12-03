@@ -205,3 +205,44 @@ class EventPassResale(Base):
     cancelled_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# NETWORK INVITES (migration 0095)
+# -----------------------------------------------------------------------------
+# The owner asked that an activity's invitation be "dynamic from the network made
+# on the platform": you host a dinner date or a tennis game, then invite the
+# people you have actually met through Wasta — by handle, chosen individually, or
+# by the niches you both share. It is not a broadcast and it is not an address
+# book upload.
+#
+# An invite is a RECORD, not a message: it belongs to one event and one invitee,
+# carries the reason they were chosen, and cannot be created by the invitee.
+# ═════════════════════════════════════════════════════════════════════════════
+
+INVITE_STATUSES = ("invited", "accepted", "declined", "withdrawn")
+
+
+class EventInvite(Base):
+    __tablename__ = "event_invites"
+    __table_args__ = (
+        UniqueConstraint("event_id", "invitee_vendor_id", name="uq_event_invites_event_invitee"),
+        CheckConstraint(
+            "status IN ('invited','accepted','declined','withdrawn')",
+            name="ck_event_invites_status",
+        ),
+        CheckConstraint("inviter_vendor_id <> invitee_vendor_id", name="ck_event_invites_not_self"),
+        Index("ix_event_invites_invitee_status", "invitee_vendor_id", "status"),
+        Index("ix_event_invites_event", "event_id"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_id = Column(UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    inviter_vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False)
+    invitee_vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False)
+    # "connection", "niche" or "handle" — why this person, not a mailshot.
+    reason = Column(String(24), nullable=False, default="connection")
+    message = Column(String(300), nullable=True)
+    status = Column(String(12), nullable=False, default="invited")
+    responded_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

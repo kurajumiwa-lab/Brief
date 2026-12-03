@@ -31,6 +31,8 @@ async def _create(client, headers, label):
     response = await client.post("/api/business-pages/me/pages", headers=headers, json={
         "name": f"{label} Store", "handle": handle, "category": "Retail",
         "description": f"About {label}", "location": f"{label} town",
+        # A page needs a niche, words AND a picture before it may be listed.
+        "cover_url": "https://example.test/cover.jpg",
     })
     assert response.status_code == 201, response.text
     return response.json()
@@ -40,7 +42,15 @@ async def test_pages_have_independent_profiles_and_active_selection(client):
     headers = await _who(client, "independent")
     first = (await client.get("/api/business-pages/me/pages", headers=headers)).json()["pages"][0]
     second = await _create(client, headers, "tailor")
-    discoverable = (await client.get("/api/business-pages/discover", params={"q": "tailor"})).json()["pages"]
+    # THE NICHE RULE. Discovery is a directory of niches, never a wall of
+    # accounts: without a niche you get the niches, and with one you get only
+    # that niche's populated pages.
+    directory = (await client.get("/api/business-pages/discover")).json()
+    assert directory["pages"] == []
+    assert any(row["niche"].lower() == "retail" for row in directory["niches"])
+    discoverable = (await client.get(
+        "/api/business-pages/discover", params={"niche": "Retail", "q": "tailor"}
+    )).json()["pages"]
     assert any(row["id"] == second["id"] and row["to"] == f"/page/{second['handle']}" for row in discoverable)
     response = await client.put(f"/api/business-pages/me/pages/{second['id']}", headers=headers, json={
         "name": "Amina Tailoring", "tagline": "Made for you", "discoverable": False,
@@ -54,7 +64,9 @@ async def test_pages_have_independent_profiles_and_active_selection(client):
     # Direct public access is allowed even when the page is omitted from discovery.
     direct = await client.get(f"/api/professional/page/{second['handle']}")
     assert direct.status_code == 200 and direct.json()["name"] == "Amina Tailoring"
-    discovered = (await client.get("/api/business-pages/discover", params={"q": "Amina Tailoring"})).json()["pages"]
+    discovered = (await client.get(
+        "/api/business-pages/discover", params={"niche": "Retail", "q": "Amina Tailoring"}
+    )).json()["pages"]
     assert not any(row["id"] == second["id"] for row in discovered)
 
 
@@ -123,3 +135,58 @@ async def test_primary_switch_and_delete_do_not_transfer_account_legacy_data(cli
     )).status_code == 409
     old_url = await client.get(f"/api/professional/page/{legacy['handle']}", follow_redirects=False)
     assert old_url.status_code == 301 and replacement["handle"] in old_url.headers["location"]
+
+
+async def test_a_half_built_page_is_private_and_says_exactly_what_is_missing(client):
+    """The owner's complaint, as a contract.
+
+    Six accounts were being shown to him with nothing on their pages, so he
+    could not tell what he was about to meet. A page is now listable only when
+    it names a niche, says what it does and shows something — and the owner is
+    told precisely which of the three is missing rather than being left to
+    guess why nobody is finding them.
+    """
+    owner = await _who(client, "halfbuilt")
+    handle = f"half{uuid.uuid4().hex[:6]}"
+    created = await client.post("/api/business-pages/me/pages", headers=owner, json={
+        "name": "Half Built", "handle": handle,
+    })
+    assert created.status_code == 201, created.text
+    page = created.json()
+    assert page["listable"] is False
+    assert page["population_gaps"] == ["a niche", "a description of what you do", "a photo"]
+
+    # Not listed anywhere yet — not in the directory, not in any niche.
+    assert not any(row["id"] == page["id"]
+                   for row in (await client.get("/api/business-pages/discover")).json()["pages"])
+    assert not any(row["id"] == page["id"] for row in (await client.get(
+        "/api/business-pages/discover", params={"niche": "Retail"})).json()["pages"])
+
+    # Add the niche and the words; the photo is still the only gap left.
+    await client.put(f"/api/business-pages/me/pages/{page['id']}", headers=owner, json={
+        "category": "Tailoring", "description": "Bespoke suits, three-day turnround.",
+    })
+    nearly = (await client.get(f"/api/business-pages/me/pages/{page['id']}", headers=owner)).json()
+    assert nearly["population_gaps"] == ["a photo"]
+
+    # One photo finishes it, and only then does it appear in its own niche.
+    await client.put(f"/api/business-pages/me/pages/{page['id']}", headers=owner, json={
+        "logo_url": "https://example.test/logo.png",
+    })
+    ready = (await client.get(f"/api/business-pages/me/pages/{page['id']}", headers=owner)).json()
+    assert ready["listable"] is True and ready["population_gaps"] == []
+    listed = (await client.get("/api/business-pages/discover", params={"niche": "Tailoring"})).json()
+    assert [row["id"] for row in listed["pages"]] == [page["id"]]
+    assert listed["niche"] == "Tailoring"
+
+
+async def test_one_niche_never_leaks_another_niches_pages(client):
+    owner = await _who(client, "nichescoped")
+    tailor = await _create(client, owner, "tailor")
+    other = await _create(client, owner, "carpenter")
+    await client.put(f"/api/business-pages/me/pages/{other['id']}", headers=owner, json={"category": "Carpentry"})
+    retail = (await client.get("/api/business-pages/discover", params={"niche": "Retail"})).json()["pages"]
+    carpentry = (await client.get("/api/business-pages/discover", params={"niche": "Carpentry"})).json()["pages"]
+    assert any(row["id"] == tailor["id"] for row in retail)
+    assert not any(row["id"] == other["id"] for row in retail)
+    assert any(row["id"] == other["id"] for row in carpentry)

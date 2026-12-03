@@ -53,6 +53,7 @@ from app.routes import (
     chamas,
     chat,
     collective,
+    event_landing,
     events,
     spotted_deals,
     files,
@@ -284,6 +285,7 @@ app.include_router(murabaha.router, prefix="/api/murabaha", tags=["Murabaha Adva
 app.include_router(governance.router, prefix="/api/governance", tags=["Vendor Governance & Benefits"])
 app.include_router(tools.router, prefix="/api/tools", tags=["Business Tools"])
 app.include_router(events.router, prefix="/api/events", tags=["Events"])
+app.include_router(event_landing.router, prefix="/api/event-site", tags=["Event landing page"])
 app.include_router(spotted_deals.router, prefix="/api/spotted-deals", tags=["Spotted Deals"])
 # 0066 — Work-From-Home corridor tasks: peer-to-peer payouts, fee ledger, no custody.
 app.include_router(corridor_task_routes.router, prefix="/api/tasks", tags=["WFH Task Board"])

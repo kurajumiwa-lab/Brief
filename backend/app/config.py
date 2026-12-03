@@ -148,6 +148,13 @@ class Settings(BaseSettings):
     # never applied to a transaction until this is switched on.
     FEES_ENABLED: bool = False
 
+    # AFFILIATES. Anyone may join; the cap (49.99%) is in the service and in a
+    # database CHECK, so this number cannot be raised past the owner's rule.
+    # 3000 bps = 30% of Wasta's OWN fee, not of the sale: on a KES 10,000 trade
+    # with a 5% platform fee, the affiliate earns KES 150 and the seller is
+    # untouched.
+    AFFILIATE_SHARE_BPS: int = 3000
+
     # Town-wide commerce (receipt rewards, referral exchange, scout work).
     # These are merchant-funded surfaces, not platform payouts.
     # Commercial rates are percentages and live in the `commerce_settings`

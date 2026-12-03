@@ -4,7 +4,7 @@ import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import Button from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
-import { EVENT_TYPES } from "@/config/constants";
+import { ACTIVITY_TYPES, EVENT_TYPES } from "@/config/constants";
 import { useEventStore } from "@/stores/eventStore";
 import { apiError } from "@/lib/api";
 import { splitList } from "@/lib/utils";
@@ -86,10 +86,27 @@ export default function EventForm({ onDone, onCancel, groups = [], lists = [] })
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Input label="Title" required value={form.title} onChange={set("title")} placeholder="Saturday farm-gate sourcing run — Kinangop" />
+      <Input label="Title" required value={form.title} onChange={set("title")} placeholder={ACTIVITY_TYPES.some((t) => t.value === form.event_type) ? "Friday dinner, six seats" : "Saturday farm-gate sourcing run — Kinangop"} />
       <Textarea label="Details" value={form.description} onChange={set("description")} rows={2} />
       <div className="grid sm:grid-cols-2 gap-3">
-        <Select label="Type" value={form.event_type} onChange={set("event_type")} options={EVENT_TYPES} />
+        {/* One question first ("is this trade or is it an evening?"), then only
+            that half's types — so a dinner date is not buried under 13 trade
+            categories in the same long list. */}
+        <Select
+          label="Kind"
+          value={form.event_type && ACTIVITY_TYPES.some((t) => t.value === form.event_type) ? "activity" : "market"}
+          onChange={(e) => {
+            const next = e.target.value;
+            set("event_type")({ target: { value: next === "activity" ? ACTIVITY_TYPES[0].value : "networking" } });
+          }}
+          options={[{ value: "market", label: "Marketplace event" }, { value: "activity", label: "Activity — meeting people" }]}
+        />
+        <Select
+          label="Type"
+          value={form.event_type}
+          onChange={set("event_type")}
+          options={ACTIVITY_TYPES.some((t) => t.value === form.event_type) ? ACTIVITY_TYPES : EVENT_TYPES.filter((t) => t.group !== "activity")}
+        />
         <Input label="Location" value={form.location} onChange={set("location")} placeholder="Kinangop, Nyandarua" disabled={form.is_virtual} />
         <Input label="Starts" type="datetime-local" required value={form.start_date} onChange={set("start_date")} />
         <Input label="Ends" type="datetime-local" required value={form.end_date} onChange={set("end_date")} min={form.start_date || undefined} />

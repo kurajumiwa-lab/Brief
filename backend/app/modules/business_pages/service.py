@@ -13,11 +13,41 @@ from app.models.vendor import ProfileHandleRedirect, Vendor
 from app.services.profile_handles import lock_namespace, valid_new_handle
 
 
+#: THE NICHE RULE. A page belongs to exactly one niche or it is not listed.
+#: The owner's asks were "pages limited to niche or contacts already made" and
+#: "most haven't populated them and keep me guessing what I'll be meeting".
+#: Both are the same defect: a half-built page was still being shown to
+#: strangers. So a page is listable only when it names its niche AND says what
+#: it does AND has something on it to look at.
+def niche_of(page: BusinessPage) -> Optional[str]:
+    raw = (page.category or "").strip()
+    return raw or None
+
+
+def population_gaps(page: BusinessPage) -> list[str]:
+    """What is missing before this page may be shown to anyone. Ordered."""
+    gaps: list[str] = []
+    if not niche_of(page):
+        gaps.append("a niche")
+    if not (page.description or "").strip():
+        gaps.append("a description of what you do")
+    if not (page.logo_url or page.cover_url or (page.gallery_items or [])):
+        gaps.append("a photo")
+    return gaps
+
+
+def is_listable(page: BusinessPage) -> bool:
+    return not population_gaps(page)
+
+
 def settings_for(page: BusinessPage) -> dict:
     raw = page.settings or {}
     sections = raw.get("sections") or {}
     return {
         "preset": raw.get("preset", "service"),
+        "niche": niche_of(page),
+        "population_gaps": population_gaps(page),
+        "listable": is_listable(page),
         "discoverable": bool(raw.get("discoverable", True)),
         "show_offers": bool(sections.get("offers", True)),
         "show_hours": bool(sections.get("hours", True)),

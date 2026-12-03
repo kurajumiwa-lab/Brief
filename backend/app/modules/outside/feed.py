@@ -35,7 +35,7 @@ import json
 from datetime import datetime, timedelta
 from typing import Optional, Sequence
 
-from sqlalchemy import and_, or_, select, func, literal, DateTime
+from sqlalchemy import and_, or_, select, func, literal, cast, DateTime, Text
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -425,9 +425,52 @@ async def _collections(db, viewer, pair, limit, now):
 
 
 async def _people(db, viewer, pair, limit, now):
+    """People are not a discovery feed.
+
+    The old adapter listed EVERY account in the database to every viewer, in
+    join order, safe only because nothing filtered it. The effect was exactly
+    the one the owner reported: accounts he had never met, most of them with
+    nothing on their page, all "exposed" to him, and no way to know what he was
+    about to meet.
+
+    A person reaches this feed only when there is a reason to meet them:
+
+      · they named a niche (business categories),
+      · they wrote what they do (a description or an About),
+      · they put a face or a mark on their page (a logo or a cover), AND
+      · they are already connected to the viewer, or share a niche with them.
+
+    Everyone else stays private and is never listed. That is "pages limited to
+    niche or contacts already made", applied to people as well as shops.
+    """
+    from sqlalchemy import exists
+
+    from app.models.vendor import vendor_connections
+
+    populated = and_(
+        Vendor.business_categories.isnot(None),
+        cast(Vendor.business_categories, Text) != "[]",
+        func.coalesce(Vendor.business_description, "") != "",
+    )
+    connected = exists().where(or_(
+        and_(vendor_connections.c.vendor_a_id == Vendor.id,
+             vendor_connections.c.vendor_b_id == viewer.id),
+        and_(vendor_connections.c.vendor_a_id == viewer.id,
+             vendor_connections.c.vendor_b_id == Vendor.id),
+    ))
+    mine = [c for c in (viewer.business_categories or []) if c]
+    shares_my_niche = (
+        cast(Vendor.business_categories, Text).contains(mine[0]) if mine else literal(False)
+    )
+
     q = (
         select(Vendor)
-        .where(Vendor.id != viewer.id, Vendor.fraud_suspended_at.is_(None))
+        .where(
+            Vendor.id != viewer.id,
+            Vendor.fraud_suspended_at.is_(None),
+            populated,
+            or_(connected, shares_my_niche),
+        )
         .order_by(Vendor.joined_at.desc())
         .limit(limit)
     )

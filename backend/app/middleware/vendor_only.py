@@ -42,6 +42,9 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         "/api/professional/page/",
                         # Storefront discovery/public card reads; owner routes under this
                         # prefix independently require the signed-in account.
+                        # The event landing page: a shared link must open for a
+                        # stranger, which is how an event is actually attended.
+                        "/api/event-site/",
                         "/api/business-pages/",
                         # A business's trust card, ticker and endorsements: published
                         # precisely so a stranger can check them, GET only.

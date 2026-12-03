@@ -834,6 +834,21 @@ async def close_my_account(
     # `!` is not a valid bcrypt hash prefix, so verify() can never return True.
     vendor.password_hash = "!closed"
 
+    # The pages the account owned held its handle, so erasing the account is not
+    # enough: a stranger re-registering the handle would still collide with a
+    # page nobody can reach any more. Retire each page's handle and stop it being
+    # listed. The row survives because testimonials, offers and event history
+    # point at it — it just stops answering to a name.
+    from app.models.business_page import BusinessPage
+    for page in (await db.execute(
+        select(BusinessPage).where(BusinessPage.owner_vendor_id == vendor.id)
+    )).scalars():
+        page.handle = f"closed_{uuid.uuid4().hex[:12]}"
+        page.handle_changed_at = datetime.utcnow()
+        settings = dict(page.settings or {})
+        settings["discoverable"] = False
+        page.settings = settings
+
     # Withdraw what would otherwise advertise a business that no longer exists.
     for item in (await db.execute(select(StockItem).where(StockItem.vendor_id == vendor.id))).scalars():
         item.quantity_available = 0
