@@ -63,6 +63,26 @@ VOICE_TYPES = {
     "audio/wav": ".wav",
     "audio/x-wav": ".wav",
 }
+# Audio and video a published Wasta Edition can carry. Deliberately separate
+# from ALLOWED_TYPES: the product-photo upload path must not start accepting
+# video because an edition needed it, and from VOICE_TYPES because edition
+# media is public while a voice note never is. Only `upload_public` accepts
+# these — `upload()` and therefore `POST /api/files/upload` still refuse them.
+EDITION_MEDIA_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/opus",
+    ".webm": "video/webm",
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+}
+_EDITION_MIME_TO_EXT = {mime: ext for ext, mime in EDITION_MEDIA_TYPES.items()}
+#: What `/static/<key>` may serve from disk, and with which content type.
+PUBLIC_TYPES = {**ALLOWED_TYPES, **EDITION_MEDIA_TYPES}
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _VOICE_KEY = re.compile(r"^voice-notes/[0-9a-f-]{36}\.(webm|ogg|m4a|aac|mp3|wav)$")
 
@@ -94,6 +114,33 @@ def safe_filename(filename: str, content_type: Optional[str] = None) -> tuple[st
         name = (Path(name).stem or "file") + ext
     stem = _SAFE.sub("-", Path(name).stem).strip("-.") or "file"
     return f"{stem[:80]}{ext}", ALLOWED_TYPES[ext]
+
+
+def public_media_type(filename: str, content_type: Optional[str] = None) -> tuple[str, str]:
+    """`safe_filename` for everything the product already accepts, plus the
+    audio and video an edition may carry.
+
+    Returns `(safe name, content type)`. The declared type is honoured only
+    when it agrees with the extension, so a `.mp3` cannot be stored as video
+    and a file with no extension at all is named from its type.
+    """
+    try:
+        return safe_filename(filename, content_type)
+    except StorageError:
+        pass
+    name = Path(filename or "").name
+    ext = Path(name).suffix.lower()
+    mime = (content_type or "").split(";", 1)[0].strip().lower()
+    if ext not in EDITION_MEDIA_TYPES:
+        ext = _EDITION_MIME_TO_EXT.get(mime)
+        if ext is None:
+            raise StorageError(
+                "Unsupported file type. Allowed: images, PDF, CSV, MP3, M4A, AAC, WAV, OGG, MP4, MOV, WEBM"
+            )
+        name = (Path(name).stem or "media") + ext
+    stem = _SAFE.sub("-", Path(name).stem).strip("-.") or "media"
+    resolved = mime if _EDITION_MIME_TO_EXT.get(mime) == ext else EDITION_MEDIA_TYPES[ext]
+    return f"{stem[:80]}{ext}", resolved
 
 
 def max_bytes() -> int:
@@ -245,6 +292,18 @@ class StorageService:
 
     async def upload(self, file_bytes: bytes, filename: str, content_type: str) -> str:
         name, ctype = safe_filename(filename, content_type)
+        return await self._put_public(file_bytes, name, ctype)
+
+    async def upload_public(self, file_bytes: bytes, filename: str, content_type: str) -> str:
+        """Store one public file whose type `public_media_type` has accepted.
+
+        Same key shape, same backends and same public URL as `upload`, so
+        `/static/<key>` serves it without knowing which door it came through.
+        """
+        name, ctype = public_media_type(filename, content_type)
+        return await self._put_public(file_bytes, name, ctype)
+
+    async def _put_public(self, file_bytes: bytes, name: str, ctype: str) -> str:
         key = f"uploads/{uuid.uuid4()}/{name}"
         if self.use_s3:
             params = {"Bucket": self.bucket, "Key": key, "Body": file_bytes, "ContentType": ctype}
@@ -317,7 +376,7 @@ class StorageService:
         disk = self.disk_path(key)
         if disk is not None:
             try:
-                ctype = ALLOWED_TYPES.get(disk.suffix.lower()) or "application/octet-stream"
+                ctype = PUBLIC_TYPES.get(disk.suffix.lower()) or "application/octet-stream"
                 return disk.read_bytes(), ctype
             except OSError:  # pragma: no cover - unreadable file is a miss, not a 500
                 return None

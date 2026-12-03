@@ -1,34 +1,40 @@
-import { useState } from "react";
-import { BookOpen, Layers } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus } from "lucide-react";
 import ShelfHeader from "@/components/home/ShelfHeader";
-import DeckPlate from "@/components/decks/DeckPlate";
-import DeckReader from "@/components/decks/DeckReader";
-import { EDITIONS, TOPICS } from "@/lib/marketingDecks";
+import EditionCover from "@/components/editions/EditionCover";
+import { editionsAPI } from "@/lib/api";
+import { categoryLabel, editionMeta } from "@/lib/editions";
 
 /**
  * SHELF 06 — WASTA EDITIONS.
  *
- * The review places editorial *below the fold*, as the last shelf, and calls it
- * an editorial shelf rather than a marketing asset library. So this is no longer
- * a framed card called "Marketing decks" with a description of what a deck is:
- * it is a quiet rail of editions — cover, topic, title — and opening one reads
- * it. Adding your own decks lives in the business workspace, because that is
- * marketing, not discovery.
+ * Editorial stays below the fold, as the review asked, but it is no longer a
+ * library of files: it is the same public feed the discovery screen shows,
+ * eight covers of it. A tap opens the edition in the immersive viewer, not a
+ * dialog with a download in it.
  *
- * The rail is one of the few places the review allows a warm gold accent: the
- * topic label, sparingly, so editorial is visually distinct from commerce.
+ * The shelf renders whether or not the feed has loaded, because Home's shape
+ * must not depend on a network answer. An empty feed is an invitation to
+ * publish the first one — which is the honest state of a new space, and a
+ * better thing to show than a row of borrowed placeholders.
  *
- * It shows the PUBLISHED editions only. A deck someone added to their own
- * device is marketing material, so it appears in the business workspace with
- * the rest of the marketing tools — Home carries the editorial, not the
- * back office.
+ * The bundled marketing decks did not move here. They are marketing material
+ * and stay in the business workspace with the rest of the marketing tools.
  */
 const RAIL = 8;
 
-export default function WastaEditionsShelf({ accountId }) {
-  const [reading, setReading] = useState(null);
-  const editions = EDITIONS.slice(0, RAIL);
-  if (editions.length === 0) return null;
+export default function WastaEditionsShelf() {
+  const [items, setItems] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    editionsAPI
+      .feed({ limit: RAIL })
+      .then(({ data }) => { if (live) setItems(data.items); })
+      .catch(() => { if (live) setItems([]); });
+    return () => { live = false; };
+  }, []);
 
   return (
     <section aria-labelledby="editions-heading" data-testid="wasta-editions">
@@ -36,47 +42,61 @@ export default function WastaEditionsShelf({ accountId }) {
         id="editions-heading"
         eyebrow="Shelf 06 · Editorial"
         title="Wasta Editions"
-        sentence="Field guides and product stories from the network."
+        sentence="Stories, events and offers published by people on the network."
+        to="/editions"
       />
 
-      <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1">
-        {editions.map((card) => (
-          <li key={card.id} className="w-[240px] shrink-0 snap-start">
-            <button
-              type="button"
-              aria-label={`Read ${card.title}`}
-              aria-haspopup="dialog"
-              onClick={() => setReading(card)}
-              className="ds-focus group block w-full overflow-hidden rounded-2xl text-left"
-            >
-              {/* Editorial cards are unframed: the cover is the card. */}
-              <span className="block overflow-hidden rounded-2xl">
-                <DeckPlate title={card.title} category={card.category} image={card.cover} />
-              </span>
-              <span className="mt-2 flex items-center gap-1 text-micro font-bold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">
-                <Layers size={11} aria-hidden="true" />
-                {TOPICS[card.category]?.label || "Edition"}
-              </span>
-              <span className="mt-0.5 block line-clamp-2 text-sm font-bold leading-snug text-ink-1">
-                {card.title}
-              </span>
-              <span className="mt-1 flex items-center gap-1 text-2xs text-ink-4">
-                <BookOpen size={11} aria-hidden="true" />
-                {card.count} {card.count === 1 ? "slide" : "slides"}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {items === null && (
+        <ul aria-hidden="true" className="-mx-4 mt-3 flex gap-3 overflow-hidden px-4 sm:-mx-1 sm:px-1">
+          {[0, 1, 2].map((n) => (
+            <li key={n} className="w-[150px] shrink-0">
+              <span className="block aspect-[4/5] animate-pulse rounded-2xl bg-surface-2" />
+              <span className="mt-2 block h-3 w-2/3 animate-pulse rounded bg-surface-2" />
+            </li>
+          ))}
+        </ul>
+      )}
 
-      {reading && (
-        <DeckReader
-          key={reading.id}
-          card={reading}
-          accountId={accountId}
-          onClose={() => setReading(null)}
-          onRemove={() => setReading(null)}
-        />
+      {items?.length > 0 && (
+        <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1">
+          {items.map((edition) => (
+            <li key={edition.id} className="w-[150px] shrink-0 snap-start sm:w-[168px]">
+              <Link to={`/editions/${edition.slug}`} className="ds-focus group block">
+                <EditionCover
+                  title={edition.title}
+                  coverUrl={edition.cover_url}
+                  tone={edition.cover_tone}
+                  category={edition.category}
+                  compact
+                  className="aspect-[4/5] rounded-2xl transition-transform duration-2 group-hover:-translate-y-0.5"
+                />
+                {/* Editorial is visually distinct from commerce: the category
+                    label carries the gold accent, sparingly. */}
+                <span className="mt-2 block text-micro font-bold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">
+                  {categoryLabel(edition.category)}
+                </span>
+                <span className="mt-0.5 block line-clamp-2 text-sm font-bold leading-snug text-ink-1">
+                  {edition.title}
+                </span>
+                <span className="mt-1 block truncate text-2xs text-ink-4">
+                  {edition.publisher?.name} · {editionMeta(edition)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {items?.length === 0 && (
+        <div className="ds-panel mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="max-w-md text-xs leading-relaxed text-ink-3">
+            No editions have been published yet. Pick a template, attach it to something you already
+            have on Wasta, and the facts come with it.
+          </p>
+          <Link to="/editions/new" className="ds-cta-secondary">
+            <Plus size={15} aria-hidden="true" /> Publish the first one
+          </Link>
+        </div>
       )}
     </section>
   );

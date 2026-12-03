@@ -104,6 +104,7 @@ __all__ = [
     "Chama", "ChamaMember", "ChamaDeposit", "ChamaLoan", "ChamaLoanVote", "ChamaDividend",
     "PublicPlace",
     "HustleJobCall", "HustleContract", "HustleGoldLedger", "HustleSquad", "HustleSquadMember",
+    "Edition",
     "OutsidePost", "OutsideReaction", "OutsideDiscoveryPref", "OutsideContentReport",
     "Receipt", "ReceiptMerchant", "ReceiptOffer", "ReceiptVoucher", "TradeProof",
     "MERCHANT_CLAIM_STATUSES", "RECEIPT_STATUSES", "TRADE_PROOF_STATUSES", "VOUCHER_STATUSES",
@@ -192,3 +193,4 @@ from app.modules.creators.models import CreatorProfile  # noqa: F401
 from app.modules.social_connections.models import TikTokLink, TikTokState  # noqa: F401
 from app.modules.chatgpt.models import MCPGrant  # noqa: F401
 from app.modules.grabhub.models import GrabOffer, GrabLink, GrabResult  # noqa: F401
+from app.modules.editions.models import Edition  # noqa: F401

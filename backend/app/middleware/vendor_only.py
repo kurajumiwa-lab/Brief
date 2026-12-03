@@ -82,9 +82,30 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         "/api/hiring/board",
                         "/api/hiring/broadcasts/",
                         "/api/hiring/rewards/today",
-                        "/api/template-packs")
+                        "/api/template-packs",
+                        # Wasta Editions is a public creative space: the feed,
+                        # the template catalogue and any published edition are
+                        # readable by a stranger, because an edition is a link
+                        # people share in WhatsApp. Every write under this
+                        # prefix — create, edit, publish, upload — still
+                        # depends on get_current_vendor and answers 401.
+                        "/api/editions")
 
 OFFICE_OPEN_POST = ("/api/office/links/accept",)
+
+
+def editions_counter(request: Request) -> bool:
+    """Opening a published edition, or tapping its call to action.
+
+    These two POSTs are counters, not writes a person owns: they carry no
+    content, change nothing but a number, and must work for a reader who has
+    no account. `POST /api/editions/{id}/publish` and the other member routes
+    under the same prefix do not end in `/open` or `/tap`, so they stay behind
+    the gate.
+    """
+    return (request.method == "POST"
+            and request.url.path.startswith("/api/editions/")
+            and request.url.path.endswith(("/open", "/tap")))
 
 
 class VendorOnlyMiddleware(BaseHTTPMiddleware):
@@ -93,7 +114,8 @@ class VendorOnlyMiddleware(BaseHTTPMiddleware):
         public_read = (request.method == "GET" and (path.startswith(PUBLIC_READ_PREFIXES) or path == "/api/social-connections/tiktok/callback")) or (request.method == "HEAD" and path.startswith("/api/og/events/"))
         office_link = request.method == "POST" and (path in OFFICE_OPEN_POST or (path.startswith("/api/spotted-deals/") and path.endswith("/opt-out")))
         if path.startswith("/api/") and not path.startswith(OPEN_PREFIXES) and not public_read \
-                and not office_link and request.method != "OPTIONS":
+                and not office_link and not editions_counter(request) \
+                and request.method != "OPTIONS":
             auth = request.headers.get("authorization", "")
             # WebSocket upgrades authenticate with ?token= inside the handler.
             is_ws = request.headers.get("upgrade", "").lower() == "websocket"
