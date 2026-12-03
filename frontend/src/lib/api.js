@@ -430,6 +430,16 @@ export const eventAPI = {
   create: (data) => api.post("/events/create", data),
   updatePayment: (id, data) => api.patch(`/events/${id}/payment`, data),
   register: (id) => api.post(`/events/${id}/register`),
+  // Activity invites are drawn from the network this account has actually
+  // made: connections and shared niches, each with the reason it qualifies.
+  inviteCandidates: (search = "") => api.get("/events/invite-candidates", { params: noEmpty({ search }) }),
+  invite: (eventId, inviteeId, message) =>
+    api.post(`/events/${eventId}/invites`, { message }, { params: { invitee_id: inviteeId } }),
+  invites: (eventId) => api.get(`/events/${eventId}/invites`),
+  myInvites: () => api.get("/events/invites/mine"),
+  respondInvite: (inviteId, accept) =>
+    api.post(`/events/invites/${inviteId}/respond`, {}, { params: { accept } }),
+  landing: (identifier) => api.get(`/event-site/${encodeURIComponent(identifier)}`),
   cancelRegistration: (id) => api.post(`/events/${id}/cancel-registration`),
   setStatus: (id, status) => api.post(`/events/${id}/status`, null, { params: { status } }),
   checkIn: (id) => api.post(`/events/${id}/check-in`),
@@ -1218,6 +1228,15 @@ export const referralAPI = {
   link: (id) => api.post(`/referrals/campaigns/${id}/link`),
   claim: (code) => api.post("/referrals/claim", { code }),
   markPaid: (id, note) => api.post(`/referrals/${id}/paid`, { note }),
+
+  // AFFILIATES — anyone may join; the share is a slice of Wasta's own fee,
+  // capped below 50% on the server. No wallet: a balance is a sum of rows.
+  affiliate: () => api.get("/referrals/affiliate/me"),
+  joinAffiliate: (body = {}) => api.post("/referrals/affiliate/join", body),
+  leaveAffiliate: () => api.delete("/referrals/affiliate/me"),
+  attributeAffiliate: (code) => api.post("/referrals/affiliate/attribute", { code }),
+  affiliateEarningPaid: (id, reference) =>
+    api.post(`/referrals/affiliate/earnings/${encodeURIComponent(id)}/paid`, { reference }),
 };
 
 export const corridorTaskAPI = {

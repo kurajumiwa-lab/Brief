@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Users, Compass, Sparkles, Link2, SlidersHorizontal, Globe } from "lucide-react";
 import Tabs from "@/components/ui/Tabs";
 import SearchInput from "@/components/ui/SearchInput";
@@ -9,17 +9,31 @@ import EmptyState from "@/components/ui/EmptyState";
 import Badge from "@/components/ui/Badge";
 import { PageSpinner } from "@/components/ui/Spinner";
 import VendorCard from "@/components/vendor/VendorCard";
-import PublicPlaces from "@/components/network/PublicPlaces";
 import { useVendorStore } from "@/stores/vendorStore";
+import { eventAPI } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { VENDOR_ROLES } from "@/config/constants";
 import { num } from "@/lib/formatters";
 
+/**
+ * FOUR TABS, TWO DIFFERENT ACTS.
+ *
+ * The owner's complaint was that his own behaviour and other people's demands
+ * were mixed together until neither was legible. So the page separates them:
+ *
+ *   MINE        Discover (who exists) · Connections (who I chose) · Suggested
+ *   ASKED OF ME Invitations — the things other people want from me, answered
+ *               here instead of hiding in an inbox
+ *
+ * "Public data" is gone as a top-level tab: browsing anonymous records is not a
+ * connection, and giving it equal billing with real relationships is how the
+ * page became a directory.
+ */
 const TABS = [
   { value: "discover", label: "Discover", icon: Compass },
-  { value: "public", label: "Public data", icon: Globe },
   { value: "connections", label: "Connections", icon: Link2 },
   { value: "suggested", label: "Suggested", icon: Sparkles },
+  { value: "invitations", label: "Invitations", icon: Globe },
 ];
 
 export default function Network() {
@@ -29,6 +43,8 @@ export default function Network() {
   const role = params.get("role") || "";
   const location = params.get("location") || "";
   const me = useAuthStore((s) => s.vendor);
+  const [invites, setInvites] = useState([]);
+  const [inviteBusy, setInviteBusy] = useState("");
   const { network, connections, discovered, discoverWeights, stats, loading, fetchNetwork, fetchConnections, fetchDiscover, fetchDiscoverWeights, fetchStats } = useVendorStore();
 
   const setParam = (patch) => {
@@ -48,6 +64,10 @@ export default function Network() {
       fetchDiscover({ limit: 12 }).catch(() => {});
       fetchDiscoverWeights().catch(() => {});
     }
+    // What has been ASKED of me, kept apart from what I am browsing.
+    if (tab === "invitations") {
+      eventAPI.myInvites().then(({ data }) => setInvites(data.invites || [])).catch(() => setInvites([]));
+    }
   }, [tab, search, role, location, fetchNetwork, fetchConnections, fetchDiscover, fetchDiscoverWeights]);
 
   const others = network.filter((v) => v.id !== me?.id);
@@ -56,8 +76,10 @@ export default function Network() {
     <div className="space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-ink-1 tracking-tight">Suppliers</h2>
-          <p className="text-xs text-ink-4">Connect with the businesses you trade with. Connections make your stock — and theirs — easier to find.</p>
+          <h2 className="text-xl font-semibold text-ink-1 tracking-tight">Connections</h2>
+          <p className="text-xs text-ink-4">
+            Who you trade with, and who you might. What other people ask of you lives in Invitations.
+          </p>
         </div>
         {stats && (
           <div className="flex items-center gap-4 text-xs text-ink-4">
@@ -99,7 +121,70 @@ export default function Network() {
         </>
       )}
 
-      {tab === "public" && <PublicPlaces />}
+      {tab === "invitations" && (
+        <section aria-labelledby="invitations-heading" className="space-y-3" data-testid="invitations-tab">
+          <div>
+            <h3 id="invitations-heading" className="text-base font-bold text-ink-1">Invitations to you</h3>
+            <p className="mt-0.5 text-xs text-ink-3">
+              People who chose you from their network. Your exact location is never shared until you
+              accept and both of you agree a meeting place.
+            </p>
+          </div>
+          {invites.length === 0 ? (
+            <EmptyState
+              icon={Link2}
+              title="Nothing waiting"
+              description="When someone you know hosts a dinner, a game or an event and invites you, it appears here."
+            />
+          ) : (
+            <ul className="space-y-2">
+              {invites.map((invite) => (
+                <li key={invite.id} className="rounded-xl border border-edge-1 bg-surface-1 p-3" data-testid="invitation-row">
+                  <p className="text-sm font-bold text-ink-1">{invite.event.title}</p>
+                  <p className="mt-0.5 text-2xs text-ink-4">
+                    {invite.reason_label}
+                    {invite.event.location ? ` · ${invite.event.location}` : ""}
+                    {invite.message ? ` · “${invite.message}”` : ""}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={inviteBusy === invite.id}
+                      onClick={async () => {
+                        setInviteBusy(invite.id);
+                        try {
+                          await eventAPI.respondInvite(invite.id, true);
+                          setInvites((rows) => rows.filter((r) => r.id !== invite.id));
+                        } finally { setInviteBusy(""); }
+                      }}
+                      className="ds-cta ds-focus min-h-9 px-3 text-2xs"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      disabled={inviteBusy === invite.id}
+                      onClick={async () => {
+                        setInviteBusy(invite.id);
+                        try {
+                          await eventAPI.respondInvite(invite.id, false);
+                          setInvites((rows) => rows.filter((r) => r.id !== invite.id));
+                        } finally { setInviteBusy(""); }
+                      }}
+                      className="ds-cta-secondary ds-focus min-h-9 px-3 text-2xs"
+                    >
+                      Decline
+                    </button>
+                    <Link to={invite.event.to} className="ml-auto self-center text-2xs font-bold text-brand-700 hover:underline dark:text-brand-300">
+                      View details
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {tab === "connections" &&
         (connections.length === 0 ? (

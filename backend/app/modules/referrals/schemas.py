@@ -66,3 +66,40 @@ class PaidIn(BaseModel):
         if len(cleaned) < 3:
             raise ValueError("Add a payment reference or note so this is not just a claim.")
         return cleaned
+
+
+class AffiliateJoinIn(BaseModel):
+    """Anyone may join. The only optional field is how they want to be paid."""
+
+    payout_note: Optional[str] = Field(None, max_length=120)
+
+    @field_validator("payout_note")
+    @classmethod
+    def _note(cls, value: Optional[str]) -> Optional[str]:
+        return " ".join((value or "").split())[:120] or None
+
+
+class AffiliateAttributeIn(BaseModel):
+    code: str = Field(..., min_length=5, max_length=16)
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, value: str) -> str:
+        cleaned = (value or "").strip().upper()
+        if not cleaned:
+            raise ValueError("An affiliate code is required.")
+        return cleaned
+
+
+class AffiliatePaidIn(BaseModel):
+    # A transfer that already happened. The reference is what makes it a
+    # record instead of a claim.
+    reference: str = Field(..., min_length=3, max_length=120)
+
+    @field_validator("reference")
+    @classmethod
+    def _ref(cls, value: str) -> str:
+        cleaned = " ".join((value or "").split())[:120]
+        if len(cleaned) < 3:
+            raise ValueError("Add the M-Pesa or bank reference for the transfer.")
+        return cleaned

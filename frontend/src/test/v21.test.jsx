@@ -66,6 +66,9 @@ vi.mock("@/lib/api", () => {
       create: vi.fn(), register: vi.fn(), cancelRegistration: vi.fn(), setStatus: vi.fn(),
       checkIn: vi.fn(() => ok({ message: "Checked in to 'Eastlands Trade Fair'", status: "attended" })), checkInVendor: vi.fn(() => ok({ status: "attended" })),
       analytics: vi.fn(() => ok({ registered: 2, capacity: 20, fill_rate: 10, attended: 0, no_show: 0, attendance_rate: 0, by_status: { registered: 2 }, categories: [{ category: "vegetables", vendors: 2 }] })),
+      // The host's drawer now carries the network invite panel, which asks for
+      // the guest list in progress as soon as it opens.
+      inviteCandidates: vi.fn(() => ok({ people: [] })), invites: vi.fn(() => ok({ invites: [] })), invite: vi.fn(),
     },
     posAPI: { connections: vi.fn(() => ok([])), syncLogs: vi.fn(() => ok([])) },
     notificationAPI: { list: vi.fn(() => ok({ unread_count: 1, notifications: NOTIFICATIONS })), unreadCount: vi.fn(() => ok({ unread_count: 1 })), markRead: vi.fn(() => ok({})), markAllRead: vi.fn(() => ok({})) },

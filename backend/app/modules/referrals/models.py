@@ -149,3 +149,127 @@ class Referral(Base):
     updated_at = Column(
         DateTime, nullable=False, default=datetime.utcnow, server_default=func.now(), onupdate=datetime.utcnow,
     )
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# AFFILIATES (migration 0094)
+# -----------------------------------------------------------------------------
+# Anyone may join. The affiliate earns a share of the platform's OWN fee, which
+# is why `platform_kes` and `affiliate_kes` both live on the earning row: the
+# split is part of the record, not something a report has to reconstruct.
+#
+# There is no balance column anywhere. An affiliate's balance is
+# `SUM(affiliate_kes) WHERE status = 'payable'`, computed on read.
+# ═════════════════════════════════════════════════════════════════════════════
+
+AFFILIATE_STATUSES = ("pending", "converted", "expired")
+EARNING_STATUSES = ("payable", "paid", "void")
+
+
+class AffiliateProfile(Base):
+    """One row per member who joined the affiliate programme.
+
+    `active` exists instead of deletion: leaving must not cascade earned money
+    out of existence, so a departing affiliate keeps every payable row.
+    """
+
+    __tablename__ = "affiliate_profiles"
+    __table_args__ = (
+        UniqueConstraint("vendor_id", name="uq_affiliate_profiles_vendor"),
+        Index("ix_affiliate_profiles_active", "active", "created_at"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False)
+    code = Column(String(16), nullable=False, unique=True, index=True)
+    active = Column(Boolean, nullable=False, default=True, server_default="true")
+    payout_note = Column(String(120), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
+    updated_at = Column(
+        DateTime, nullable=False, default=datetime.utcnow, server_default=func.now(), onupdate=datetime.utcnow,
+    )
+
+
+class AffiliateAttribution(Base):
+    """Who introduced whom. A claim, not a payment — it earns nothing by itself."""
+
+    __tablename__ = "affiliate_attributions"
+    __table_args__ = (
+        CheckConstraint(_in("status", AFFILIATE_STATUSES), name="ck_affiliate_attributions_status"),
+        CheckConstraint("affiliate_vendor_id <> buyer_vendor_id", name="ck_affiliate_not_self"),
+        UniqueConstraint("affiliate_vendor_id", "buyer_vendor_id", name="uq_affiliate_attribution_pair"),
+        Index("ix_affiliate_attributions_affiliate_status", "affiliate_vendor_id", "status"),
+        Index("ix_affiliate_attributions_buyer", "buyer_vendor_id"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    affiliate_vendor_id = Column(
+        UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False,
+    )
+    buyer_vendor_id = Column(
+        UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False,
+    )
+    code = Column(String(16), nullable=False)
+    merchant_id = Column(
+        UUID(as_uuid=True), ForeignKey("receipt_merchants.id", ondelete="SET NULL"), nullable=True,
+    )
+    link_id = Column(
+        UUID(as_uuid=True), ForeignKey("referral_links.id", ondelete="SET NULL"), nullable=True,
+    )
+    status = Column(String(12), nullable=False, default="pending", server_default="pending")
+    converted_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
+    updated_at = Column(
+        DateTime, nullable=False, default=datetime.utcnow, server_default=func.now(), onupdate=datetime.utcnow,
+    )
+
+
+class AffiliateEarning(Base):
+    """One verified purchase, split between the platform and the affiliate.
+
+    `receipt_id` is unique: a receipt can pay an affiliate once, no matter how
+    many times the engine runs. Both halves of the split are stored so the row
+    can be audited without recomputing a rate that may since have changed.
+    """
+
+    __tablename__ = "affiliate_earnings"
+    __table_args__ = (
+        CheckConstraint(_in("status", EARNING_STATUSES), name="ck_affiliate_earnings_status"),
+        CheckConstraint("platform_fee_kes >= 0", name="ck_affiliate_earnings_fee_nonneg"),
+        CheckConstraint("affiliate_kes >= 0 AND platform_kes >= 0", name="ck_affiliate_earnings_split_nonneg"),
+        CheckConstraint(
+            "affiliate_kes + platform_kes = platform_fee_kes", name="ck_affiliate_earnings_split_exact",
+        ),
+        CheckConstraint("share_bps >= 0 AND share_bps < 5000", name="ck_affiliate_earnings_share_cap"),
+        UniqueConstraint("receipt_id", name="uq_affiliate_earnings_receipt"),
+        Index("ix_affiliate_earnings_affiliate_status", "affiliate_vendor_id", "status"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    affiliate_vendor_id = Column(
+        UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False,
+    )
+    attribution_id = Column(
+        UUID(as_uuid=True), ForeignKey("affiliate_attributions.id", ondelete="SET NULL"), nullable=True,
+    )
+    buyer_vendor_id = Column(
+        UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), nullable=False,
+    )
+    receipt_id = Column(
+        UUID(as_uuid=True), ForeignKey("receipts.id", ondelete="CASCADE"), nullable=False,
+    )
+    receipt_merchant_id = Column(
+        UUID(as_uuid=True), ForeignKey("receipt_merchants.id", ondelete="SET NULL"), nullable=True,
+    )
+    platform_fee_kes = Column(Integer, nullable=False, default=0, server_default="0")
+    share_bps = Column(Integer, nullable=False, default=0, server_default="0")
+    affiliate_kes = Column(Integer, nullable=False, default=0, server_default="0")
+    platform_kes = Column(Integer, nullable=False, default=0, server_default="0")
+    status = Column(String(12), nullable=False, default="payable", server_default="payable")
+    paid_reference = Column(String(120), nullable=True)
+    paid_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
+    updated_at = Column(
+        DateTime, nullable=False, default=datetime.utcnow, server_default=func.now(), onupdate=datetime.utcnow,
+    )

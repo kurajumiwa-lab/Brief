@@ -15,7 +15,7 @@ from app.models.tools import (
 from app.models.bookings import ToolBooking, BOOKING_KINDS, BOOKING_STATUSES, KIND_FROM_CATEGORY
 from app.models.routing import RoutePlan, RouteStop, ROUTE_STATUSES
 from app.models.events import (  # noqa: F401
-    Event, EventMpesaCode, EventPassResale, EventRegistration,
+    Event, EventInvite, EventMpesaCode, EventPassResale, EventRegistration,
 )
 from app.models.pos_bridge import POSConnection, POSSyncLog
 from app.models.notification import Notification, NotificationType
@@ -152,7 +152,10 @@ from app.modules.trust.models import (  # noqa: F401
     ReviewIdentity, ReviewFlag, ReviewModeration,
 )
 
-from app.modules.referrals.models import ReferralCampaign, ReferralLink, Referral  # noqa: F401
+from app.modules.referrals.models import (  # noqa: F401
+    AffiliateAttribution, AffiliateEarning, AffiliateProfile,
+    ReferralCampaign, ReferralLink, Referral,
+)
 from app.modules.event_desk.models import (  # noqa: F401
     EventVendorQuote, EventVendorRequest, RateCardPackage, VendorRateCard,
 )

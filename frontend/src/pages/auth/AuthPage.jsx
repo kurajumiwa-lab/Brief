@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/Toast";
 import { LogoMark } from "@/components/layout/Logo";
 import { BRAND } from "@/config/brand";
 import { useAuthStore } from "@/stores/authStore";
+import { claimStoredAffiliateCode } from "@/lib/affiliateCode";
 import { apiError } from "@/lib/api";
 import { SALES_TOOLS } from "@/config/navigation";
 import { slugify, cn } from "@/lib/utils";
@@ -110,6 +111,10 @@ export default function AuthPage() {
         });
         // Carry a referral link through onboarding. StartPage normally sends
         // people to their page or home; with `from` it returns to the invite.
+        // An affiliate link can be opened by somebody with no account, so the
+        // code waited on the device until now. Attaching it is best effort and
+        // must never hold up a sign-up.
+        claimStoredAffiliateCode();
         navigate("/start", { replace: true, state: from && from !== "/" ? { from } : undefined });
         toast.success("You're in. One question next.");
       }

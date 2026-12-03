@@ -231,7 +231,10 @@ describe("3 · filters are consolidated, not deleted", () => {
 
 describe("Business page discovery", () => {
   it("leads with useful business categories and names page results by their offerings", async () => {
+    // A niche is now the door into pages: without one, the answer is the list
+    // of niches that actually have populated pages, never a wall of strangers.
     mocks.pageDiscover.mockResolvedValueOnce(ok({
+      niches: [{ niche: "food", pages: 1, to: "/p/bakery" }],
       pages: [{ id: "page-1", to: "/p/bakery", title: "Kondele Bakery", summary: "Fresh bread and cakes", category: "food", location: "Kisumu" }],
     }));
     await renderExplore("/regions?kind=person");
@@ -240,7 +243,8 @@ describe("Business page discovery", () => {
     for (const category of [/products & goods/i, /professional services/i, /events/i, /rentals/i]) {
       expect(screen.getByRole("button", { name: category })).toBeInTheDocument();
     }
-    expect(screen.getByRole("heading", { name: /business pages around you/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /pages, by niche/i })).toBeInTheDocument();
+    expect(screen.getByTestId("page-niches")).toHaveTextContent(/food/i);
     expect(screen.queryByText(/find people and businesses/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("public-pages-results")).toBeInTheDocument();
   });

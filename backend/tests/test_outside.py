@@ -673,9 +673,33 @@ async def test_scheduled_requires_date_and_defaults_expiry(client, author):
 
 
 async def test_people_category_and_discovery_switch(client, author, viewer, monkeypatch):
+    """A person appears in discovery only with a populated niche page.
+
+    The old adapter listed every account in the database to every viewer. That
+    is the defect the owner reported ("most haven't populated them and keeps me
+    guessing what I'll be meeting"), so the first half of this test now proves
+    the opposite: an unpopulated account is NOT listed, and the second half
+    shows exactly what makes it listable.
+    """
     from app.config import settings
     monkeypatch.setattr(settings, "PROFESSIONAL_PROFILE_ENABLED", True)
     profile = (await client.get('/api/vendors/me', headers=author)).json()
+
+    # Nothing written yet: not discoverable, in the feed or in search.
+    empty = await client.get('/api/outside/feed', headers=viewer, params={'kinds': 'person', 'limit': 50})
+    assert profile['id'] not in {row['id'] for row in empty.json()['items']}
+
+    # Naming a niche and writing what you do are what make a person
+    # discoverable. The fixture account already has categories, so the About is
+    # what completes it here.
+    from app.database import async_session
+    from app.models.vendor import Vendor as V
+    profile_row = (await client.get('/api/vendors/me', headers=author)).json()
+    async with async_session() as db:
+        row = await db.get(V, uuid.UUID(profile_row['id']))
+        row.business_description = 'Fresh produce, delivered in Kisumu central.'
+        await db.commit()
+
     before = await client.get('/api/outside/feed', headers=viewer, params={'kinds':'person','limit':50})
     row = next(row for row in before.json()['items'] if row['id'] == profile['id'])
     assert row['to'] == f"/p/{row['meta']['handle']}"

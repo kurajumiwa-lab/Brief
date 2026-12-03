@@ -482,8 +482,9 @@ export default function PageEditor() {
               <span>
                 {form.discoverable ? (
                   <>
-                    <strong className="font-semibold text-ink-1">People browsing businesses in Explore</strong> can find
-                    this page by business name, handle, town or category. This is switched <strong>on</strong>.
+                    <strong className="font-semibold text-ink-1">People browsing a niche in Explore</strong> can find
+                    this page inside its own niche — not in a list of every account on Wasta.
+                    This is switched <strong>on</strong>.
                   </>
                 ) : (
                   <>
@@ -501,6 +502,52 @@ export default function PageEditor() {
               </span>
             </li>
           </ul>
+
+          {/* ── THE NICHE RULE, said plainly to the owner ────────────────
+              A page is listed only when it names its niche, says what it does
+              and shows a photograph. Telling the owner exactly what is missing
+              is the difference between "nobody finds me" and a to-do list. */}
+          {activePage && Array.isArray(activePage.population_gaps) && (
+            <div
+              className="mt-4 rounded-xl border border-edge-1 bg-surface-1 p-3"
+              data-testid="page-population"
+            >
+              {activePage.population_gaps.length === 0 ? (
+                <p className="flex items-start gap-1.5 text-2xs leading-relaxed text-ink-2">
+                  <Check size={13} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+                  <span>
+                    <strong className="font-bold text-ink-1">Listed in {activePage.niche}.</strong>{" "}
+                    Your page has a niche, a description and a photograph, so people browsing that niche can find it.
+                  </span>
+                </p>
+              ) : (
+                <>
+                  <p className="text-2xs font-bold text-ink-1">
+                    Not listed yet — a page needs three things before strangers see it:
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {["a niche", "a description of what you do", "a photo"].map((item) => {
+                      const missing = activePage.population_gaps.includes(item);
+                      return (
+                        <li key={item} className="flex items-start gap-1.5 text-2xs leading-relaxed">
+                          {missing
+                            ? <X size={12} className="mt-0.5 shrink-0 text-accent-700 dark:text-accent-400" aria-hidden="true" />
+                            : <Check size={12} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />}
+                          <span className={missing ? "font-semibold text-ink-1" : "text-ink-4"}>
+                            {item}{missing ? " — missing" : " — done"}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-1.5 text-2xs leading-relaxed text-ink-3">
+                    Until then the page still works at its own link. It is simply not offered to
+                    anyone in a niche directory.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
 
           <label className="mt-4 flex items-start gap-2 rounded-xl bg-surface-2 p-3 text-sm">
             <input

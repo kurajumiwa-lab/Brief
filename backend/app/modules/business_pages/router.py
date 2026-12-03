@@ -185,12 +185,62 @@ async def delete_page_offering(page_id: uuid.UUID, offering_id: uuid.UUID, owner
 
 
 @router.get("/discover")
-async def discover_pages(q: Optional[str] = Query(default=None, max_length=120), limit: int = Query(default=40, ge=1, le=100), db: AsyncSession = Depends(get_db)):
-    query = select(BusinessPage).join(Vendor, Vendor.id == BusinessPage.owner_vendor_id).where(
+async def discover_pages(
+    q: Optional[str] = Query(default=None, max_length=120),
+    niche: Optional[str] = Query(default=None, max_length=100),
+    limit: int = Query(default=40, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    """The niche directory. Pages are found BY niche, never as a wall of people.
+
+    Three rules, all of them the owner's:
+
+    1. **Niche only.** With no `niche`, this returns the niches themselves and
+       how many pages each holds — a directory, not a feed of strangers.
+       Pass a `niche` and you get that niche's pages, and nothing else.
+    2. **Only populated pages.** A page missing its niche, a description or a
+       photo is not listed. It stays privately viewable by its owner, with the
+       precise list of what is missing (see `population_gaps`).
+    3. **No user directory.** This endpoint returns pages. It does not return
+       accounts for other people to browse.
+    """
+    base = select(BusinessPage).join(Vendor, Vendor.id == BusinessPage.owner_vendor_id).where(
         Vendor.fraud_suspended_at.is_(None),
         ~Vendor.vendor_handle.like("closed\\_%", escape="\\"),
         func.coalesce(BusinessPage.settings["discoverable"].astext, "true") != "false",
+        # A niche is required: an uncategorised page cannot be listed.
+        BusinessPage.category.isnot(None),
+        func.length(func.btrim(BusinessPage.category)) > 0,
     )
+    # Populated: something to read and something to look at.
+    base = base.where(
+        BusinessPage.description.isnot(None),
+        func.length(func.btrim(BusinessPage.description)) > 0,
+        or_(
+            BusinessPage.logo_url.isnot(None),
+            BusinessPage.cover_url.isnot(None),
+            cast(BusinessPage.gallery_items, Text) != "[]",
+        ),
+    )
+
+    if not (niche or "").strip():
+        rows = (await db.execute(base.with_only_columns(BusinessPage.category).order_by(BusinessPage.category))).all()
+        counts: dict[str, int] = {}
+        for (category,) in rows:
+            key = (category or "").strip()
+            if key:
+                counts[key] = counts.get(key, 0) + 1
+        return {
+            "niches": [
+                {"niche": k, "pages": v, "to": f"/discover?niche={k}"}
+                for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+            ],
+            "pages": [],
+            "note": "Pages are listed by niche. Pick one to see who is in it.",
+        }
+
+    wanted = niche.strip()
+    query = base.where(func.lower(BusinessPage.category) == wanted.lower())
     needle = (q or "").strip()
     if needle:
         escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -200,8 +250,6 @@ async def discover_pages(q: Optional[str] = Query(default=None, max_length=120),
             BusinessPage.handle.ilike(pattern, escape="\\"),
             BusinessPage.description.ilike(pattern, escape="\\"),
             BusinessPage.location.ilike(pattern, escape="\\"),
-            BusinessPage.category.ilike(pattern, escape="\\"),
-            cast(BusinessPage.categories, Text).ilike(pattern, escape="\\"),
         ))
     rows = (await db.execute(query.order_by(
         BusinessPage.created_at.desc(), BusinessPage.id
@@ -213,10 +261,13 @@ async def discover_pages(q: Optional[str] = Query(default=None, max_length=120),
             "id": str(page.id), "handle": page.handle, "name": page.name,
             "title": page.name, "description": page.description, "summary": page.tagline or page.description,
             "category": page.category or (categories[0] if categories else None),
+            "niche": page.category,
             "categories": categories, "location": page.location,
-            "logo_url": page.logo_url, "to": f"/page/{page.handle}",
+            "logo_url": page.logo_url, "cover_url": page.cover_url,
+            "gallery_count": len(page.gallery_items or []),
+            "to": f"/page/{page.handle}",
         })
-    return {"pages": results}
+    return {"niches": [], "niche": wanted, "pages": results}
 
 
 @router.get("/page/{handle}")

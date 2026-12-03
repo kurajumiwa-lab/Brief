@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import EventPaymentCard from "@/components/events/EventPaymentCard";
 import PulseStrip from "@/components/pulse/PulseStrip";
 import WhatsAppRosterButton from "@/components/events/WhatsAppRosterButton";
+import InvitePanel from "@/components/events/InvitePanel";
 import EventForm, { PAYMENT_OPTIONS } from "@/components/forms/EventForm";
 import { EVENT_HUB_ENABLED } from "@/config/flags";
 import { useEventStore } from "@/stores/eventStore";
@@ -432,6 +433,21 @@ function EventDrawer({ event: ev, onClose, organiser, onStatus, onPatch, onBook 
             <EventPaymentEditor event={ev} onSaved={(next) => onPatch?.(next)} />
           )}
           {organiser && !ev.group_id && !ev.vendor_list_id && <WhatsAppRosterButton event={ev} />}
+          {organiser && ev.status !== "cancelled" && ev.status !== "completed" && (
+            <InvitePanel eventId={ev.id} />
+          )}
+          {/* The public page is what a guest is sent to. It is separate from the
+              organiser's drawer because it carries a portfolio and the address
+              at the level the host chose to share, not the booking controls. */}
+          {ev.slug && ev.status !== "cancelled" && (
+            <Link
+              to={`/e/${ev.slug}/site`}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+              data-testid="event-public-page"
+            >
+              <Store size={14} aria-hidden="true" /> Open the public event page
+            </Link>
+          )}
           {EVENT_HUB_ENABLED && (
             <Link to={`/event/${ev.id}`} className="inline-flex items-center text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
               Open the event page

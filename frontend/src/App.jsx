@@ -74,6 +74,9 @@ const DiscoverFavoritesPage = lazy(() => import("@/pages/discover/DiscoverFavori
 const ReceiptLedgerPage = lazy(() => import("@/pages/receipts/ReceiptLedgerPage"));
 const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
 const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
+const AffiliatesPage = lazy(() => import("@/pages/referrals/AffiliatesPage"));
+const AffiliateLandingPage = lazy(() => import("@/pages/referrals/AffiliateLandingPage"));
+const EventLandingPage = lazy(() => import("@/pages/events/EventLandingPage"));
 const ReceiptRewardsPage = lazy(() => import("@/pages/town/ReceiptRewardsPage"));
 const GrabHubPage = lazy(() => import("@/pages/grabhub/GrabHubPage"));
 const GrabCounterCard = lazy(() => import("@/pages/grabhub/CounterCard"));
@@ -319,6 +322,10 @@ function AppRoutes() {
           `state.from` pointing back at the claim. */}
       <Route path="/grabhub/r/:code" element={<GrabCounterCard />} />
       <Route path="/r/:code" element={<ReferralLandingPage />} />
+      {/* An affiliate link must open for someone with no account. */}
+      <Route path="/a/:code" element={<AffiliateLandingPage />} />
+      {/* A real event page: its own identity, its portfolio, its facts. */}
+      <Route path="/e/:slug/site" element={<EventLandingPage />} />
       <Route path="/referral-index/go/:code" element={<ReferralShareLandingPage />} />
       {/* Dev-only living spec for the redesign. See pages/preview/PreviewPage. */}
       <Route path="/preview" element={<PreviewPage />} />
@@ -413,6 +420,8 @@ function AppRoutes() {
           <Route path="/receipt-rewards" element={<ReceiptRewardsPage />} />
           <Route path="/grabhub" element={<GrabHubPage />} />
           <Route path="/referrals" element={<ReferralsPage />} />
+          {/* Affiliates: everyone may join, earning a slice of Wasta's own fee. */}
+          <Route path="/affiliate" element={<AffiliatesPage />} />
           <Route path="/referral-index" element={<ReferralIndexPage />} />
           <Route path="/scout" element={<ScoutMarketplacePage />} />
           <Route path="/merchant" element={<MerchantCommercePage />} />

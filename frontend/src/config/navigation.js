@@ -1,6 +1,6 @@
 import {
   Home, Compass, ClipboardList, Store, Map, Newspaper, Package,
-  Truck, MapPin, Users, Wrench, CalendarDays, UserRound, Building2,
+  Truck, MapPin, Users, Wrench, CalendarDays, UserRound, Building2, Percent,
   Plus, MessagesSquare, ShieldCheck, Layers3, BarChart3, FileCheck, LayoutDashboard,
   Sparkles, Receipt, ShoppingBag, ShoppingCart, List, ListChecks, Inbox,
   ScanLine, Mail, Search, ClipboardCheck, Settings, BookOpen, HeartHandshake,
@@ -191,7 +191,7 @@ const INBOX_ROOTS = [
 const YOU_ROOTS = [
   "/you", "/me", "/workspace", "/stock", "/analytics", "/pos", "/brief", "/passport", "/growth",
   "/billing", "/enterprise", "/governance", "/ops", "/membership", "/office",
-  ...SALES_TOOLS.map(({ to }) => to), "/referrals", "/referral-index", "/merchant", "/receipt-rewards",
+  ...SALES_TOOLS.map(({ to }) => to), "/referrals", "/referral-index", "/affiliate", "/merchant", "/receipt-rewards",
   "/more", "/settings", "/legal", "/storefront", "/desk", "/today",
 ];
 
@@ -347,6 +347,10 @@ export const SETTINGS_GROUPS = [
       { to: "/referrals", label: "Referral network", icon: Users },
       { to: "/grabhub", label: "GrabHub · paid referrals", icon: Store },
       { to: "/referral-index", label: "Referrals", icon: Users },
+      // The affiliate programme is a different promise from a referral: anyone
+      // can join, and the money is a share of Wasta's own fee, recorded here so
+      // it is never confused with the platform holding a balance.
+      { to: "/affiliate", label: "Affiliate earnings", icon: Percent },
       { to: "/receipt-rewards", label: "Receipt rewards", icon: Receipt },
       { to: "/scout", label: "Scout work", icon: ListChecks },
       { to: "/merchant", label: "For shop owners", icon: Store },

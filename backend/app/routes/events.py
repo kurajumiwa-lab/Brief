@@ -23,7 +23,19 @@ from app.services.notification_service import create_notification, notify_many
 
 router = APIRouter()
 
-EVENT_TYPES = {"networking", "trade_show", "sourcing_trip", "popup_market", "workshop", "market_day", "trade_fair", "auction", "wedding", "ceremony", "corporate_event", "conference", "party"}
+# Marketplace events (trade, sourcing, markets) and SOCIAL ACTIVITIES (the
+# owner's "dinner dates, not limited to dinner": pool, tennis, golf, running,
+# gym, cooking clubs). One table, one booking engine, two kinds of evening.
+MARKET_EVENT_TYPES = {
+    "networking", "trade_show", "sourcing_trip", "popup_market", "workshop",
+    "market_day", "trade_fair", "auction", "wedding", "ceremony",
+    "corporate_event", "conference", "party",
+}
+ACTIVITY_EVENT_TYPES = {
+    "dinner_date", "pool", "tennis", "golf", "running", "gym",
+    "cooking_club", "hike", "cycling", "book_club", "games_night", "coffee",
+}
+EVENT_TYPES = MARKET_EVENT_TYPES | ACTIVITY_EVENT_TYPES
 
 
 def _slugify(value: str) -> str:
@@ -297,6 +309,105 @@ async def _my_registrations(db: AsyncSession, vendor_id: UUID) -> dict:
         select(EventRegistration).where(EventRegistration.vendor_id == vendor_id)
     )).scalars().all()
     return {r.event_id: r for r in rows}
+
+
+# ── network invites ──────────────────────────────────────────────────────────
+# "The invite should be dynamic from the network made on the platform." The
+# candidate list is derived from real relationships and carries the reason for
+# each person; there is no address-book import and no phone or email lookup.
+
+class InviteIn(BaseModel):
+    message: Optional[str] = Field(default=None, max_length=300)
+
+
+@router.get("/invite-candidates")
+async def invite_candidates(
+    search: str = Query("", max_length=80),
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services import event_invites
+    try:
+        rows = await event_invites.candidates(db, vendor, search=search)
+        return {
+            "people": rows,
+            "note": "People you may invite, and why: your connections, your niche, or a handle you name. "
+                    "Never an imported address book.",
+        }
+    except event_invites.InviteError as exc:
+        raise HTTPException(exc.status, exc.message)
+
+
+@router.get("/invites/mine")
+async def my_event_invites(
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services import event_invites
+    return {"invites": await event_invites.mine(db, vendor)}
+
+
+@router.get("/{event_id}/invites")
+async def event_invites_list(
+    event_id: UUID,
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    """The host sees who was invited and how they answered. Nobody else does."""
+    from app.services import event_invites
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise HTTPException(404, "Event not found")
+    if event.organizer_id != vendor.id:
+        raise HTTPException(403, "Only the host can see the guest list in progress.")
+    return {"invites": await event_invites.for_event(db, event_id)}
+
+
+@router.post("/{event_id}/invites", status_code=201)
+async def invite_to_event(
+    event_id: UUID,
+    body: InviteIn,
+    invitee_id: str = Query(..., max_length=64),
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services import event_invites
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise HTTPException(404, "Event not found")
+    try:
+        target = UUID(invitee_id)
+    except ValueError:
+        raise HTTPException(400, "invitee_id is not a UUID")
+    try:
+        row = await event_invites.invite(db, vendor, event, target, message=body.message)
+    except event_invites.InviteError as exc:
+        raise HTTPException(exc.status, exc.message)
+    await create_notification(
+        db, target, NotificationType.EVENT_HOST_UPDATE,
+        f"You are invited: {event.title}",
+        row.message or f"{vendor.business_name} invited you. Your exact location is not shared.",
+        sender_id=vendor.id,
+        data={"event_id": str(event.id), "invite_id": str(row.id)},
+    )
+    await db.commit()
+    return {"id": str(row.id), "status": row.status, "reason": row.reason}
+
+
+@router.post("/invites/{invite_id}/respond")
+async def respond_to_invite(
+    invite_id: UUID,
+    accept: bool = Query(...),
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services import event_invites
+    try:
+        row = await event_invites.respond(db, vendor, invite_id, accept)
+    except event_invites.InviteError as exc:
+        raise HTTPException(exc.status, exc.message)
+    await db.commit()
+    return {"id": str(row.id), "status": row.status}
 
 
 @router.get("/browse")
@@ -845,3 +956,5 @@ async def event_analytics(
         "by_booking_status": by_booking,
         "categories": sorted(({"category": k, "vendors": n} for k, n in categories.items()), key=lambda x: -x["vendors"]),
     }
+
+
