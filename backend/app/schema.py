@@ -69,6 +69,7 @@ CRITICAL_TABLES = (
     "marketing_campaign_offers", "campaign_invitations", "creator_bookings",
     "creator_tiktok_links", "creator_tiktok_states", "creator_mcp_grants",
     "grabhub_offers", "grabhub_links", "grabhub_results",
+    "editions",
 )
 
 

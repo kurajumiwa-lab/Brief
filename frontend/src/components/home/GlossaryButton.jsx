@@ -23,7 +23,7 @@ export const GLOSSARY = [
   ["Events", "Rounds and meetups with a date and a place."],
   ["Opportunity", "A request, a notice or a group looking for people."],
   ["Meet Nearby", "People close enough to trade, share a delivery or meet up."],
-  ["Wasta Editions", "Field guides and product stories published by Wasta."],
+  ["Wasta Editions", "Stories, events and offers published by people on the network — and a way to publish your own."],
   ["Create", "Publish something: a listing, a round or a request."],
   ["Business workspace", "Your own page, stock and tools, reached from Profile."],
 ];

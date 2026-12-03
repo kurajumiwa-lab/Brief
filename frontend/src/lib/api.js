@@ -1057,6 +1057,35 @@ export const parksAPI = {
   post: (slug, body, lang = "en") => api.post(`/parks/${slug}/posts`, { body, lang }),
 };
 
+// ── Wasta Editions ─────────────────────────────────────────────────────────
+// A publishing engine for the whole ecosystem. An edition is a presentation
+// layer attached to a record that already exists — an event, a co-buy, a
+// seller, a service, a group — so its facts are read live and never retyped.
+//
+// The first five are public: the feed, the template catalogue, any published
+// edition and its two counters work for a stranger with no account, because an
+// edition is a link people share in WhatsApp. The rest are the publisher's.
+export const editionsAPI = {
+  feed: (params = {}) => api.get("/editions", { params: noEmpty(params) }),
+  templates: () => api.get("/editions/templates"),
+  read: (slug) => api.get(`/editions/${encodeURIComponent(slug)}`),
+  open: (slug) => api.post(`/editions/${encodeURIComponent(slug)}/open`),
+  tap: (slug) => api.post(`/editions/${encodeURIComponent(slug)}/tap`),
+  mine: () => api.get("/editions/mine"),
+  subjects: () => api.get("/editions/subjects"),
+  create: (body) => api.post("/editions", body),
+  update: (id, body) => api.patch(`/editions/${encodeURIComponent(id)}`, body),
+  publish: (id) => api.post(`/editions/${encodeURIComponent(id)}/publish`),
+  unpublish: (id) => api.post(`/editions/${encodeURIComponent(id)}/unpublish`),
+  remove: (id) => api.delete(`/editions/${encodeURIComponent(id)}`),
+  /** One file for one slide. The answer says whether it is image, audio or video. */
+  uploadMedia: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post("/editions/media", form, { headers: { "Content-Type": "multipart/form-data" } });
+  },
+};
+
 export default api;
 
 // ── MarketTrust: shops, till codes, reviews, points (Kenya · Ethiopia · Uganda) ──

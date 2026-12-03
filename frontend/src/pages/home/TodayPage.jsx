@@ -223,7 +223,6 @@ export default function TodayPage() {
   return (
     <>
       <TodayView
-      accountId={vendor?.id}
       identity={identity}
       name={name}
       firstName={firstName}

@@ -105,6 +105,12 @@ const NotificationsSettings = lazy(() => import("@/pages/more/NotificationsSetti
 const IntegrationsPage = lazy(() => import("@/pages/integrations/IntegrationsPage"));
 const FrontDoorsPage = lazy(() => import("@/pages/nearby/FrontDoorsPage"));
 const NoticeBoardPage = lazy(() => import("@/pages/noticeboard/NoticeBoardPage"));
+// Wasta Editions. The discovery feed and the viewer are public — an edition
+// is a link people share, so it opens for a stranger. The composer is not:
+// it is a publisher's desk and sits inside the shell, behind sign-in.
+const EditionsPage = lazy(() => import("@/pages/editions/EditionsPage"));
+const EditionViewerPage = lazy(() => import("@/pages/editions/EditionViewerPage"));
+const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerPage"));
 
 // Every page is lazy. The home screen downloads only what it renders —
 // Leaflet (map), chat, analytics, ops and the rest split into chunks fetched
@@ -362,6 +368,10 @@ function AppRoutes() {
       {/* 0083: a business's trust record. Public — the point of publishing a
           score is that a stranger can read it without an account. */}
       <Route path="/merit/:handle" element={<MeritPage />} />
+      {/* Wasta Editions: a public creative space. Browse it, open one and
+          follow its button without an account. */}
+      <Route path="/editions" element={<EditionsPage />} />
+      <Route path="/editions/:slug" element={<EditionViewerPage />} />
       {/* Jobs are readable before sign-in; applying needs an account and is
           free. Nothing on either page takes money from the applicant. */}
       <Route path="/jobs" element={<JobsBoardPage />} />
@@ -498,6 +508,11 @@ function AppRoutes() {
           <Route path="/parks" element={<ParksPage />} />
           <Route path="/parks/:slug" element={<ParkDetailPage />} />
           <Route path="/create" element={<CreatePage />} />
+          {/* Publishing an edition. Declared inside the shell so a signed-in
+              publisher keeps their tabs; `/editions/new` is a static segment
+              and therefore outranks the public `/editions/:slug` viewer. */}
+          <Route path="/editions/new" element={<EditionComposerPage />} />
+          <Route path="/editions/:slug/edit" element={<EditionComposerPage />} />
           <Route path="/activities/:id" element={<ActivityDetailPage />} />
           <Route path="/browse" element={<BrowsePage />} />
           <Route path="/listing/:id" element={<ListingPage />} />

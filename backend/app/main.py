@@ -719,6 +719,12 @@ async def payments_unavailable(request, exc):  # pragma: no cover - config depen
 
 from app.modules.grabhub.router import router as grabhub_router  # noqa: E402
 app.include_router(grabhub_router, prefix="/api/grabhub", tags=["GrabHub merchant pilot"])
+
+# Wasta Editions: a publishing engine for the whole ecosystem. An edition is a
+# presentation layer attached to a record that already exists — an event, a
+# co-buy, a seller, a service, a group — so the facts are never typed twice.
+from app.modules.editions.router import router as editions_router  # noqa: E402
+app.include_router(editions_router, prefix="/api/editions", tags=["Wasta Editions"])
 from app.modules.chatgpt.router import router as chatgpt_connections  # noqa: E402
 app.include_router(chatgpt_connections, prefix="/api/chatgpt", tags=["ChatGPT connection"])
 from app.modules.social_connections.router import router as tiktok_links  # noqa: E402

@@ -49,7 +49,6 @@ import HomeHero from "@/components/home/HomeHero";
  * and the review did not ask for it to change.
  */
 export default function TodayView({
-  accountId,
   identity = null,
   name = "there",
   firstName,
@@ -154,7 +153,7 @@ export default function TodayView({
       <MeetNearbyCard activityCount={happening.length} />
 
       {/* ── 06 · editorial, below the fold ───────────────────────────────── */}
-      <WastaEditionsShelf key={accountId || "editions"} accountId={accountId} />
+      <WastaEditionsShelf />
 
       {/* ── what is on this week ──────────────────────────────────────────
           Rounds, RSVPs, work and routines. Personal and dated, so it sits

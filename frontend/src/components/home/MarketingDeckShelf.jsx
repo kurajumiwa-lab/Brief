@@ -49,7 +49,9 @@ export default function MarketingDeckShelf({ accountId }) {
     <section aria-labelledby="marketing-deck-heading" className="min-w-0 space-y-3">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="ds-eyebrow flex items-center gap-1.5"><Layers size={13} aria-hidden="true" /> Wasta Editions · Editorial library</p>
+          {/* "Wasta Editions" is the public publishing space now; this shelf is
+              the marketing library that sits beside it, and says so. */}
+          <p className="ds-eyebrow flex items-center gap-1.5"><Layers size={13} aria-hidden="true" /> Editorial library</p>
           <h2 className="ds-title mt-0.5" id="marketing-deck-heading">Marketing decks</h2>
         </div>
         {accountId && <Button ref={addButton} size="sm" variant="secondary" icon={Plus} className="ds-focus min-h-11 shrink-0" disabled={storage !== "ready"} onClick={() => setAdding(true)}>Add deck</Button>}
