@@ -5,52 +5,48 @@ import { RankMark } from "@/components/identity/Rank";
 import ReceiptScanCard from "@/components/receipts/ReceiptScanCard";
 import TownDoors from "@/components/home/TownDoors";
 import StreetDoor from "@/components/home/StreetDoor";
-import HappeningShelf from "@/components/home/HappeningShelf";
 import WeekBand from "@/components/home/WeekBand";
-import NearbyShelf from "@/components/home/NearbyShelf";
-import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import IdentityStrip from "@/components/home/IdentityStrip";
 import CounterShelf from "@/components/home/CounterShelf";
 import DiscoveryBand from "@/components/home/DiscoveryBand";
-import CommunityShelf from "@/components/home/CommunityShelf";
-import HomeHero from "@/components/home/HomeHero";
-import { HomeSalesShortcuts } from "@/components/workspace/SalesTools";
-import MarketingDeckShelf from "@/components/home/MarketingDeckShelf";
-import MarketBriefing from "@/components/home/MarketBriefing";
-import OpportunitiesNearYou from "@/components/home/OpportunitiesNearYou";
+import AroundYouShelf from "@/components/home/AroundYouShelf";
 import MeetNearbyCard from "@/components/home/MeetNearbyCard";
+import WastaEditionsShelf from "@/components/home/WastaEditionsShelf";
+import HomeHero from "@/components/home/HomeHero";
 
 /**
- * HOME — the marketplace first, the person's own records second.
+ * HOME — SIX SHELVES IN ONE JOURNEY.
  *
- * The brief is explicit about the order, and this file follows it exactly:
+ * The third design review's principle is "don't make Wasta smaller, make it
+ * more organised". So Home is no longer a dashboard of nine unrelated blocks.
+ * It is one journey, and every shelf is a numbered step along it:
  *
- *   1. greeting and notifications   → the hero
- *   2. compact location             → the hero
- *   3. primary search               → the hero
- *   4. browse categories            → the image-led grid
- *   5. nearby listings              → the standard card grid
- *   6. recommendations              → real deals, expiring soonest first
- *   7. relevant activity            → dated rounds and what the neighbourhood
- *                                    is saying
+ *   01  WELCOME & SEARCH    where you are, and the one search
+ *   02  EXPLORE WASTA       one large image, one way in
+ *   03  SHOP BY CATEGORY    the ONLY category navigation on the page
+ *   04  AROUND YOU          listings, deals, rounds and the neighbourhood,
+ *                           under one heading instead of four
+ *   05  MEET NEARBY         one compact banner, one action
+ *   06  WASTA EDITIONS      editorial, deliberately below the fold
  *
- * and then, below all of that, the person's OWN records: their page, the one
- * thing to do next, their trade record and their receipts.
+ * What left Home, and why:
  *
- * What is gone, and why it had to go:
+ *   · THE QUICK-ACTIONS BLOCK. Seller and business shortcuts are management,
+ *     not discovery. They live in the Business workspace, reached from Profile
+ *     — the review's rule that a marketplace and a back office are different
+ *     rooms, and a person should not have to walk past the stockroom to shop.
+ *   · THE MARKETING DECK TOOLS. Editorial stays (shelf 06); "add your own deck"
+ *     is a marketing task and belongs in the workspace with the rest.
+ *   · TODAY'S BRIEFING. A second dashboard on a discovery page. The workspace
+ *     carries it.
+ *   · THE OPPORTUNITIES AND COMMUNITY SHELVES. They used to be sections of
+ *     their own with their own headings. They are parts of shelf 04 now, so
+ *     nearby content is in one place rather than scattered down the page.
  *
- *   · THE PROMO BANNER. A saturated plate of marketing copy sitting between
- *     the listings and the person. It was the loudest thing on a page whose
- *     job is to show what is for sale.
- *   · THE MAP DOOR. Explore already has the map, and it has it next to the
- *     results it maps. A second map entrance on Home was one more way to
- *     leave the page.
- *   · THE ASSUMED PLACE. The hero used to print a town it had inferred. It
- *     does that no more: the location control says what the app knows, and
- *     "Location unavailable" when it does not know.
- *
- * The ownership block stays, because a marketplace still has to be where a
- * business keeps its own books. It is simply no longer in the way.
+ * Below the six shelves, in order: the week band (what is actually on the
+ * person's calendar), their own page and rank, their books, the receipt
+ * scanner. Personal records below the public market — that ordering was right
+ * and the review did not ask for it to change.
  */
 export default function TodayView({
   accountId,
@@ -112,20 +108,20 @@ export default function TodayView({
     [deals, matches],
   );
 
-  // The opportunities list is a scan of records Home already holds. Community
-  // asks come first because they are the ones a person can answer, then the
-  // trade within reach, then the rest of the neighbourhood's activity.
-  const opportunityItems = useMemo(() => {
-    const seen = new Set();
-    const asks = community.filter((item) => ["wanted", "opportunity"].includes(item.kind));
-    const rest = community.filter((item) => !["wanted", "opportunity"].includes(item.kind));
-    return [...asks, ...nearby, ...rest].filter((item) => {
+  // NO REPEATS. The review's rule is explicit: the same opportunity must not
+  // appear twice on Home. Shelf 04 now holds four kinds of record in one place,
+  // so the only way a repeat can happen is a record that is both trade and
+  // neighbourhood talk. The trade copy wins — it is the one that can be opened
+  // and acted on — and the community row is dropped.
+  const communityOnce = useMemo(() => {
+    const seen = new Set(nearbyMatches.map((item) => `${item.kind}:${item.id}`));
+    return communityMatches.filter((item) => {
       const key = `${item.kind}:${item.id}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  }, [community, nearby]);
+  }, [communityMatches, nearbyMatches]);
 
   const intent = identity?.intent || null;
 
@@ -142,31 +138,23 @@ export default function TodayView({
         now={now}
       />
 
-      {/* ── 4 · the four marketplace doors ──────────────────────────────── */}
+      {/* ── 03 · the one category navigation ─────────────────────────────── */}
       <DiscoveryBand />
 
-      {/* ── 5 · what a person can act on nearby ──────────────────────────── */}
-      <OpportunitiesNearYou items={opportunityItems} region={region} />
+      {/* ── 04 · everything local, under one heading ─────────────────────── */}
+      <AroundYouShelf
+        nearby={nearbyMatches}
+        deals={dealMatches}
+        happening={happeningMatches}
+        community={communityOnce}
+        region={region}
+      />
 
-      {/* ── 6 · the people layer, with its privacy promise ──────────────── */}
+      {/* ── 05 · the people layer, with its privacy promise ──────────────── */}
       <MeetNearbyCard activityCount={happening.length} />
 
-      {/* ── 5 · what is within reach ─────────────────────────────────────── */}
-      <NearbyShelf items={nearbyMatches} region={region} />
-
-      {/* ── 6 · recommendations: real deals, expiring soonest first ──────── */}
-      <FeaturedDealsShelf deals={dealMatches} />
-
-      {/* ── 7 · what is happening, and what the neighbourhood is saying ──── */}
-      <HappeningShelf items={happeningMatches} region={region} />
-
-      <CommunityShelf items={communityMatches} />
-
-      {/* ── the secondary layer: creator tools, the editorial library and
-          the day's briefing. Still on Home, deliberately below the market. */}
-      <HomeSalesShortcuts />
-      <MarketingDeckShelf key={accountId || "editions"} accountId={accountId} />
-      <MarketBriefing intent={intent} capabilities={identity?.capabilities || []} />
+      {/* ── 06 · editorial, below the fold ───────────────────────────────── */}
+      <WastaEditionsShelf key={accountId || "editions"} accountId={accountId} />
 
       {/* ── what is on this week ──────────────────────────────────────────
           Rounds, RSVPs, work and routines. Personal and dated, so it sits

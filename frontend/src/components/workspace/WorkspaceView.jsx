@@ -3,6 +3,9 @@ import {
   ArrowUpRight, BadgeCheck, ClipboardList, FileText, Receipt, ShieldCheck, Store,
 } from "lucide-react";
 import { RankChip } from "@/components/identity/Rank";
+import MarketingDeckShelf from "@/components/home/MarketingDeckShelf";
+import MarketBriefing from "@/components/home/MarketBriefing";
+import { BusinessTools } from "@/components/workspace/SalesTools";
 import { cn } from "@/lib/utils";
 
 /**
@@ -75,6 +78,9 @@ export default function WorkspaceView({
   pending = [],
   listings = 0,
   records = [],
+  accountId,
+  intent = null,
+  capabilities = [],
 }) {
   const name = vendor?.business_name || vendor?.vendor_handle || "Your business";
 
@@ -216,6 +222,15 @@ export default function WorkspaceView({
           ))}
         </div>
       </section>
+
+      {/* ── The tools, moved here from Home ────────────────────────────── */}
+      {/* The third design review's rule: selling and managing live in the
+          business workspace; a marketplace Home is for discovering and
+          participating. These blocks moved wholesale, with their data and
+          their tests, rather than being deleted. */}
+      <BusinessTools />
+      <MarketingDeckShelf key={accountId || "editions"} accountId={accountId} />
+      <MarketBriefing intent={intent} capabilities={capabilities} />
 
       {/* ── Verification ───────────────────────────────────────────────── */}
       <section aria-labelledby="workspace-verification" className="space-y-3">

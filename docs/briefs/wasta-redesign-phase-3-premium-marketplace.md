@@ -197,3 +197,104 @@ A single display face for the two or three largest words on a screen is what
 separates a marketplace from a form, and the body face is uniform. If one family
 is wanted, deleting the `h1` rule in `src/index.css` and the `display` key in
 `tailwind.config.js` reverts it without touching a screen.
+
+---
+
+# The third review — the Home audit
+
+*Principle: "Don't make Wasta smaller. Make it more organised." Minimalism in
+navigation, clarity in content, richness in imagery.*
+
+Home had grown to nine blocks in four visual registers: a forest hero, a five-door
+category grid, an opportunities list, a green Meet Nearby plate, three separate
+nearby rails, a quick-actions grid, an editorial library and a market briefing —
+then the person's own calendar, rank, books and receipts. Nothing in it was
+wrong. All of it was happening at once.
+
+## The six shelves
+
+Home is now one journey, and every shelf is a numbered step along it:
+
+| # | Shelf | What it is |
+|---|---|---|
+| 01 | Welcome & search | The greeting, the honest location control and the one search |
+| 02 | Explore Wasta | One large 16:9 image, one way into the market |
+| 03 | Shop by category | The **only** category navigation on the page: All, Goods, Services, Rentals, Events |
+| 04 | Around you | Nearby listings, deals, dated rounds and the neighbourhood — one heading, one featured image |
+| 05 | Meet Nearby | A compact banner, one action, three chips (Co-buy, Delivery, Meetups) |
+| 06 | Wasta Editions | Editorial, deliberately below the fold |
+
+## What changed, and the rule behind it
+
+**One category navigation.** Goods / Services / Rentals / Events used to appear
+as hero chips, again as the door grid, and again in shelf titles. The chips are
+gone; the grid carries photographs and descriptions, so a category is recognised
+rather than decoded from four identical pills.
+
+**Around you is one shelf, not four.** Nearby trade, deals, happening soon and
+the neighbourhood each had a heading, a "see all" and a border. They keep their
+own data and their own components — nothing was merged into a new feed — but
+they are now parts of one container separated by hairlines, under one page-level
+heading. A part with no records renders nothing, so an empty part never leaves a
+gap, and a record that is both trade and neighbourhood talk appears once.
+
+**Management left Home.** Quick actions, the marketing-deck library with its
+"add a deck" tooling, and today's market briefing moved, wholesale, into the
+Business workspace reached from Profile. A marketplace and a back office are
+different rooms; a shopper should not walk past the stockroom. Editorial stays on
+Home as shelf 06 — reading is discovery, publishing is management.
+
+**The hero is light.** A full-width forest block above the fold spent most of the
+page's green on a greeting. The greeting now sits on the ivory ground in charcoal,
+and strong green is spent where it means something: the search action, the
+selected tab, and the single Meet Nearby band.
+
+**The frames.** One heading shape on every shelf (eyebrow, title, one sentence
+where a sentence adds something, "See all" right). One phrase for one action:
+"See all" means "open the complete shelf" and nothing else uses those words.
+Cards are unframed unless the border carries information; no card inside a card;
+image ratios are fixed per shelf (16:9 featured, 5:3 category, 1:1 thumb).
+
+**The glossary is an info control.** "How Wasta works" opens a twelve-term panel
+from the masthead. It is a popover, not a section, and it is the only place the
+vocabulary is defined.
+
+## The palette, settled
+
+The review named `#104E40 / #0A352C / #F5F3EC / #E8E4D9 / #C9DFD3 / #D9A75D`.
+The previous set was one step away on three of them. Rather than run a fourth
+one-step drift, the anchors are adopted and the two the review had been picking
+by hand are now tokens:
+
+| Role | Token | Value |
+|---|---|---|
+| Primary | `brand-600` | `#104E40` |
+| Deep forest (selected state, promotion band) | `brand-700` | `#0A352C` |
+| Warm ivory (the page) | `surface-0` | `#F5F3EC` |
+| Sand (quiet field) | `surface-2` | `#E8E4D9` |
+| Soft sage | `brand-50` | `#C9DFD3` |
+| Muted gold | `gold-400` | `#D7B56D` (review: `#D9A75D`, one step) |
+
+**One deviation, measured rather than preferred.** Moving sage and sand darker
+pushed metadata text (`ink-4`) to 4.05:1 and 4.47:1 — both under AA. The fix
+belongs in the neighbour the review did not name, so `ink-4` moved from `#666761`
+to `#5E5F59`: 5.81:1 on ivory, 5.08:1 on sand, 4.60:1 on sage. All 72 contrast
+pairs pass, including the four the review's colours would have failed.
+
+## What the review asked for that was already true
+
+- **No floating presenter video.** There is none anywhere in the app; the only
+  `<video>` element is the receipt scanner's camera preview. Nothing was removed.
+- **Search stays persistent.** It is the first control after the greeting, and
+  the header keeps its own entry point.
+- **The five-tab bar.** Home / Explore / Create / Inbox / Profile is unchanged,
+  and Create is still the one prominent action.
+
+## Verification
+
+Frontend: **936 tests across 124 files**, `vite build` clean. New file
+`src/test/homeJourney.test.jsx` (12 tests) asserts the shelf order, the single
+category navigation, the single "Around you" heading, no duplicate records, the
+empty state's action, the one-action Meet Nearby banner, the glossary's twelve
+terms behind an info control, and that management tools are in the workspace
+rather than on Home.

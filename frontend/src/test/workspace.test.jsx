@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({
   analyticsAPI: { overview: mocks.overview },
+  // The market briefing moved into the workspace with the other management
+  // tools; it reads live quotes and must be mocked here too.
+  marketOpportunitiesAPI: { list: vi.fn(() => Promise.resolve({ data: [] })) },
   vendorAPI: {
     profile: vi.fn(() => Promise.resolve({ data: {} })),
     connections: vi.fn(() => Promise.resolve({ data: [] })),

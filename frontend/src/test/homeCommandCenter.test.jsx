@@ -62,18 +62,18 @@ function renderHome(overrides = {}) {
 }
 
 describe("Home as a command centre", () => {
-  it("keeps sales tools available when an upstream returns HTML instead of the market feed", async () => {
+  it("keeps Home usable when an upstream returns HTML instead of the market feed", async () => {
     const list = vi.spyOn(marketOpportunitiesAPI, "list").mockResolvedValue({ data: "<!doctype html>" });
     try {
       renderHome();
-      expect(await screen.findByText(/Market watch is unavailable/)).toBeVisible();
-      const shortcuts = screen.getByRole("navigation", { name: "Quick actions" });
-      expect(shortcuts.closest("details")).toBeNull();
-      const tools = within(shortcuts);
-      expect(tools.getAllByRole("link")).toHaveLength(3);
-      expect(tools.getByRole("link", { name: /Creator Hub Edit rate card/ })).toHaveAttribute("href", "/creator-hub");
-      expect(tools.getByRole("link", { name: /Brand Campaigns Hire a creator/ })).toHaveAttribute("href", "/campaigns");
-      expect(tools.getByRole("link", { name: /GrabHub Find referral offers/ })).toHaveAttribute("href", "/grabhub");
+      // A broken upstream must not empty the page: the six shelves and the
+      // person's own records all still render.
+      expect(screen.getByTestId("home-hero")).toBeInTheDocument();
+      expect(screen.getByTestId("discovery-band")).toBeInTheDocument();
+      expect(screen.getByTestId("identity-strip")).toBeInTheDocument();
+      // Selling tools are no longer on Home at all — they live in the business
+      // workspace, so an upstream failure cannot strand them here.
+      expect(screen.queryByRole("navigation", { name: "Business tools" })).not.toBeInTheDocument();
     } finally {
       list.mockRestore();
     }
@@ -94,7 +94,11 @@ describe("Home as a command centre", () => {
   it("shows dated rounds as a compact shelf with real join counts, not a second feed", () => {
     renderHome();
     const shelf = screen.getByTestId("happening-shelf");
-    expect(within(shelf).getByRole("heading", { name: "Happening soon" })).toBeInTheDocument();
+    // Inside "Around you" the part has a small h3, not a second page-level
+    // heading: one shelf, one heading.
+    expect(
+      within(screen.getByTestId("around-you")).getByRole("heading", { name: "Happening soon", level: 3 }),
+    ).toBeInTheDocument();
     const cards = within(shelf).getAllByTestId("happening-card");
     expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText("Groceries bulk purchase")).toBeInTheDocument();
@@ -111,9 +115,13 @@ describe("Home as a command centre", () => {
 
   it("says what a returned person actually needs when nothing is scheduled", () => {
     renderHome({ happening: [], region: null });
-    const shelf = screen.getByTestId("happening-shelf");
-    expect(within(shelf).getByText(/Nothing scheduled near you yet/i)).toBeInTheDocument();
-    expect(within(shelf).getByRole("link", { name: /publish a round or event/i })).toBeInTheDocument();
+    // With nothing dated, the rounds part steps aside entirely rather than
+    // leaving an empty rail; the shelf still explains what it will hold once
+    // someone publishes, and offers the action.
+    expect(screen.queryByTestId("happening-shelf")).not.toBeInTheDocument();
+    const around = screen.getByTestId("around-you");
+    expect(within(around).queryByRole("heading", { name: "Happening soon" })).not.toBeInTheDocument();
+    expect(within(around).getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
   });
 
   it("keeps the receipt scanner one tap away and names the wallet", () => {

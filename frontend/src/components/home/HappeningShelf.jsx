@@ -111,7 +111,49 @@ function ShelfCard({ item }) {
   );
 }
 
-export default function HappeningShelf({ items = [], region = null }) {
+/**
+ * The rail, or the designed empty state. Shared by the standalone shelf and by
+ * the "Around you" shelf, which embeds it under its own heading.
+ */
+function HappeningBody({ items = [], region = null, embedded = false }) {
+  if (items.length > 0) {
+    return (
+      <ul className={`-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1 ${embedded ? "mt-2" : "mt-3"}`}>
+        {items.slice(0, 8).map((item) => (
+          <ShelfCard key={`${item.kind}:${item.id}`} item={item} />
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className="mt-3 rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-4">
+      <p className="text-xs font-semibold text-ink-1">
+        Nothing scheduled{region ? ` in ${region.hub}` : " near you"} yet
+      </p>
+      <p className="mt-1 max-w-md text-2xs leading-relaxed text-ink-3">
+        A round starts with one person setting a time and a meeting place. It
+        appears here for everyone nearby, with its real join count.
+      </p>
+      <Link
+        to="/create"
+        className="mt-2 inline-flex min-h-9 items-center gap-1 text-micro font-bold text-brand-700 hover:underline dark:text-brand-400"
+      >
+        Publish a round or event
+        <ArrowUpRight size={12} aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
+export default function HappeningShelf({ items = [], region = null, embedded = false }) {
+  if (embedded) {
+    return (
+      <div data-testid="happening-shelf" aria-label="Happening soon">
+        <HappeningBody items={items} region={region} embedded />
+      </div>
+    );
+  }
+
   return (
     <section aria-labelledby="happening-heading" data-testid="happening-shelf">
       <div className="flex items-end justify-between gap-3">
@@ -130,30 +172,7 @@ export default function HappeningShelf({ items = [], region = null }) {
         </Link>
       </div>
 
-      {items.length > 0 ? (
-        <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1">
-          {items.slice(0, 8).map((item) => (
-            <ShelfCard key={`${item.kind}:${item.id}`} item={item} />
-          ))}
-        </ul>
-      ) : (
-        <div className="mt-3 rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-4">
-          <p className="text-xs font-semibold text-ink-1">
-            Nothing scheduled{region ? ` in ${region.hub}` : " near you"} yet
-          </p>
-          <p className="mt-1 max-w-md text-2xs leading-relaxed text-ink-3">
-            A round starts with one person setting a time and a meeting place. It
-            appears here for everyone nearby, with its real join count.
-          </p>
-          <Link
-            to="/create"
-            className="mt-2 inline-flex items-center gap-1 text-micro font-bold text-brand-700 hover:underline dark:text-brand-400"
-          >
-            Publish a round or event
-            <ArrowUpRight size={12} aria-hidden="true" />
-          </Link>
-        </div>
-      )}
+      <HappeningBody items={items} region={region} />
     </section>
   );
 }

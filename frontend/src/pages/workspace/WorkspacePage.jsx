@@ -123,6 +123,9 @@ export default function WorkspacePage() {
 
   return (
     <WorkspaceView
+      accountId={vendor?.id}
+      intent={identity?.intent || null}
+      capabilities={identity?.capabilities || []}
       vendor={vendor}
       rank={rank}
       stats={stats}
