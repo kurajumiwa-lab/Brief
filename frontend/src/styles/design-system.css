@@ -59,14 +59,12 @@
     @apply text-micro font-bold uppercase tracking-[0.14em] text-ink-4;
   }
 
-  /* The discovery masthead: a single forest surface that gives Home a
-     distinctive first impression without adding another color or asset.
-     The soft bloom is decorative only; all copy and controls stay opaque. */
-  .home-hero::after {
-    content: "";
-    @apply pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full;
-    background: radial-gradient(circle, rgb(var(--gold-400) / 0.20), transparent 68%);
-  }
+  /* THE HOME MASTHEAD IS LIGHT.
+     The third design review's colour split is 70% light neutral: a full-width
+     forest block above the fold spent most of a page's green on a greeting and
+     pushed the actual marketplace down. The greeting now sits on the page
+     ground with the search beside it, and strong green is reserved for
+     meaningful actions, selected states and the one promotion band. */
 
   /* ── 2. Cards ─────────────────────────────────────────────────────────── */
   .ds-card {
@@ -129,6 +127,7 @@
   /* Every shelf on a page is separated by the same space, so a page reads as
      sections rather than as a stack of unrelated blocks. */
   .ds-stack {
+    /* The review's shelf spacing: 28–36px between shelves. */
     @apply space-y-7 sm:space-y-9;
   }
 

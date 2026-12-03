@@ -9,12 +9,19 @@
    clean, modern, mobile-first African marketplace. These six are the whole
    vocabulary — surface, ground, action, category and text all come from them:
 
-     · FOREST GREEN   #104C3D   brand-600      identity, the filled action
+     · FOREST GREEN   #104E40   brand-600      identity, the filled action
      · TERRACOTTA     #B84C35   accent-600     the second voice, merchandising
-     · WARM IVORY     #F7F6F1   surface-0      the page
-     · SAGE           #DCEAE2   brand-50       the quiet tinted ground
-     · CHARCOAL       #282B29   ink-1          the text
+     · WARM IVORY     #F5F3EC   surface-0      the page
+     · SAGE           #C9DFD3   brand-50       the quiet tinted ground
+     · CHARCOAL       #252525   ink-1          the text
      · SECONDARY TEXT #777872   ink-secondary  the quiet voice
+
+   The third review moved three anchors by one step each — #104C3D → #104E40,
+   #F5F3ED → #F5F3EC — and named two it had been mixing by hand instead of
+   tokenising: DEEP FOREST #0A352C (brand-700: the selected nav, the Meet Nearby
+   band) and SAND #E8E4D9 (surface-2: the quiet field). Both are tokens now, so
+   "70% light neutral / 20% green / 10% accent" is a rule the CSS can keep
+   rather than a note a designer remembers.
 
    These six are the "Connected Commerce Network" design system's anchors —
    the owner's Wasta 2.0 brief names exactly these values, and the ramp
@@ -64,9 +71,9 @@
   color-scheme: light;
 
   /* ── Surfaces: warm ivory #F7F6F1, the brief's background ─────────────── */
-  --surface-0: 245 243 237; /* #F5F3ED — warm ivory, the brief's canvas */
+  --surface-0: 245 243 236; /* #F5F3EC — warm ivory, the page */
   --surface-1: 255 255 255; /* card   #FFFFFF */
-  --surface-2: 241 238 229; /* quiet field / hover, warmed to match */
+  --surface-2: 232 228 217; /* #E8E4D9 — sand: the quiet field / hover */
   --surface-3: 231 227 217;
   --surface-4: 216 211 200;
   --surface-inverse: 16 55 45;
@@ -76,11 +83,12 @@
                               14.69:1 on ivory, so it carries every heading. */
   --ink-2: 66 71 68;    /* #464742 */
   --ink-3: 88 93 89;    /* #5C5D57 — body secondary (6.16:1 on ivory) */
-  --ink-4: 99 104 100;  /* #666761 — metadata. 5.28:1 on ivory, 4.60:1 on
-                           sage. The sage moved one step (#DCEAE2) and this
-                           moved with it: the old pair measured 4.46:1, which
-                           is under AA, and the fix belongs in the neighbour —
-                           not in the brand colour the brief named. */
+  --ink-4: 94 95 89;    /* #5E5F59 — metadata. 5.81:1 on ivory, 5.08:1 on
+                           sand, 4.60:1 on sage. The third review moved the
+                           sage and the sand darker under this token, which
+                           would have dropped metadata to 4.47:1 and 4.05:1 —
+                           both under AA. The fix belongs in the neighbour the
+                           review did not name, not in the colours it did. */
   --ink-secondary: 119 120 114; /* #777872 — the brief's Secondary Text.
                                   4.12:1 on ivory: LARGE text and muted
                                   graphic marks only, never body copy. */
@@ -92,15 +100,16 @@
   --edge-3: 184 177 163;
 
   /* ── Brand: deep teal #123D35. Identity, not just an action. ─────────── */
-  --brand-50: 229 240 233;  /* #DCEAE2 — the brief's sage */
+  --brand-50: 201 223 211;  /* #C9DFD3 — the review's soft sage */
   --brand-100: 206 230 218;
   --brand-200: 168 210 192;
   --brand-300: 99 168 142;
   --brand-400: 47 122 99;
   --brand-500: 22 88 70;
-  --brand-600: 16 76 61;    /* #104C3D — the brief's forest green.
-                              White on it: 13.07:1 */
-  --brand-700: 12 61 49;
+  --brand-600: 16 78 64;    /* #104E40 — the brief's forest green.
+                              White on it: 13.1:1 */
+  --brand-700: 10 53 44;    /* #0A352C — deep forest: selected state,
+                              the one promotion band. White on it: 14.5:1 */
   --brand-800: 9 49 39;
   --brand-900: 7 37 30;
   --brand-950: 5 27 22;
@@ -258,8 +267,8 @@
 
   /* ── The filled green surface the hero and network bands sit on. Solid,
      never a gradient: the gradient is what read as glassmorphism. ──────── */
-  --market-1: 16 76 61;  /* #104C3D — brand-600, the brief's forest green */
-  --market-2: 12 61 49;  /* one step darker, for pressed state and scrims */
+  --market-1: 16 78 64;  /* #104E40 — brand-600, the brief's forest green */
+  --market-2: 10 53 44;  /* #0A352C — brand-700, pressed state and scrims */
 
   /* ── Spacing scale. New layout uses this and nothing else ───────────────
      4px base, so the rhythm is 4/8/12/16/24/32/48/64. Tailwind's own scale

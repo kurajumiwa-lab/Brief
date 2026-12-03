@@ -144,10 +144,15 @@ describe("Home opens on discovery", () => {
     expect(within(cards[0]).getByTestId("merch-card-save")).toBeInTheDocument();
   });
 
-  it("gives community activity its own section, apart from the trade shelves", () => {
+  it("keeps community activity inside one local shelf, not a fifth section", () => {
     renderHome();
-    const shelf = screen.getByTestId("community-shelf");
-    expect(within(shelf).getByRole("heading", { name: /Around the neighbourhood/i })).toBeInTheDocument();
+    // The third review merged nearby trade, deals, rounds and community into
+    // ONE "Around you" shelf: four headings in a row is four sections
+    // competing. Community keeps its own rows and its own label, under the
+    // shelf's single heading.
+    const shelf = screen.getByTestId("around-you");
+    expect(within(shelf).getByRole("heading", { name: /^Around you$/i, level: 2 })).toBeInTheDocument();
+    expect(within(shelf).getByRole("heading", { name: /From the neighbourhood/i, level: 3 })).toBeInTheDocument();
     const rows = within(shelf).getAllByTestId("community-row");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("Water is back on in Kibera")).toBeInTheDocument();

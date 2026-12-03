@@ -10,13 +10,21 @@ function ToolIcon({ icon: Icon }) {
   );
 }
 
-/** The feed stays compact. All three actions are visible without a swipe or a disclosure. */
-export function HomeSalesShortcuts() {
+/**
+ * BUSINESS TOOLS — what used to be Home's "Quick actions" block.
+ *
+ * The third design review separated managing from discovering: selling tools
+ * are not marketplace discovery, and a shopper should not have to walk past the
+ * stockroom to look at the stock. These three doors now sit in the Business
+ * workspace, reached from Profile, where every other management door already
+ * is — and they keep the same links, so nothing became unreachable.
+ */
+export function BusinessTools() {
   return (
-    <nav aria-labelledby="home-quick-actions" className="ds-shelf">
+    <nav aria-labelledby="business-tools" className="ds-shelf">
       <div>
         <p className="ds-eyebrow">Creators &amp; sales</p>
-        <h2 id="home-quick-actions" className="ds-title mt-0.5">Quick actions</h2>
+        <h2 id="business-tools" className="ds-title mt-0.5">Business tools</h2>
       </div>
       <ul className="grid gap-2 min-[360px]:grid-cols-3">
         {SALES_TOOLS.map(({ to, label, action, icon }) => (
@@ -38,6 +46,9 @@ export function HomeSalesShortcuts() {
     </nav>
   );
 }
+
+/** Kept as an alias so older imports keep resolving to the same block. */
+export const HomeSalesShortcuts = BusinessTools;
 
 /** Profile explains the whole workflow, including both sides of a referral. */
 export default function SalesTools() {

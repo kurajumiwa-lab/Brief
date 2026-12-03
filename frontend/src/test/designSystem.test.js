@@ -39,11 +39,20 @@ describe("the Wasta 2.0 palette is the brief's palette", () => {
     // near-match is how six anchors became eleven greens.
     //
     // #104C3D / #B84C35 / #F5F3ED / #252525 replaced the first review's
-    // #103D32 / #C14E36 / #F7F5EF / #282D2B. The two palettes are one step
-    // apart, so no screen had to be rewritten: every use goes through a token.
-    expect(hex("brand-600")).toBe("#104C3D"); // forest green
-    expect(hex("brand-50")).toBe("#E5F0E9"); // mint
-    expect(hex("surface-0")).toBe("#F5F3ED"); // warm cream
+    // #103D32 / #C14E36 / #F7F5EF / #282D2B.
+    //
+    // The HOME review (the third) then named the near-identical set
+    // #104E40 / #0A352C / #F5F3EC / #E8E4D9 / #C9DFD3 / #D9A75D. Rather than
+    // run a fourth one-step drift, those anchors were adopted: the three it
+    // moved are moved, and the two it had been picking by hand — the deep
+    // forest and the sand — became tokens. The gold it names is #D9A75D, one
+    // step off the existing --gold-400 #D7B56D; that family is unchanged
+    // because gold is a surface here and both measure the same.
+    expect(hex("brand-600")).toBe("#104E40"); // forest green
+    expect(hex("brand-700")).toBe("#0A352C"); // deep forest — selected state
+    expect(hex("brand-50")).toBe("#C9DFD3"); // soft sage
+    expect(hex("surface-0")).toBe("#F5F3EC"); // warm ivory
+    expect(hex("surface-2")).toBe("#E8E4D9"); // sand — the quiet field
     expect(hex("accent-600")).toBe("#B84C35"); // terracotta
     expect(hex("ink-1")).toBe("#252525"); // charcoal
   });

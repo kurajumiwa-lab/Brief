@@ -72,7 +72,7 @@ function DealCard({ deal }) {
   );
 }
 
-export default function FeaturedDealsShelf({ deals = [] }) {
+export default function FeaturedDealsShelf({ deals = [], embedded = false }) {
   // Expired deals are not "featured". The endpoint filters, but a stale cache
   // must not resurrect yesterday's offer, so the guard lives here too.
   const live = deals
@@ -85,6 +85,20 @@ export default function FeaturedDealsShelf({ deals = [] }) {
 
   if (live.length === 0) return null;
 
+  const rail = (
+    <ul className={`-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1 ${embedded ? "mt-2" : "mt-3"}`}>
+      {live.map((deal) => (
+        <DealCard key={deal.id} deal={deal} />
+      ))}
+    </ul>
+  );
+
+  // Inside the "Around you" shelf the part has no heading of its own: that
+  // shelf already named the group, and four headings in a row is the defect.
+  if (embedded) {
+    return <div data-testid="deals-shelf" aria-label="Deals nearby">{rail}</div>;
+  }
+
   return (
     <section aria-labelledby="deals-heading" data-testid="deals-shelf">
       <ShelfHeader
@@ -92,13 +106,9 @@ export default function FeaturedDealsShelf({ deals = [] }) {
         eyebrow="Spotted in shops"
         title="Deals near you"
         to="/discover?kind=spotted"
-        linkLabel="All deals"
+        linkLabel="See all"
       />
-      <ul className="-mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1">
-        {live.map((deal) => (
-          <DealCard key={deal.id} deal={deal} />
-        ))}
-      </ul>
+      {rail}
     </section>
   );
 }

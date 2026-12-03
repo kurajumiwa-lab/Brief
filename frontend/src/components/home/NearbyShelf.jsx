@@ -1,4 +1,3 @@
-import { MapPin } from "lucide-react";
 import ListingCard from "@/components/listings/ListingCard";
 import ShelfHeader from "@/components/home/ShelfHeader";
 import { regionPath } from "@/config/regions";
@@ -21,19 +20,25 @@ import { regionPath } from "@/config/regions";
  */
 const CARDS = 6;
 
-export default function NearbyShelf({ items = [], region = null }) {
+/**
+ * `embedded` renders the grid without its own heading, for the "Around you"
+ * shelf that owns the heading for everything inside it.
+ */
+export default function NearbyShelf({ items = [], region = null, embedded = false }) {
   const trade = items.slice(0, CARDS);
   if (trade.length === 0) return null;
 
-  return (
-    <section aria-labelledby="nearby-heading" data-testid="nearby-shelf">
-      <ShelfHeader
-        id="nearby-heading"
-        eyebrow="Within reach"
-        title="Goods, services and rentals"
-        to={region ? regionPath(region) : "/regions"}
-        linkLabel={region ? region.name : "Browse all"}
-      />
+  const body = (
+    <>
+      {!embedded && (
+        <ShelfHeader
+          id="nearby-heading"
+          eyebrow="Within reach"
+          title="Goods, services and rentals"
+          to={region ? regionPath(region) : "/regions"}
+          linkLabel="See all"
+        />
+      )}
       <ul className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3" data-testid="nearby-list">
         {trade.map((item) => (
           <li key={`${item.kind}:${item.id}`} className="min-w-0" data-testid="nearby-card">
@@ -41,10 +46,20 @@ export default function NearbyShelf({ items = [], region = null }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 flex items-center gap-1 text-2xs text-ink-4">
-        <MapPin size={10} aria-hidden="true" />
-        Nearest first. Nothing here is paid placement.
-      </p>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div data-testid="nearby-shelf" aria-label="Goods, services and rentals">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <section aria-labelledby="nearby-heading" data-testid="nearby-shelf">
+      {body}
     </section>
   );
 }

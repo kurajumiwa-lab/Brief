@@ -131,14 +131,16 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
     );
   }
 
-  it("places the marketing PowerPoints between Quick actions and today’s briefing", () => {
+  it("moves selling and management tools off Home and into the workspace", () => {
     renderHome();
-    const actions = screen.getByRole("navigation", { name: "Quick actions" });
-    const decks = screen.getByRole("region", { name: "Marketing decks" });
-    const briefing = screen.getByRole("heading", { name: "Today’s briefing" });
-    expect(actions.compareDocumentPosition(decks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(decks.compareDocumentPosition(briefing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(decks).getByRole("list", { name: "Marketing PowerPoints" })).toBeInTheDocument();
+    // The third review separates discovery from management: a shopper should
+    // not walk past the stockroom. None of the three may sit on Home...
+    expect(screen.queryByRole("navigation", { name: "Quick actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Business tools" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Marketing decks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Today’s briefing" })).not.toBeInTheDocument();
+    // ...but editorial discovery is still on Home, as shelf 06.
+    expect(screen.getByTestId("wasta-editions")).toBeInTheDocument();
   });
 
   it("puts nearby trade, then deals, then dated rounds in that order", () => {
@@ -154,8 +156,9 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
 
   it("keeps the no-paid-placement promise visible on the shelf", () => {
     renderHome();
-    const nearby = screen.getByTestId("nearby-shelf");
-    // The line is split across elements by its icon, so assert on the block.
-    expect(nearby.textContent).toMatch(/Nothing here is paid placement/i);
+    // The promise belongs to the one local shelf, under its own heading.
+    const around = screen.getByTestId("around-you");
+    expect(within(around).getByTestId("around-you-disclosure").textContent)
+      .toMatch(/Nothing here is paid placement/i);
   });
 });

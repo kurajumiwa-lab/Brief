@@ -32,8 +32,65 @@ const KIND_LABEL = {
   collection: "Collection",
 };
 
-export default function CommunityShelf({ items = [], to = "/regions?filter=rounds" }) {
+/**
+ * `embedded` drops the heading and the surrounding section: the "Around you"
+ * shelf owns one heading for everything inside it, which is the review's rule
+ * against several titles competing on one screen.
+ */
+export default function CommunityShelf({
+  items = [],
+  to = "/regions?filter=rounds",
+  embedded = false,
+  limit = null,
+}) {
   if (!items.length) return null;
+  const rows = limit ? items.slice(0, limit) : items;
+
+  const list = (
+    <ul className="space-y-2">
+      {rows.map((item) => {
+        const label = KIND_LABEL[item.kind] || "From the neighbourhood";
+        const time = item.created_at ? relativeTime(item.created_at) : null;
+        const replies = item.counts?.reply ?? item.counts?.responses ?? null;
+        return (
+          <li key={`${item.kind}:${item.id}`}>
+            <Link
+              to={item.to || "#"}
+              data-testid="community-row"
+              className="ds-focus flex min-h-14 items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-surface-2"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-3">
+                {item.kind === "community" ? (
+                  <Users size={15} aria-hidden="true" />
+                ) : (
+                  <MessageSquare size={15} aria-hidden="true" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-ink-1">
+                  {item.title || item.summary || label}
+                </span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-ink-4">
+                  <span className="font-semibold text-ink-3">{label}</span>
+                  {item.location && <span className="truncate">{item.location}</span>}
+                  {time && <span>{time}</span>}
+                  {replies != null && (
+                    <span className="tabular-nums">
+                      {replies} {replies === 1 ? "reply" : "replies"}
+                    </span>
+                  )}
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  if (embedded) {
+    return <div data-testid="community-shelf" aria-label="Around the neighbourhood">{list}</div>;
+  }
 
   return (
     <section aria-labelledby="community-heading" data-testid="community-shelf" className="space-y-3">
@@ -42,50 +99,12 @@ export default function CommunityShelf({ items = [], to = "/regions?filter=round
           Around the neighbourhood
         </h2>
         <Link to={to} className="ds-action">
-          See it all
+          See all
           <ArrowUpRight size={13} aria-hidden="true" />
         </Link>
       </div>
 
-      <ul className="space-y-2">
-        {items.map((item) => {
-          const label = KIND_LABEL[item.kind] || "From the neighbourhood";
-          const time = item.created_at ? relativeTime(item.created_at) : null;
-          const replies = item.counts?.reply ?? item.counts?.responses ?? null;
-          return (
-            <li key={`${item.kind}:${item.id}`}>
-              <Link
-                to={item.to || "#"}
-                data-testid="community-row"
-                className="ds-card ds-card-interactive ds-focus ds-tap-row px-3 py-2.5"
-              >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink-3">
-                  {item.kind === "community" ? (
-                    <Users size={15} aria-hidden="true" />
-                  ) : (
-                    <MessageSquare size={15} aria-hidden="true" />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink-1">
-                    {item.title || item.summary || label}
-                  </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-ink-4">
-                    <span className="font-semibold text-ink-3">{label}</span>
-                    {item.location && <span className="truncate">{item.location}</span>}
-                    {time && <span>{time}</span>}
-                    {replies != null && (
-                      <span className="tabular-nums">
-                        {replies} {replies === 1 ? "reply" : "replies"}
-                      </span>
-                    )}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {list}
     </section>
   );
 }
