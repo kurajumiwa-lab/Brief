@@ -42,11 +42,12 @@ async def test_pages_have_independent_profiles_and_active_selection(client):
     headers = await _who(client, "independent")
     first = (await client.get("/api/business-pages/me/pages", headers=headers)).json()["pages"][0]
     second = await _create(client, headers, "tailor")
-    # THE NICHE RULE. Discovery is a directory of niches, never a wall of
-    # accounts: without a niche you get the niches, and with one you get only
-    # that niche's populated pages.
+    # THE LISTING RULE. Discovery lists populated pages and nothing else — a
+    # page with no niche, no words or no picture is not offered to anyone. The
+    # niches are still returned, now as the counts behind the category chips.
     directory = (await client.get("/api/business-pages/discover")).json()
-    assert directory["pages"] == []
+    assert any(row["id"] == second["id"] for row in directory["pages"])
+    assert not any(row["id"] == first["id"] for row in directory["pages"])
     assert any(row["niche"].lower() == "retail" for row in directory["niches"])
     discoverable = (await client.get(
         "/api/business-pages/discover", params={"niche": "Retail", "q": "tailor"}

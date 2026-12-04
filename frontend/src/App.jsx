@@ -68,6 +68,7 @@ const TodayPage = lazy(() => import("@/pages/home/TodayPage"));
 // route surfaces. Keep them out of the initial app entry and load on navigation.
 const PublicPage = lazy(() => import("@/pages/page/PublicPage"));
 const PageEditor = lazy(() => import("@/pages/page/PageEditor"));
+const MyPages = lazy(() => import("@/pages/page/MyPages"));
 const RegionsPage = lazy(() => import("@/pages/regions/RegionsPage"));
 const DiscoverSectionPage = lazy(() => import("@/pages/discover/DiscoverSectionPage"));
 const DiscoverFavoritesPage = lazy(() => import("@/pages/discover/DiscoverFavoritesPage"));
@@ -460,6 +461,7 @@ function AppRoutes() {
               money, and it says so. */}
           <Route path="/workspace" element={<WorkspacePage />} />
           <Route path="/you/page" element={<PageEditor />} />
+          <Route path="/you/pages" element={<MyPages />} />
           <Route path="/you/identity" element={<IdentityPage />} />
           <Route path="/you/rank" element={<RankPage />} />
           {/* The member's economic evidence: opportunities, referrals, events,

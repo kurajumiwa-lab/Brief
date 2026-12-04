@@ -234,21 +234,30 @@ describe("3 · filters are consolidated, not deleted", () => {
 });
 
 describe("Business page discovery", () => {
-  it("leads with useful business categories and names page results by their offerings", async () => {
-    // A niche is now the door into pages: without one, the answer is the list
-    // of niches that actually have populated pages, never a wall of strangers.
+  it("leads with the business categories and shows pages as image-led cards", async () => {
+    // A category is the door into pages; without one, the answer is every
+    // listed page, never a wall of accounts.
     mocks.pageDiscover.mockResolvedValueOnce(ok({
-      niches: [{ niche: "food", pages: 1, to: "/p/bakery" }],
-      pages: [{ id: "page-1", to: "/p/bakery", title: "Kondele Bakery", summary: "Fresh bread and cakes", category: "food", location: "Kisumu" }],
+      total: 1,
+      categories: [
+        { name: "Restaurants", pages: 1, in_taxonomy: true },
+        { name: "Furniture", pages: 0, in_taxonomy: true },
+      ],
+      tags: [{ tag: "Home delivery", pages: 1 }],
+      niches: [{ niche: "Restaurants", pages: 1, to: "/regions?kind=person&category=Restaurants" }],
+      pages: [{
+        id: "page-1", to: "/page/bakery", name: "Kondele Bakery",
+        summary: "Fresh bread and cakes", category: "Restaurants", categories: ["Restaurants"],
+        tags: ["Home delivery"], place: "Kondele, Kisumu", cover_url: "/uploads/cover.jpg",
+        distance_km: 1.2, badges: ["open_now"],
+      }],
     }));
     await renderExplore("/regions?kind=person");
     expect(await screen.findByRole("heading", { name: /discover businesses and services/i })).toBeInTheDocument();
-    expect(screen.getByText(/find something you need from businesses and independent service providers/i)).toBeInTheDocument();
-    for (const category of [/products & goods/i, /professional services/i, /events/i, /rentals/i]) {
-      expect(screen.getByRole("button", { name: category })).toBeInTheDocument();
-    }
-    expect(screen.getByRole("heading", { name: /pages, by niche/i })).toBeInTheDocument();
-    expect(screen.getByTestId("page-niches")).toHaveTextContent(/food/i);
+    const card = await screen.findByTestId("business-card");
+    expect(within(card).getByRole("link", { name: "Kondele Bakery" })).toHaveAttribute("href", "/page/bakery");
+    expect(within(card).getByText("Home delivery")).toBeInTheDocument();
+    expect(screen.getByTestId("page-niches")).toHaveTextContent("Furniture");
     expect(screen.queryByText(/find people and businesses/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("public-pages-results")).toBeInTheDocument();
   });

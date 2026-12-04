@@ -1220,6 +1220,8 @@ export const businessPagesAPI = {
   list: () => api.get("/business-pages/me/pages"),
   create: (body) => api.post("/business-pages/me/pages", body),
   get: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}`),
+  /** The page as a stranger sees it, for its owner — at any status, so a draft can be previewed. */
+  myCard: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}/card`),
   update: (id, body) => api.put(`/business-pages/me/pages/${encodeURIComponent(id)}`, body),
   remove: (id) => api.delete(`/business-pages/me/pages/${encodeURIComponent(id)}`),
   setPrimary: (id) => api.post(`/business-pages/me/pages/${encodeURIComponent(id)}/primary`),
@@ -1231,8 +1233,10 @@ export const businessPagesAPI = {
 
 export const professionalAPI = {
   card: (handle) => api.get(`/professional/${handle}`),
-  // The public Page: no sign-in. Verified registrations only.
-  page: (handle) => api.get(`/professional/page/${encodeURIComponent(handle)}`),
+  // The public Page: no sign-in. Verified registrations only. `params` is where
+  // the visitor is looking from (lat, lng, radius_km) so the page can say how
+  // far away it is; it never changes what the page shows.
+  page: (handle, params) => api.get(`/professional/page/${encodeURIComponent(handle)}`, { params: noEmpty(params || {}) }),
   // The owner's Page settings (signed in). Only the owner can read or write their own.
   myPage: () => api.get("/professional/me/page"),
   savePage: (body) => api.put("/professional/me/page", body),
