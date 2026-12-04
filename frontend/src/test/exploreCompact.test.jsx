@@ -80,7 +80,12 @@ vi.mock("@/lib/api", () => ({
 }));
 
 beforeEach(() => {
-  mocks.setLocation.mockReset().mockImplementation((body) => ok({ ...LOCATION, ...body }));
+  // Answer like the server does: a new search radius comes back as the radius
+  // in force, not only as the field that was sent.
+  mocks.setLocation.mockReset().mockImplementation((body) => ok({
+    ...LOCATION, ...body,
+    ...(body?.search_radius_km ? { radius_km: body.search_radius_km } : {}),
+  }));
   mocks.feed.mockReset().mockImplementation(() => ok({
     items: ITEMS, next_cursor: null, center: {}, location: LOCATION,
   }));
@@ -123,10 +128,9 @@ describe("1 · the location card is compacted, not removed", () => {
       expect(screen.getByTestId("radius-15")).toHaveAttribute("aria-pressed", "true"));
 
     fireEvent.click(screen.getByTestId("radius-50"));
-    // The store merges the change into the saved location, so the call carries
-    // the full record — the radius is what changed.
+    // Only the radius travels: neither point is sent, so neither can move.
     await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith(
-      expect.objectContaining({ radius_km: 50 }),
+      { search_radius_km: 50 },
     ));
     // The radius lives in the location store, so Explore does not keep a copy.
     expect(screen.queryByTestId("radius-15")).toHaveAttribute("aria-pressed", "false");

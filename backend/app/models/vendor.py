@@ -47,6 +47,10 @@ class Vendor(Base):
             "account_kind IN ('person','household','artisan','institution','business')",
             name="ck_vendors_account_kind",
         ),
+        CheckConstraint(
+            "service_radius_km IS NULL OR (service_radius_km >= 0.5 AND service_radius_km <= 200)",
+            name="ck_vendors_service_radius",
+        ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -76,6 +80,15 @@ class Vendor(Base):
     business_categories = Column(JSONB, default=list)  # ["electronics", "textiles"]
     business_description = Column(Text)
     physical_location = Column(String(500))
+    # WHERE THE BUSINESS IS, in the parts a customer searches by. The free-text
+    # line above stays the display name of the place; these are what the
+    # location search matches and what a card can say without a pin.
+    county = Column(String(100))
+    town = Column(String(100))
+    estate = Column(String(120))
+    # How far they serve, from their own pin. Shown on their cards; it never
+    # widens the radius a customer chose.
+    service_radius_km = Column(Float)
     market_zone_id = Column(UUID(as_uuid=True), ForeignKey("market_zones.id", ondelete="SET NULL"), nullable=True, index=True)
     market_zone_changed_at = Column(DateTime, nullable=True)
     geo_lat = Column(Float)

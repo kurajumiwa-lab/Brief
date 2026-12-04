@@ -1,44 +1,67 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Crosshair, MapPin, SlidersHorizontal, X } from "lucide-react";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
+import PlaceField from "@/components/location/PlaceField";
+
+// Leaflet is ~150 kB and this bar is on Explore and Home. The map is fetched
+// only when someone opens it, so the pin costs nothing until it is used.
+const PinPickerMap = lazy(() => import("@/components/location/PinPickerMap"));
 import { geoAPI } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { LAYERS, RADII, locationExplain, locationLabel, useOutsideStore } from "@/stores/outsideStore";
+import {
+  LAYERS, RADII, deviceFix, locationExplain, locationLabel, selectedArea, useOutsideStore,
+} from "@/stores/outsideStore";
 import { parsePin } from "@/lib/geoPin";
 
 /**
  * THE LOCATION BAR — the one control that decides what "around you" means.
  *
- * Three things it has to get right:
+ * Four things it has to get right:
  *
- *   · It always says WHERE it thinks you are and WHY. A point that came from
- *     your business address is labelled as such, so the app never quietly
- *     shows you your shop's neighbourhood and calls it your home.
- *   · Denying GPS is a normal path, not a dead end. "Choose your area" types a
- *     place name, geocodes it through the existing `/api/geo/geocode`, or
- *     pastes a Google/WhatsApp pin whose `lat,lng` is read locally. Nothing
- *     about Outside requires a location permission.
+ *   · It always says WHERE it thinks you are looking and WHY. A point that
+ *     came from your business address is labelled as such, so the app never
+ *     quietly shows you your shop's neighbourhood and calls it your home.
+ *   · WHERE YOU ARE and WHERE YOU ARE LOOKING are two different things. The
+ *     device fix is recorded when you ask for it and is shown here, but it
+ *     never moves the search on its own — "Look around there" does that, and
+ *     only because you pressed it. Someone in Nairobi CBD can look around
+ *     Kitengela all day.
+ *   · Denying GPS is a normal path, not a dead end. The place field offers a
+ *     list to choose from — counties and towns from the offline list, streets
+ *     and landmarks from OpenStreetMap — and a pasted Google/WhatsApp pin is
+ *     read locally. The pin can also be dragged. Nothing about Outside
+ *     requires a location permission.
  *   · The radius is a filter, not a wall. Widening it adds content; it never
  *     hides unlocated content, which is enforced on the server.
  *
- * The permission itself is asked for from the store (`requestGps`), so the
- * three outcomes — granted, declined, unavailable — are classified in one
+ * The permission itself is asked for from the store (`searchFromDevice`), so
+ * the three outcomes — granted, declined, unavailable — are classified in one
  * place and every screen tells the same story about them. A refusal is
  * reported here; it is never answered with a substitute location.
  */
+
+const samePoint = (a, b) =>
+  Boolean(a && b) && Math.abs(a.lat - b.lat) < 0.0005 && Math.abs(a.lng - b.lng) < 0.0005;
+
 export default function LocationBar({ className, showRadius = true }) {
   const location = useOutsideStore((s) => s.location);
   const loadLocation = useOutsideStore((s) => s.loadLocation);
   const setLocation = useOutsideStore((s) => s.setLocation);
-  const requestGps = useOutsideStore((s) => s.requestGps);
+  const selectArea = useOutsideStore((s) => s.selectArea);
+  const searchFromDevice = useOutsideStore((s) => s.searchFromDevice);
   const status = useOutsideStore((s) => s.locationStatus);
 
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState("");
   const [locating, setLocating] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
+  // Which pin move is the latest, so a late place name cannot rename a newer point.
+  const pinTicket = useRef(0);
+
+  const selected = selectedArea(location);
+  const device = deviceFix(location);
 
   useEffect(() => {
     if (!location) loadLocation();
@@ -48,14 +71,24 @@ export default function LocationBar({ className, showRadius = true }) {
     if (location?.label) setLabel(location.label);
   }, [location?.label]);
 
+  const announce = (saved, message) => {
+    if (saved) {
+      setEditing(false);
+      toast.success(message);
+    } else {
+      toast.error("Couldn't save that. Try again.");
+    }
+  };
+
   /**
-   * Ask for GPS only when the person asks for it, and degrade to the typed
+   * Ask for GPS only when the person asks for it, and degrade to the place
    * field when it is refused. The permission prompt is a cost, so it is never
-   * spent on first paint.
+   * spent on first paint. A granted fix becomes the search location here
+   * because the button says "Use my location", not because the device spoke.
    */
   const useMyLocation = async () => {
     setLocating(true);
-    const result = await requestGps();
+    const result = await searchFromDevice();
     setLocating(false);
     if (result.ok) {
       toast.success("Showing what's around you.");
@@ -70,35 +103,91 @@ export default function LocationBar({ className, showRadius = true }) {
     }
   };
 
+  /** The recorded device fix, put into the search without asking again. */
+  const lookAroundDevice = async () => {
+    if (!device) return;
+    setLocating(true);
+    const saved = await selectArea({
+      latitude: device.lat, longitude: device.lng, label: device.label, source: "gps",
+    });
+    setLocating(false);
+    announce(saved, "Looking around where you are.");
+  };
+
+  const choosePlace = async (place) => {
+    setLocating(true);
+    const saved = await selectArea({
+      latitude: place.latitude, longitude: place.longitude, label: place.label, source: "manual",
+    });
+    setLocating(false);
+    if (saved) setLabel(place.label);
+    announce(saved, `Looking around ${place.label}.`);
+  };
+
+  /**
+   * A pin dropped or dragged on the map.
+   *
+   * The point is saved first, under an honest name, and the readable one
+   * follows when the geocoder answers. A geocoder that is slow or unreachable
+   * must never be the reason a pin does not stick.
+   */
+  const movePin = async ({ latitude, longitude }) => {
+    const ticket = (pinTicket.current += 1);
+    setLocating(true);
+    const saved = await selectArea({
+      latitude, longitude, label: "Dropped pin", source: "manual",
+    });
+    setLocating(false);
+    if (!saved) {
+      toast.error("Couldn't save that point. Try again.");
+      return;
+    }
+    setLabel("Dropped pin");
+    toast.success("Looking around that point.");
+    try {
+      const { data } = await geoAPI.reverse(latitude, longitude);
+      // A name that arrives after the pin has moved again belongs to the old
+      // point, so it is dropped.
+      if (data?.label && pinTicket.current === ticket) {
+        await setLocation({ selected_label: data.label });
+        setLabel(data.label);
+      }
+    } catch { /* "Dropped pin" is an honest name */ }
+  };
+
+  /** Enter with nothing highlighted, or the Save button. */
   const saveTyped = async () => {
     const text = label.trim();
     if (!text) {
       toast.error("Type a neighbourhood, town or venue.");
       return;
     }
+    const pin = parsePin(text);
+    if (pin) {
+      setLocating(true);
+      const saved = await selectArea({
+        latitude: pin.lat, longitude: pin.lng, label: "Pasted pin", source: "manual",
+      });
+      setLocating(false);
+      announce(saved, "Pinned that map link.");
+      return;
+    }
     setLocating(true);
     try {
-      const pin = parsePin(text);
-      const saved = pin
-        ? await setLocation({
-            label: "Pasted pin", geo_lat: pin.lat, geo_lng: pin.lng, source: "manual",
-          })
-        : await (async () => {
-            const { data } = await geoAPI.geocode(text);
-            return setLocation({
-              label: text, geo_lat: data.lat, geo_lng: data.lng, source: "manual",
-            });
-          })();
+      const { data } = await geoAPI.geocode(text);
+      const saved = await selectArea({
+        latitude: data.lat, longitude: data.lng, label: text, source: "manual",
+      });
       setLocating(false);
-      if (saved) {
-        setEditing(false);
-        toast.success(pin ? "Pinned that map link." : `Looking around ${text}.`);
-      } else {
-        toast.error("Couldn't save that. Try again.");
-      }
-    } catch {
+      announce(saved, `Looking around ${text}.`);
+    } catch (err) {
       setLocating(false);
-      toast.error("We couldn't find that place. Try “Kondele, Kisumu”.");
+      // "We couldn't find it" and "we couldn't look" are different problems,
+      // and only one of them is fixed by typing the name differently.
+      const unreachable = !err?.response || err.response.status >= 500;
+      toast.error(unreachable
+        ? "We couldn't reach the place search. Choose a county or town from the list, or paste a map pin."
+        : "We couldn't find that place. Try “Kondele, Kisumu”.");
     }
   };
 
@@ -141,7 +230,7 @@ export default function LocationBar({ className, showRadius = true }) {
                 type="button"
                 aria-pressed={active}
                 title={option.hint}
-                onClick={() => setLocation({ radius_km: option.value })}
+                onClick={() => setLocation({ search_radius_km: option.value })}
                 data-testid={`radius-${option.value}`}
                 className={cn(
                   "inline-flex h-9 items-center rounded-full border px-3 text-2xs font-semibold transition-colors",
@@ -158,18 +247,19 @@ export default function LocationBar({ className, showRadius = true }) {
         </div>
       )}
 
-      {/* The typed area and the device button are ALWAYS here. A person who
+      {/* The place field and the device button are ALWAYS here. A person who
           refuses the permission must not have to hunt for the alternative. */}
       <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-edge-1 pt-3">
-        <Input
+        <PlaceField
           label="Your area"
-          wrapperClassName="min-w-0 flex-1"
+          className="min-w-0 flex-1"
           value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") saveTyped(); }}
+          onChange={setLabel}
+          onPick={choosePlace}
+          onEnterText={saveTyped}
           placeholder="Kondele, Kisumu or paste a map pin"
-          hint="A neighbourhood, a town, a venue, or a Google/WhatsApp map link."
-          data-testid="location-input"
+          hint="A county, town, estate, street, landmark — or a Google/WhatsApp map link."
+          testId="location-input"
         />
         <Button onClick={saveTyped} loading={locating} disabled={locating}>
           Save
@@ -178,6 +268,27 @@ export default function LocationBar({ className, showRadius = true }) {
           Use my location
         </Button>
       </div>
+
+      {/* Where the device says you are — and the one press that makes it the
+          search. Until then it changes nothing about what you see. */}
+      {device && (
+        <p className="mt-2 text-2xs text-ink-4" data-testid="device-fix">
+          Your device puts you {device.label ? `in ${device.label}` : "somewhere"}
+          {device.accuracy_m ? ` (±${device.accuracy_m} m)` : ""}.{" "}
+          {samePoint(device, selected) ? (
+            <span>That is the area you are looking around.</span>
+          ) : (
+            <button
+              type="button"
+              onClick={lookAroundDevice}
+              disabled={locating}
+              className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-800 dark:text-brand-300"
+            >
+              Look around there
+            </button>
+          )}
+        </p>
+      )}
 
       {status === "denied" && (
         <p role="status" data-testid="location-denied" className="mt-2 text-2xs font-semibold text-accent-700">
@@ -198,6 +309,38 @@ export default function LocationBar({ className, showRadius = true }) {
 
       {editing && (
         <div className="mt-3 space-y-3 border-t border-edge-1 pt-3">
+          <div>
+            <button
+              type="button"
+              onClick={() => setPinOpen((v) => !v)}
+              aria-expanded={pinOpen}
+              data-testid="pin-toggle"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-2 px-3 text-2xs font-semibold text-ink-2 transition-colors hover:bg-surface-2"
+            >
+              <MapPin size={13} aria-hidden="true" />
+              {pinOpen ? "Hide the map" : "Move the pin"}
+            </button>
+            <p className="mt-1 text-2xs text-ink-4">
+              A town name lands in the middle of town. Drag the pin, or tap the map, to search from
+              the exact spot.
+            </p>
+            {pinOpen && (
+              <div className="mt-2 space-y-1.5">
+                <Suspense
+                  fallback={<div className="h-[220px] w-full animate-pulse rounded-xl border border-edge-2 bg-surface-2" />}
+                >
+                  <PinPickerMap
+                    center={selected ? [selected.lat, selected.lng] : device ? [device.lat, device.lng] : null}
+                    onMove={movePin}
+                  />
+                </Suspense>
+                <p className="text-2xs text-ink-4" data-testid="pin-hint">
+                  {locating ? "Saving that point…" : "Drag the pin or tap the map to choose the search point."}
+                </p>
+              </div>
+            )}
+          </div>
+
           <Select
             label="How wide should we look?"
             options={LAYERS}

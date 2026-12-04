@@ -182,9 +182,9 @@ async def viewer_point(db: AsyncSession, vendor: Vendor) -> Optional[dict]:
     prefs = (await db.execute(
         select(OutsideDiscoveryPref).where(OutsideDiscoveryPref.vendor_id == vendor.id)
     )).scalar_one_or_none()
-    if prefs is not None and h3_geo.valid_point(prefs.geo_lat, prefs.geo_lng):
-        return _point(prefs.geo_lat, prefs.geo_lng, label=prefs.label,
-                      source=prefs.source or "manual")
+    if prefs is not None and h3_geo.valid_point(prefs.selected_latitude, prefs.selected_longitude):
+        return _point(prefs.selected_latitude, prefs.selected_longitude, label=prefs.selected_label,
+                      source=prefs.selected_source or "manual")
     if h3_geo.valid_point(vendor.geo_lat, vendor.geo_lng):
         return _point(vendor.geo_lat, vendor.geo_lng, label=vendor.physical_location,
                       source="vendor_profile")

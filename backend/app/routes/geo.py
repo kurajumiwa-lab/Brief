@@ -1,6 +1,8 @@
 """Geo + open-data endpoints (free sources only).
 
     POST /api/geo/geocode                    place name → lat/lng (Nominatim)
+    POST /api/geo/places                     place name → candidates to choose from
+    POST /api/geo/reverse                    lat/lng → a readable name and its parts
     GET  /api/geo/nearby?lat&lng&radius_km   vendors / rentals / events /
                                              public places with real distances
     GET  /api/geo/zones                      market zones with location +
@@ -9,6 +11,12 @@
     POST /api/geo/ingest-all                 refresh every active zone
     GET  /api/geo/public-places              the open-data directory rows
     POST /api/geo/public-places/{id}/claim   link a public place to MY account
+
+`geocode` answers with one match, which is what a background job wants.
+`places` answers with a list, which is what a person choosing where to look
+needs: the offline county-and-town list first, streets and landmarks from
+OpenStreetMap on top. `reverse` turns a device fix or a dropped pin into a
+name a person can read.
 
 Every public place row answers for itself: its source, its OSM id, and when
 the source last confirmed it. Nothing here is presented as verified — that
@@ -19,6 +27,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from app.services import map_viewport
 from app.services.discovery_visibility import active_window, discoverable
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -33,7 +42,7 @@ from app.models.tools import ToolListing
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
 from app.services import geo_data
-from app.services.geo_data import GeoError
+from app.services.geo_data import GeoError, GeoUnavailable
 from app.services.routing import haversine_km
 
 router = APIRouter()
@@ -96,10 +105,49 @@ class GeocodeRequest(BaseModel):
     query: str = Field(min_length=2, max_length=200)
 
 
+class PlacesRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=200)
+    limit: int = Field(8, ge=1, le=20)
+
+
+class ReverseRequest(BaseModel):
+    latitude: float
+    longitude: float
+
+
 @router.post("/geocode")
 async def geocode(req: GeocodeRequest, vendor: Vendor = Depends(get_current_vendor)):
     try:
         return await geo_data.geocode(req.query)
+    except GeoUnavailable as exc:
+        raise HTTPException(503, str(exc))
+    except GeoError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@router.post("/places")
+async def search_places(req: PlacesRequest, vendor: Vendor = Depends(get_current_vendor)):
+    """Place name → candidates, best first.
+
+    The offline list answers first, so a county or a town needs no network at
+    all; OpenStreetMap adds streets, landmarks and estates on top. `remote`
+    says what the geocoder did, so the screen can be honest when it could not
+    be reached instead of quietly offering fewer places.
+    """
+    return await geo_data.search_places(req.query, req.limit)
+
+
+@router.post("/reverse")
+async def reverse_geocode(req: ReverseRequest, vendor: Vendor = Depends(get_current_vendor)):
+    """A point → a readable name, plus the county, town and estate behind it."""
+    if not (-90 <= req.latitude <= 90 and -180 <= req.longitude <= 180):
+        raise HTTPException(422, "latitude and longitude must be real coordinates")
+    try:
+        return await geo_data.reverse_details(req.latitude, req.longitude)
+    except GeoUnavailable as exc:
+        # Could not look is not the same as looked and found nothing: a 503
+        # says "the point is still yours, we just cannot name it right now".
+        raise HTTPException(503, str(exc))
     except GeoError as exc:
         raise HTTPException(404, str(exc))
 
@@ -214,10 +262,17 @@ async def nearby(
             continue
         if category and category not in (v.business_categories or []):
             continue
+        # A vendor who hides their door is listed by distance, never by pin.
+        pin_lat, pin_lng, moved = map_viewport.vendor_pin(
+            v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location))
         vrows.append({
             "id": str(v.id), "name": v.business_name, "handle": v.vendor_handle,
-            "location": v.physical_location, "distance_km": round(d, 2),
-            "lat": v.geo_lat, "lng": v.geo_lng,
+            "location": v.physical_location or ", ".join(
+                part for part in (v.estate, v.town, v.county) if part) or None,
+            "county": v.county, "town": v.town, "estate": v.estate,
+            "service_radius_km": v.service_radius_km,
+            "distance_km": round(d, 2),
+            "lat": pin_lat, "lng": pin_lng, "approximate": moved,
         })
     vrows.sort(key=lambda r: r["distance_km"])
     out["vendors"] = vrows[:limit]

@@ -400,6 +400,11 @@ async def vendor_detail(
     """), {"vid": str(subject.id)})).first()
     d = haversine_km({"lat": vendor.geo_lat, "lng": vendor.geo_lng},
                      {"lat": subject.geo_lat, "lng": subject.geo_lng})
+    # A vendor who hides their door does not get it published by the detail
+    # sheet either: the same neighbourhood-level pin the map draws is what
+    # travels, and `approximate` says so.
+    lat, lng, moved = mv.vendor_pin(subject.geo_lat, subject.geo_lng,
+                                    hidden=bool(subject.hide_exact_location))
     return {
         "id": str(subject.id),
         "kind": mv.VENDORS,
@@ -407,9 +412,15 @@ async def vendor_detail(
         "handle": subject.vendor_handle,
         "categories": list(subject.business_categories or []),
         "role": subject.current_role.value if hasattr(subject.current_role, "value") else subject.current_role,
-        "location": subject.physical_location,
-        "lat": subject.geo_lat,
-        "lng": subject.geo_lng,
+        "location": subject.physical_location or ", ".join(
+            p for p in (subject.estate, subject.town, subject.county) if p) or None,
+        "county": subject.county,
+        "town": subject.town,
+        "estate": subject.estate,
+        "service_radius_km": subject.service_radius_km,
+        "lat": lat,
+        "lng": lng,
+        "approximate": moved,
         "network_score": subject.network_score,
         "stock": {
             "lines": int(row.lines or 0),

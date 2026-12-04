@@ -71,6 +71,12 @@ class VendorRegister(BaseModel):
     business_categories: list[str] = []
     business_description: Optional[str] = None
     physical_location: Optional[str] = None
+    # Where the account is, in the parts the location search matches. Optional
+    # at signup; a person can always add them later.
+    county: Optional[str] = Field(default=None, max_length=100)
+    town: Optional[str] = Field(default=None, max_length=100)
+    estate: Optional[str] = Field(default=None, max_length=120)
+    service_radius_km: Optional[float] = Field(default=None, ge=0.5, le=200)
 
     @field_validator("business_categories")
     @classmethod
@@ -200,6 +206,10 @@ async def register_vendor(data: VendorRegister, db: AsyncSession = Depends(get_d
         business_categories=data.business_categories,
         business_description=data.business_description,
         physical_location=data.physical_location,
+        county=(data.county or "").strip() or None,
+        town=(data.town or "").strip() or None,
+        estate=(data.estate or "").strip() or None,
+        service_radius_km=data.service_radius_km,
         current_role=VendorRole.BOTH,
     )
     db.add(vendor)

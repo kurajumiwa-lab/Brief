@@ -51,6 +51,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.services import h3_geo
 
 # ── Kinds ──────────────────────────────────────────────────────────────────────
 MARKETS = "markets"
@@ -445,7 +446,9 @@ async def vendor_clusters(
 ) -> List[Dict[str, Any]]:
     search_sql, search_params = (("", {}) if not q else (
         " AND (business_name ILIKE :q OR COALESCE(vendor_handle,'') ILIKE :q"
-        " OR COALESCE(physical_location,'') ILIKE :q)", {"q": f"%{q}%"}))
+        " OR COALESCE(physical_location,'') ILIKE :q"
+        " OR COALESCE(county,'') ILIKE :q OR COALESCE(town,'') ILIKE :q"
+        " OR COALESCE(estate,'') ILIKE :q)", {"q": f"%{q}%"}))
     bbox_sql, bbox_params = bbox_where(box, "geo_lat", "geo_lng")
     sql = text(f"""
         SELECT floor(geo_lat / :cell_lat) AS gy,
@@ -453,6 +456,7 @@ async def vendor_clusters(
                count(*)                   AS n,
                avg(geo_lat)               AS clat,
                avg(geo_lng)               AS clng,
+               count(*) FILTER (WHERE hide_exact_location IS TRUE) AS hidden,
                (array_agg(business_name ORDER BY last_active DESC NULLS LAST))[1:3] AS samples
           FROM vendors
          WHERE geo_lat IS NOT NULL AND geo_lng IS NOT NULL{bbox_sql}{search_sql}
@@ -462,16 +466,44 @@ async def vendor_clusters(
     """)
     params = {**bbox_params, **search_params, "cell_lat": cell[0], "cell_lng": cell[1], "limit": limit}
     rows = (await db.execute(sql, params)).all()
-    return [{
-        "id": f"v{int(r.gy)}_{int(r.gx)}",
-        "kind": VENDORS,
-        "lat": round(float(r.clat), 6),
-        "lng": round(float(r.clng), 6),
-        "count": int(r.n),
-        "network": True,
-        "category": None,
-        "sample": [s for s in (r.samples or []) if s],
-    } for r in rows]
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        lat, lng, moved = vendor_pin(r.clat, r.clng, hidden=bool(r.hidden) and int(r.n) == 1)
+        out.append({
+            "id": f"v{int(r.gy)}_{int(r.gx)}",
+            "kind": VENDORS,
+            "lat": lat,
+            "lng": lng,
+            "count": int(r.n),
+            "network": True,
+            "category": None,
+            "approximate": moved,
+            "sample": [s for s in (r.samples or []) if s],
+        })
+    return out
+
+
+def vendor_pin(lat: Optional[float], lng: Optional[float], hidden: bool) -> Tuple[Optional[float], Optional[float], bool]:
+    """The point to draw for a vendor — which is not always their point.
+
+    `hide_exact_location` is the vendor's promise that the door is not
+    published, and until now the map drew the door anyway. A hidden pin is
+    snapped to the centre of its H3 r8 cell (about 460 m across): it stays in
+    the right neighbourhood, it is never the door, and it is the same point
+    every time, so the marker does not wander between requests.
+
+    Returns (lat, lng, moved). `moved` is true when the point was pulled off
+    the door, so the map can say "around here" instead of pretending.
+    """
+    if lat is None or lng is None:
+        return None, None, False
+    if not hidden:
+        return round(float(lat), 6), round(float(lng), 6), False
+    try:
+        centre_lat, centre_lng = h3_geo.cell_center(h3_geo.cell(float(lat), float(lng), h3_geo.WARD_RES))
+    except (ValueError, TypeError):
+        return None, None, False
+    return round(float(centre_lat), 6), round(float(centre_lng), 6), True
 
 
 async def vendor_points(
@@ -479,15 +511,23 @@ async def vendor_points(
     q: str = "", limit: int = 300, exclude_vendor_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Suppliers inside the viewport, ranked by current offers first: in-stock
-    lines, then verification, then network score, then plain distance."""
+    lines, then verification, then network score, then plain distance.
+
+    A vendor who hides their exact location is drawn in the middle of their
+    H3 r8 neighbourhood, not on their door.
+    """
     search_sql, search_params = (("", {}) if not q else (
         " AND (v.business_name ILIKE :q OR COALESCE(v.vendor_handle,'') ILIKE :q"
-        " OR COALESCE(v.physical_location,'') ILIKE :q)", {"q": f"%{q}%"}))
+        " OR COALESCE(v.physical_location,'') ILIKE :q"
+        " OR COALESCE(v.county,'') ILIKE :q OR COALESCE(v.town,'') ILIKE :q"
+        " OR COALESCE(v.estate,'') ILIKE :q)", {"q": f"%{q}%"}))
     exclude_sql = " AND v.id <> CAST(:me AS uuid)" if exclude_vendor_id else ""
     bbox_sql, bbox_params = bbox_where(box, "v.geo_lat", "v.geo_lng")
     sql = text(f"""
         SELECT v.id, v.business_name, v.vendor_handle, v.business_categories,
-               v.geo_lat, v.geo_lng, v.physical_location, v.current_role,
+               v.geo_lat, v.geo_lng,
+               v.hide_exact_location, v.physical_location, v.county, v.town, v.estate,
+               v.service_radius_km, v.current_role,
                v.is_verified, v.network_score,
                COALESCE(s.in_stock_lines, 0) AS in_stock_lines,
                (v.geo_lat - :clat) * (v.geo_lat - :clat)
@@ -511,17 +551,27 @@ async def vendor_points(
     if exclude_vendor_id:
         params["me"] = str(exclude_vendor_id)
     rows = (await db.execute(sql, params)).all()
-    return [{
-        "id": str(r.id), "kind": VENDORS, "name": r.business_name, "handle": r.vendor_handle,
-        "categories": list(r.business_categories or [])[:4],
-        "location": r.physical_location,
-        "role": r.current_role.value if hasattr(r.current_role, "value") else r.current_role,
-        "lat": r.geo_lat, "lng": r.geo_lng,
-        "network": True,
-        "is_verified": bool(r.is_verified),
-        "in_stock_lines": int(r.in_stock_lines or 0),
-        "network_score": float(r.network_score or 0.0),
-    } for r in rows]
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        lat, lng, moved = vendor_pin(r.geo_lat, r.geo_lng, hidden=bool(r.hide_exact_location))
+        out.append({
+            "id": str(r.id), "kind": VENDORS, "name": r.business_name, "handle": r.vendor_handle,
+            "categories": list(r.business_categories or [])[:4],
+            "location": r.physical_location or ", ".join(
+                p for p in (r.estate, r.town, r.county) if p) or None,
+            "county": r.county, "town": r.town, "estate": r.estate,
+            "service_radius_km": r.service_radius_km,
+            "role": r.current_role.value if hasattr(r.current_role, "value") else r.current_role,
+            "lat": lat, "lng": lng,
+            # True when the point was moved off the door. The map says so on
+            # the marker rather than pretending to be precise.
+            "approximate": moved,
+            "network": True,
+            "is_verified": bool(r.is_verified),
+            "in_stock_lines": int(r.in_stock_lines or 0),
+            "network_score": float(r.network_score or 0.0),
+        })
+    return out
 
 
 # ── Markets ────────────────────────────────────────────────────────────────────

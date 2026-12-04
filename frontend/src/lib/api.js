@@ -645,7 +645,17 @@ export const squadAPI = {
 
 // ── Geo + open data (free sources only: Nominatim + Overpass, both OSM) ────
 export const geoAPI = {
+  /** One best match for a place name — what a background job wants. */
   geocode: (query) => api.post("/geo/geocode", { query }),
+  /**
+   * Candidates for a place name — what a person choosing where to look needs.
+   * Counties and towns come from the offline list; streets, landmarks and
+   * estates from OpenStreetMap. `remote` says what the geocoder did, so the
+   * screen can be honest when it could not be reached.
+   */
+  places: (query, limit = 8) => api.post("/geo/places", { query, limit }),
+  /** A point → a readable name, plus the county, town and estate behind it. */
+  reverse: (latitude, longitude, config) => api.post("/geo/reverse", { latitude, longitude }, config),
   nearby: (params) => api.get("/geo/nearby", { params: noEmpty(params) }),
   zones: () => api.get("/geo/zones"),
   publicPlaces: (params) => api.get("/geo/public-places", { params: noEmpty(params) }),
