@@ -39,7 +39,8 @@ from sqlalchemy import and_, or_, select, func, literal, cast, DateTime, Text
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.discovery_visibility import active_window, scheduled_event_window
+from app.services import location_privacy
+from app.services.discovery_visibility import active_window, discoverable, scheduled_event_window
 from app.models.events import Event
 from app.models.groups import VendorGroup
 from app.models.hustle import HustleJobCall
@@ -193,6 +194,13 @@ def _item(**kw) -> dict:
         "is_commercial": False, "owner": None, "counts": {}, "meta": {},
     }
     base.update({k: v for k, v in kw.items() if v is not None})
+    # The card's point is generalised HERE, before anything measures against
+    # it: the radius filter, the proximity score and `distance_km` all run on
+    # the point the viewer is shown. Rounding only on the way out would leave
+    # an exact distance beside a rounded coordinate.
+    if base["geo_lat"] is not None or base["geo_lng"] is not None:
+        base["geo_lat"], base["geo_lng"] = _card_point(
+            base["geo_lat"], base["geo_lng"], base["kind"])
     return base
 
 
@@ -461,26 +469,38 @@ async def _collections(db, viewer, pair, limit, now):
 
 
 async def _people(db, viewer, pair, limit, now):
-    """People are not a discovery feed.
+    """People are not a directory — but a half-written page is not a reason to hide.
 
-    The old adapter listed EVERY account in the database to every viewer, in
-    join order, safe only because nothing filtered it. The effect was exactly
-    the one the owner reported: accounts he had never met, most of them with
-    nothing on their page, all "exposed" to him, and no way to know what he was
-    about to meet.
+    The first version of this adapter listed EVERY account in the database to
+    every viewer, in join order, safe only because nothing filtered it. The
+    effect was exactly the one the owner reported: accounts he had never met,
+    most of them with nothing on their page, all "exposed" to him, and no way
+    to know what he was about to meet.
 
-    A person reaches this feed only when there is a reason to meet them:
+    The second version fixed that with completeness: a niche AND a description
+    AND a connection or a shared niche. That removed the noise, and replaced it
+    with a different defect — a person with a verified phone number and three
+    completed trades, who had not written an About, was invisible. Completeness
+    is not a fact about a person; it is how much of a form they filled in.
 
-      · they named a niche (business categories),
-      · they wrote what they do (a description or an About),
-      · they put a face or a mark on their page (a logo or a cover), AND
-      · they are already connected to the viewer, or share a niche with them.
+    A person is listed when there is a reason to meet them:
 
-    Everyone else stays private and is never listed. That is "pages limited to
-    niche or contacts already made", applied to people as well as shops.
+      · a populated niche page that shares the viewer's niche (the old rule), OR
+      · a connection already made with the viewer, OR
+      · enough verified information, whatever the page looks like:
+          - a verified phone number or a verified account,
+          - a credential an operator checked,
+          - a real track record (a completed movement, a confirmed trade proof,
+            a completed hand-over).
+
+    The card says which of these applies (`meta.meet_because`), so a viewer
+    never has to guess what they are about to meet. The account's own
+    "discoverable" switch and a dormant role still hide a person completely —
+    that is the owner's choice, and it is applied to every source.
     """
     from sqlalchemy import exists
 
+    from app.models.credential import VendorCredential
     from app.models.vendor import vendor_connections
 
     populated = and_(
@@ -498,23 +518,64 @@ async def _people(db, viewer, pair, limit, now):
     shares_my_niche = (
         cast(Vendor.business_categories, Text).contains(mine[0]) if mine else literal(False)
     )
+    verified_identity = or_(Vendor.is_verified.is_(True), Vendor.phone_verified_at.is_not(None))
+    track_record = or_(
+        Vendor.movements_completed > 0,
+        Vendor.confirmed_trade_proofs > 0,
+        Vendor.resale_trades > 0,
+    )
+    verified_credential = exists().where(and_(
+        VendorCredential.vendor_id == Vendor.id,
+        VendorCredential.status == "verified",
+    ))
+    enough_verified = or_(verified_identity, track_record, verified_credential)
 
     q = (
         select(Vendor)
         .where(
             Vendor.id != viewer.id,
             Vendor.fraud_suspended_at.is_(None),
-            populated,
-            or_(connected, shares_my_niche),
+            # The owner's own switches: a dormant account is not trading, and a
+            # page switched to private stays private whatever is verified.
+            discoverable(Vendor),
+            or_(connected, enough_verified, and_(populated, shares_my_niche)),
         )
         .order_by(Vendor.joined_at.desc())
         .limit(limit)
     )
     q = _page_query(q, Vendor.joined_at, Vendor.id, pair, limit, None)
     rows = (await db.execute(q)).scalars().all()
+    ids = [v.id for v in rows]
+
+    connected_ids: set = set()
+    credential_ids: set = set()
+    if ids:
+        links = (await db.execute(
+            select(vendor_connections.c.vendor_a_id, vendor_connections.c.vendor_b_id)
+            .where(or_(vendor_connections.c.vendor_a_id.in_(ids),
+                       vendor_connections.c.vendor_b_id.in_(ids)))
+        )).all()
+        connected_ids = {b if a == viewer.id else a for a, b in links if viewer.id in (a, b)}
+        credential_ids = {r[0] for r in (await db.execute(
+            select(VendorCredential.vendor_id)
+            .where(VendorCredential.vendor_id.in_(ids), VendorCredential.status == "verified")
+        )).all()}
 
     out = []
     for v in rows:
+        why = []
+        if v.id in connected_ids:
+            why.append("connected")
+        if v.phone_verified_at:
+            why.append("verified_phone")
+        if v.is_verified:
+            why.append("verified_account")
+        if v.id in credential_ids:
+            why.append("verified_credential")
+        if (v.movements_completed or 0) > 0 or (v.confirmed_trade_proofs or 0) > 0 or (v.resale_trades or 0) > 0:
+            why.append("track_record")
+        if populated_python(v) and mine and mine[0] in (v.business_categories or []):
+            why.append("shared_niche")
         out.append(_item(
             id=str(v.id), kind="person", to=f"/p/{v.vendor_handle}",
             title=v.business_name, summary=(v.public_page or {}).get("tagline") or (v.public_page or {}).get("about") or v.business_description,
@@ -525,9 +586,14 @@ async def _people(db, viewer, pair, limit, now):
             location=_place_label(v), geo_lat=v.geo_lat, geo_lng=v.geo_lng,
             created_at=v.joined_at, status="published", owner=_owner(v),
             meta={"handle": v.vendor_handle, "role": getattr(v.current_role, "value", None),
-                  "owner_id": str(v.id)},
+                  "owner_id": str(v.id), "meet_because": why},
         ))
     return out
+
+
+def populated_python(vendor) -> bool:
+    """The SQL `populated` predicate, for the reason shown on the card."""
+    return bool(vendor.business_categories) and bool((vendor.business_description or "").strip())
 
 
 def _primary_offer_category(act) -> Optional[str]:
@@ -752,6 +818,11 @@ def apply_radius(items: list, lat: Optional[float], lng: Optional[float],
     events and unlocated communities all stay. Only content with a *known*
     position outside the radius is filtered out, which keeps the radius a
     filter rather than a wall.
+
+    The position is the card's own point — an area, or nothing for a person —
+    because `_item` generalised it when the card was built. The caller chooses
+    `lat` and `lng`, so measuring against a stored point here would let anyone
+    walk a hidden door out of its area with a few circles.
     """
     if lat is None or lng is None or radius_km is None:
         return items
@@ -943,12 +1014,16 @@ def _card_point(lat, lng, kind) -> tuple:
     `hide_exact_location` promises a vendor. A person card carries nothing:
     their area is theirs to share.
 
+    The rounding itself is `location_privacy.area_point`, shared with every
+    other listing payload, so a card and a listing cannot disagree about how
+    precise "an area" is.
+
     The detail and map screens are where an exact pin can appear, and only for
     an owner who has not hidden it.
     """
     if kind == "person" or lat is None or lng is None:
         return None, None
-    return round(float(lat), 2), round(float(lng), 2)
+    return location_privacy.area_point(lat, lng)
 
 
 def _iso(value):

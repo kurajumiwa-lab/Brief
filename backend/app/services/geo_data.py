@@ -103,33 +103,56 @@ async def geocode(query: str) -> dict:
 
     Cached in-process so repeated runs (zone geocoding, manual calls) do not
     hammer the 1 req/s policy.
+
+    When the geocoder cannot be reached, or has no match, the offline list
+    answers instead: a background job asking "where is Kajiado?" must not
+    stop because a free public service is down. The answer says where it came
+    from (`source`), and a gazetteer answer is never cached as the geocoder's.
     """
     q = (query or "").strip()
     if not q:
         raise GeoError("A place name is required")
     if q in _geocode_cache:
         lat, lng, display = _geocode_cache[q]
-        return {"lat": lat, "lng": lng, "display_name": display}
+        return {"lat": lat, "lng": lng, "display_name": display, "source": "osm"}
+
+    failure: GeoError
     try:
         async with httpx.AsyncClient(timeout=15, headers={"User-Agent": USER_AGENT}) as client:
             r = await client.get(NOMINATIM_URL, params={"format": "json", "limit": 1, "q": q})
     except httpx.HTTPError as exc:
-        raise GeoUnavailable(f"The geocoder could not be reached: {exc}") from exc
-    if r.status_code != 200:
-        raise GeoUnavailable(f"Geocoder answered {r.status_code}")
-    rows = r.json()
-    if not rows:
-        raise GeoError(f"No match for “{q}”")
-    row = rows[0]
-    result = {
-        "lat": float(row["lat"]),
-        "lng": float(row["lon"]),
-        "display_name": row.get("display_name", q),
-        "osm_type": row.get("osm_type"),
-        "osm_id": row.get("osm_id"),
+        failure = GeoUnavailable(f"The geocoder could not be reached: {exc}")
+    else:
+        rows = r.json() if r.status_code == 200 else []
+        if r.status_code != 200:
+            failure = GeoUnavailable(f"Geocoder answered {r.status_code}")
+        elif not rows:
+            failure = GeoError(f"No match for “{q}”")
+        else:
+            row = rows[0]
+            result = {
+                "lat": float(row["lat"]),
+                "lng": float(row["lon"]),
+                "display_name": row.get("display_name", q),
+                "osm_type": row.get("osm_type"),
+                "osm_id": row.get("osm_id"),
+                "source": "osm",
+            }
+            _geocode_cache[q] = (result["lat"], result["lng"], result["display_name"])
+            return result
+
+    found = places.search(q, 1)
+    if not found:
+        raise failure
+    row = found[0]
+    return {
+        "lat": row["latitude"],
+        "lng": row["longitude"],
+        "display_name": ", ".join(p for p in (row["label"], row["detail"]) if p),
+        "osm_type": None,
+        "osm_id": None,
+        "source": "gazetteer",
     }
-    _geocode_cache[q] = (result["lat"], result["lng"], result["display_name"])
-    return result
 
 
 # ── place search: a list to choose from, not one guess ────────────────────────
@@ -194,11 +217,78 @@ def _first(address: dict, *keys: str) -> Optional[str]:
     return None
 
 
+# OSM address parts that are administrative units, not places a person would
+# name: "Oloosirkon/Sholinke ward" is not the town of Kitengela, and "CBD
+# division" is not an estate.
+_ADMIN_WORDS = ("ward", "division", "location", "sublocation", "constituency")
+
+
+def _is_admin_unit(value: Optional[str]) -> bool:
+    return bool(value) and value.strip().lower().endswith(_ADMIN_WORDS)
+
+
+def _county_of(address: dict) -> Optional[str]:
+    """The county an address is in.
+
+    In Kenya OpenStreetMap puts the county in `state` ("Kajiado County") and
+    uses `county` for the sub-county ("Kajiado East"), so a `state` that names
+    a county wins. Elsewhere `county` is the county and `state` is the fallback.
+    """
+    state = _first(address, "state")
+    county = _first(address, "county", "state_district")
+    if state and state.lower().endswith(" county"):
+        return state
+    return county or state
+
+
+def _town_of(address: dict) -> Optional[str]:
+    """The town an address is in, skipping a `city` that is really a ward.
+
+    "City of Kisumu" is Kisumu: the municipality's formal name is not what a
+    person types into a search box.
+    """
+    for key in ("town", "village", "city", "municipality", "borough", "hamlet"):
+        value = _first(address, key)
+        if value and not _is_admin_unit(value):
+            if value.lower().startswith("city of "):
+                return value[8:].strip() or value
+            return value
+    return None
+
+
+def _estate_of(address: dict) -> Optional[str]:
+    """The estate / neighbourhood an address is in, skipping bare admin units."""
+    keys = ("quarter", "neighbourhood", "residential", "suburb", "city_district")
+    for key in keys:
+        value = _first(address, key)
+        if value and not _is_admin_unit(value):
+            return value
+    return _first(address, *keys)
+
+
+def _same_place(a: str, b: str) -> bool:
+    """True for "Nairobi" and "Nairobi County" — one place, two spellings."""
+    na, nb = places.normalise(a), places.normalise(b)
+    return na == nb or na == nb + " county" or nb == na + " county"
+
+
+# A road's `addresstype` is its road class ("secondary", "trunk"), not "road".
+# Without this every street arrived as a landmark.
+_ROAD_TYPES = frozenset((
+    "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified",
+    "residential", "living_street", "service", "pedestrian", "road", "track",
+    "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link",
+))
+
+
 def _kind_of(row: dict) -> str:
     key = str(row.get("addresstype") or row.get("type") or "").lower()
     if key in _PLACE_KINDS:
         return _PLACE_KINDS[key]
-    if str(row.get("class") or row.get("category") or "").lower() in _LANDMARK_CLASSES:
+    category = str(row.get("class") or row.get("category") or "").lower()
+    if category == "highway" and str(row.get("type") or "").lower() in _ROAD_TYPES:
+        return "street"
+    if category in _LANDMARK_CLASSES:
         return "landmark"
     return "place"
 
@@ -211,7 +301,7 @@ def _short_label(name: str, address: dict, kind: str) -> str:
     seen = {places.normalise(name)}
     for key in _LABEL_PARENTS.get(kind, _LABEL_PARENTS["place"]):
         value = str(address.get(key) or "").strip()
-        if value and places.normalise(value) not in seen:
+        if value and not _is_admin_unit(value) and places.normalise(value) not in seen:
             seen.add(places.normalise(value))
             parts.append(value)
         if len(parts) >= 3:
@@ -250,9 +340,9 @@ def _place_from_nominatim(row: dict) -> Optional[dict]:
         "kind": kind,
         "latitude": lat,
         "longitude": lng,
-        "county": _first(address, "county", "state_district"),
-        "town": _first(address, "city", "town", "village", "municipality"),
-        "estate": _first(address, "suburb", "neighbourhood", "quarter", "residential", "city_district"),
+        "county": _county_of(address),
+        "town": _town_of(address),
+        "estate": _estate_of(address),
         "street": _first(address, "road"),
         "country": _first(address, "country"),
         "source": "osm",
@@ -438,12 +528,20 @@ def _area_label(address: dict) -> str:
     A device fix lands on a street, and nobody describes where they are by the
     street in front of them. "Kilimani, Nairobi" is the readable name; "Mama
     Ngina Street" is a detail the map already shows.
+
+    Bare administrative units ("Kilimani ward", "CBD division") are used only
+    when the address offers nothing else, and "Nairobi County" never repeats
+    "Nairobi".
     """
+    keys = ("neighbourhood", "suburb", "quarter", "residential", "city", "town",
+            "village", "municipality", "county", "state")
+    values = [str(address.get(key) or "").strip() for key in keys]
+    ordered = [v for v in values if v and not _is_admin_unit(v)]
+    if not ordered:
+        ordered = [v for v in values if v]
     parts: list[str] = []
-    for key in ("neighbourhood", "suburb", "quarter", "residential", "city", "town",
-                "village", "municipality", "county", "state"):
-        value = str(address.get(key) or "").strip()
-        if value and value.lower() not in {p.lower() for p in parts}:
+    for value in ordered:
+        if not any(_same_place(value, p) for p in parts):
             parts.append(value)
         if len(parts) == 2:
             break
@@ -473,26 +571,127 @@ async def _reverse_payload(lat: float, lng: float) -> dict:
     return payload
 
 
+# How far the nearest gazetteer place may be before the offline list stops
+# pretending to know where a point is.
+OFFLINE_REVERSE_MAX_KM = 60.0
+# An estate is only named for a point that is really in it.
+OFFLINE_REVERSE_ESTATE_KM = 6.0
+# Towns are chosen among the rows this close…
+OFFLINE_REVERSE_TOWN_KM = 30.0
+# …and a county row is the town at its centre (Kisumu, Nairobi, Mombasa), so
+# it only counts as the town for a point near that centre. Mwatate is the
+# centre of Taita-Taveta; a point in Voi, 23 km away, is in Voi.
+OFFLINE_REVERSE_COUNTY_CENTRE_KM = 8.0
+# The nearest town is often a hamlet with its own name. A town is only named
+# when it is at least this share of the biggest town around, so a point in
+# Kisumu is "Kisumu", not "Majengo" 16 km across the county line.
+OFFLINE_REVERSE_TOWN_SHARE = 0.25
+
+
+def _town_candidates(near: list[tuple[float, dict]]) -> list[tuple[float, str, Optional[str], str, int]]:
+    """(km, town, county, country, population) for the rows that can name a town."""
+    out: list[tuple[float, str, Optional[str], str, int]] = []
+    for km, row in near:
+        if km > OFFLINE_REVERSE_TOWN_KM:
+            break
+        population = int(row["population"] or 0)
+        if row["kind"] == "town":
+            out.append((km, row["name"], row["parent"] if row["country"] == "Kenya" else None,
+                        row["country"], population))
+        elif row["kind"] == "county" and km <= OFFLINE_REVERSE_COUNTY_CENTRE_KM:
+            out.append((km, row["parent"], row["name"], row["country"], population))
+    return out
+
+
+def offline_reverse(lat: float, lng: float) -> Optional[dict]:
+    """The offline answer to "what is this point called?".
+
+    The gazetteer knows counties, towns and the larger estates. It does not
+    know streets, so a street stays `None` and the answer says where it came
+    from (`source: "gazetteer"`) and how far the nearest known place is. A
+    point with nothing inside `OFFLINE_REVERSE_MAX_KM` returns `None`: the
+    caller then keeps the point and says it cannot name it.
+    """
+    near = places.nearest(lat, lng)
+    if not near or near[0][0] > OFFLINE_REVERSE_MAX_KM:
+        return None
+    estate_row = next((row for km, row in near
+                       if row["kind"] == "estate" and km <= OFFLINE_REVERSE_ESTATE_KM), None)
+
+    candidates = _town_candidates(near)
+    if not candidates:
+        # Nothing within the town radius: the nearest town or county row of
+        # any kind, as long as it is inside the maximum.
+        for km, row in near:
+            if row["kind"] == "town":
+                candidates = [(km, row["name"], row["parent"] if row["country"] == "Kenya" else None,
+                               row["country"], int(row["population"] or 0))]
+                break
+            if row["kind"] == "county":
+                candidates = [(km, row["parent"], row["name"], row["country"],
+                               int(row["population"] or 0))]
+                break
+    town = county = country = None
+    if candidates:
+        floor = max(c[4] for c in candidates) * OFFLINE_REVERSE_TOWN_SHARE
+        _, town, county, country, _ = next(c for c in candidates if c[4] >= floor)
+    if town is None and estate_row is not None:
+        # An estate with no town row near it still names the place.
+        county = estate_row["parent"] if estate_row["country"] == "Kenya" else None
+        country = estate_row["country"]
+    estate = estate_row["name"] if estate_row else None
+    parts: list[str] = []
+    for part in (estate, town, county):
+        if part and places.normalise(part) not in {places.normalise(p) for p in parts}:
+            parts.append(part)
+    if not parts:
+        return None
+    return {
+        "label": ", ".join(parts[:2]),
+        "county": county,
+        "town": town,
+        "estate": estate,
+        "street": None,
+        "country": country or near[0][1]["country"],
+        "source": "gazetteer",
+        "distance_km": round(near[0][0], 1),
+    }
+
+
 async def reverse_details(lat: float, lng: float) -> dict:
     """Coordinates → a readable name and the parts of the address.
 
     Used when a device fix arrives and when a pin is dropped, so the location
-    controls never show a bare pair of numbers. Raises `GeoError` when the
-    geocoder cannot answer; the caller then keeps the point and says what it
-    knows ("Your current location").
+    controls never show a bare pair of numbers.
+
+    OpenStreetMap answers first, because it knows streets. When it cannot be
+    reached (or has nothing for the point) the offline gazetteer answers
+    instead, so naming a pin does not depend on a public service being up.
+    Raises `GeoError` only when neither can name the point; the caller then
+    keeps the point and says what it knows ("Your current location").
     """
-    payload = await _reverse_payload(lat, lng)
+    try:
+        payload = await _reverse_payload(lat, lng)
+    except GeoError as exc:
+        fallback = offline_reverse(lat, lng)
+        if fallback is not None:
+            return fallback
+        raise exc
     address = payload.get("address") or {}
     label = _area_label(address) or _short_reverse_label(payload)
     if not label:
+        fallback = offline_reverse(lat, lng)
+        if fallback is not None:
+            return fallback
         raise GeoError("Reverse geocoder returned no label")
     return {
         "label": label,
-        "county": _first(address, "county", "state_district"),
-        "town": _first(address, "city", "town", "village", "municipality"),
-        "estate": _first(address, "suburb", "neighbourhood", "quarter", "residential", "city_district"),
+        "county": _county_of(address),
+        "town": _town_of(address),
+        "estate": _estate_of(address),
         "street": _first(address, "road"),
         "country": _first(address, "country"),
+        "source": "osm",
     }
 
 

@@ -21,6 +21,7 @@ from typing import Iterable, Optional
 from uuid import UUID
 
 from app.modules.ledger.models import ActivityBooking, ActivityResponse, LocalActivity
+from app.services import location_privacy
 
 ACTIVE_DIRECTION_BOOKING_STATUSES = {
     "agreed",
@@ -39,9 +40,9 @@ def public_coordinates(
     if lat is None or lng is None or geo_precision == "none":
         return None, None
     if geo_precision == "exact" or (geo_precision == "exact_for_confirmed" and authorized_exact):
-        return float(lat), float(lng)
+        return location_privacy.exact_point(lat, lng)
     # Approximate (~1.1 km grid) protects homesteads and residential gates.
-    return round(float(lat), 2), round(float(lng), 2)
+    return location_privacy.area_point(lat, lng)
 
 
 def can_view_private_directions(

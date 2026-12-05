@@ -255,6 +255,7 @@ async def test_a_pin_gets_a_readable_name_and_its_parts(client, member, monkeypa
     assert body["estate"] == "Nairobi Central"
     assert body["street"] == "Mama Ngina Street"
     assert body["country"] == "Kenya"
+    assert body["source"] == "osm", "the geocoder answered, so the answer is the geocoder's"
 
 
 async def test_impossible_coordinates_are_refused_before_any_lookup(client, member, monkeypatch):
@@ -267,15 +268,19 @@ async def test_impossible_coordinates_are_refused_before_any_lookup(client, memb
         assert r.status_code == 422
 
 
+# A point with no gazetteer place within reach: the open Indian Ocean.
+NOWHERE = {"latitude": -10.0, "longitude": 60.0}
+
+
 async def test_a_geocoder_that_cannot_be_reached_is_a_503_not_a_404(client, member, monkeypatch):
-    """Could not look is not the same as looked and found nothing. The point
+    """Could not look is not the same as looked and found nothing, and the
+    offline list has no name for the middle of the ocean either. The point
     stays the person's; only its name is missing."""
     async def down(lat, lng):
         raise GeoUnavailable("The reverse geocoder could not be reached")
 
     monkeypatch.setattr(geo_data, "_reverse_payload", down)
-    r = await client.post("/api/geo/reverse", json={"latitude": CBD[0], "longitude": CBD[1]},
-                          headers=member)
+    r = await client.post("/api/geo/reverse", json=NOWHERE, headers=member)
     assert r.status_code == 503
 
 
@@ -284,9 +289,49 @@ async def test_a_point_the_geocoder_has_no_name_for_is_a_404(client, member, mon
         raise GeoError("Reverse geocoder returned no label")
 
     monkeypatch.setattr(geo_data, "_reverse_payload", blank)
-    r = await client.post("/api/geo/reverse", json={"latitude": CBD[0], "longitude": CBD[1]},
-                          headers=member)
+    r = await client.post("/api/geo/reverse", json=NOWHERE, headers=member)
     assert r.status_code == 404
+
+
+# ── the offline list names a pin when OpenStreetMap cannot ────────────────────
+
+@pytest.mark.parametrize("point,town,county", [
+    (CBD, "Nairobi", "Nairobi"),
+    (KISUMU, "Kisumu", "Kisumu"),
+    (KITENGELA, "Kitengela", "Kajiado"),
+])
+async def test_a_pin_is_named_from_the_offline_list_when_the_geocoder_is_down(
+        client, member, monkeypatch, point, town, county):
+    """Naming a pin must not depend on a public service being reachable. The
+    list knows counties and towns, so that is what it says — and it says where
+    the answer came from instead of pretending to know the street."""
+    async def down(lat, lng):
+        raise GeoUnavailable("The reverse geocoder could not be reached")
+
+    monkeypatch.setattr(geo_data, "_reverse_payload", down)
+    r = await client.post("/api/geo/reverse", json={"latitude": point[0], "longitude": point[1]},
+                          headers=member)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "gazetteer"
+    assert body["town"] == town and body["county"] == county
+    assert body["street"] is None, "the offline list does not know streets"
+    assert town in body["label"]
+    assert body["distance_km"] is not None
+
+
+async def test_the_offline_name_is_the_town_not_the_hamlet_next_door():
+    """Kisumu's centre is 1.4 km from the county row and 16 km from a small
+    town across the county line. The nearest row is not the answer; the town
+    a person would say is."""
+    answer = geo_data.offline_reverse(*KISUMU)
+    assert answer["town"] == "Kisumu" and answer["county"] == "Kisumu"
+    # A county centre is only the town for a point near it: Voi is 23 km from
+    # the Taita-Taveta county centre and is still Voi.
+    voi = geo_data.offline_reverse(-3.3960, 38.5560)
+    assert voi["town"] == "Voi" and voi["county"] == "Taita-Taveta"
+    assert geo_data.offline_reverse(-10.0, 60.0) is None
+    assert geo_data.offline_reverse(None, None) is None
 
 
 async def test_an_unreachable_geocoder_never_reaches_the_person_as_a_500(client, member, monkeypatch):
@@ -296,11 +341,16 @@ async def test_an_unreachable_geocoder_never_reaches_the_person_as_a_500(client,
         raise httpx.ConnectError("no route to host")
 
     monkeypatch.setattr(httpx.AsyncClient, "get", no_route)
-    reverse = await client.post("/api/geo/reverse", json={"latitude": CBD[0], "longitude": CBD[1]},
-                                headers=member)
+    reverse = await client.post("/api/geo/reverse", json=NOWHERE, headers=member)
     assert reverse.status_code == 503, reverse.text
+    named = await client.post("/api/geo/reverse", json={"latitude": CBD[0], "longitude": CBD[1]},
+                              headers=member)
+    assert named.status_code == 200 and named.json()["source"] == "gazetteer", named.text
     forward = await client.post("/api/geo/geocode", json={"query": "Kisumu"}, headers=member)
-    assert forward.status_code == 503, forward.text
+    assert forward.status_code == 200, forward.text
+    assert forward.json()["source"] == "gazetteer", "the offline list answers for a county or town"
+    unknown = await client.post("/api/geo/geocode", json={"query": "Atlantis XYZ"}, headers=member)
+    assert unknown.status_code == 503, unknown.text
     # The place search still answers, from the offline list, and says why the
     # streets are missing.
     places = await client.post("/api/geo/places", json={"query": "Kisumu"}, headers=member)
@@ -317,6 +367,101 @@ async def test_the_street_label_still_works_for_the_hex_tracer(monkeypatch):
 
     monkeypatch.setattr(geo_data, "_reverse_payload", fake)
     assert await geo_data.reverse_geocode(CBD[0], CBD[1]) == "Nairobi Central, Mama Ngina Street"
+
+
+# ── the shapes OpenStreetMap really sends ─────────────────────────────────────
+#
+# These rows are the live service's own answers (Nominatim jsonv2, fetched on
+# 2026-12-03), trimmed to the fields the parser reads. Each one broke a
+# reasonable assumption: the county is in `state`, `city` can be a ward, and a
+# road's address type is its road class.
+
+_LIVE_ROWS = {
+    "Kitengela": {
+        "lat": "-1.4745409", "lon": "36.9589935", "name": "Kitengela", "addresstype": "town",
+        "class": "place", "type": "town",
+        "display_name": "Kitengela, Oloosirkon/Sholinke ward, Kajiado East, Kajiado County, Kenya",
+        "address": {"town": "Kitengela", "city": "Oloosirkon/Sholinke ward", "county": "Kajiado East",
+                    "state": "Kajiado County", "country": "Kenya"},
+    },
+    "Moi Avenue Nairobi": {
+        "lat": "-1.2850010", "lon": "36.8252736", "name": "Moi Avenue", "addresstype": "secondary",
+        "class": "highway", "type": "secondary",
+        "display_name": "Moi Avenue, City Square sublocation, Starehe location, CBD division, Starehe, Nairobi, Nairobi County, 40204, Kenya",
+        "address": {"road": "Moi Avenue", "city_block": "City Square sublocation",
+                    "neighbourhood": "Starehe location", "suburb": "CBD division",
+                    "city_district": "Starehe", "city": "Nairobi", "state": "Nairobi County",
+                    "postcode": "40204", "country": "Kenya"},
+    },
+    "Kondele Kisumu": {
+        "lat": "-0.0824366", "lon": "34.7738438", "name": "Kondele", "addresstype": "quarter",
+        "class": "place", "type": "quarter",
+        "display_name": "Kondele, Nyawita sublocation, Kisumu Central, Kisumu, City of Kisumu, Kisumu County, 40103, Kenya",
+        "address": {"quarter": "Kondele", "suburb": "Nyawita sublocation", "city_district": "Kisumu Central",
+                    "city": "Kisumu", "municipality": "City of Kisumu", "state": "Kisumu County",
+                    "postcode": "40103", "country": "Kenya"},
+    },
+    "Kenyatta International Convention Centre": {
+        "lat": "-1.2885254", "lon": "36.8234290", "name": "Kenyatta International Convention Centre",
+        "addresstype": "building", "class": "building", "type": "yes",
+        "display_name": "Kenyatta International Convention Centre, Harambee Avenue, Central Business District, Starehe location, CBD division, Starehe, Nairobi, Nairobi County, 00200, Kenya",
+        "address": {"building": "Kenyatta International Convention Centre", "road": "Harambee Avenue",
+                    "commercial": "Central Business District", "neighbourhood": "Starehe location",
+                    "suburb": "CBD division", "city_district": "Starehe", "city": "Nairobi",
+                    "state": "Nairobi County", "postcode": "00200", "country": "Kenya"},
+    },
+}
+
+
+async def test_a_live_row_names_its_county_town_and_estate(client, member, monkeypatch):
+    _stub_geocoder(monkeypatch, [_LIVE_ROWS["Kitengela"]])
+    body = (await client.post("/api/geo/places", json={"query": "Kitengela"}, headers=member)).json()
+    row = body["places"][0]
+    # The offline row keeps its own readable parts; the geocoder's surveyed
+    # coordinates are merged into it.
+    assert row["source"] == "gazetteer+osm"
+    assert (row["latitude"], row["longitude"]) == (-1.4745409, 36.9589935)
+    assert row["town"] == "Kitengela" and row["county"] == "Kajiado"
+
+
+@pytest.mark.parametrize("query,kind,label,county,town,estate,street", [
+    ("Moi Avenue Nairobi", "street", "Moi Avenue, Nairobi, Nairobi County",
+     "Nairobi County", "Nairobi", "Starehe", "Moi Avenue"),
+    ("Kondele Kisumu", "estate", "Kondele, Kisumu, Kisumu County",
+     "Kisumu County", "Kisumu", "Kondele", None),
+    ("Kenyatta International Convention Centre", "landmark",
+     "Kenyatta International Convention Centre, Nairobi, Nairobi County",
+     "Nairobi County", "Nairobi", "Starehe", "Harambee Avenue"),
+])
+async def test_a_street_a_landmark_and_an_estate_are_told_apart(
+        client, member, monkeypatch, query, kind, label, county, town, estate, street):
+    _stub_geocoder(monkeypatch, [_LIVE_ROWS[query]])
+    body = (await client.post("/api/geo/places", json={"query": query}, headers=member)).json()
+    row = body["places"][0]
+    assert row["source"] == "osm" and row["kind"] == kind
+    # A road is a street, not a landmark; a building is a landmark.
+    assert row["label"] == label, "an administrative unit is not part of a place's name"
+    # The county is in `state`; `county` is the sub-county. A ward in `city`
+    # is not the town, and "City of Kisumu" is Kisumu.
+    assert (row["county"], row["town"], row["estate"], row["street"]) == (county, town, estate, street)
+
+
+async def test_a_live_reverse_answer_fills_the_same_parts(monkeypatch):
+    async def fake(lat, lng):
+        return {
+            "display_name": "Jomo Kenyatta Highway, Tom Mboya Estate, Nyawita sublocation, Shauri Moyo Kaloleni Ward, Kisumu, City of Kisumu, Kisumu County, 40100, Kenya",
+            "address": {"road": "Jomo Kenyatta Highway", "quarter": "Tom Mboya Estate",
+                        "suburb": "Nyawita sublocation", "city_district": "Shauri Moyo Kaloleni Ward",
+                        "city": "Kisumu", "municipality": "City of Kisumu", "state": "Kisumu County",
+                        "postcode": "40100", "country": "Kenya"},
+        }
+
+    monkeypatch.setattr(geo_data, "_reverse_payload", fake)
+    details = await geo_data.reverse_details(KISUMU[0], KISUMU[1])
+    assert details["source"] == "osm"
+    assert details["label"] == "Tom Mboya Estate, Kisumu"
+    assert (details["county"], details["town"], details["estate"], details["street"]) == (
+        "Kisumu County", "Kisumu", "Tom Mboya Estate", "Jomo Kenyatta Highway")
 
 
 # ── the device fix is not the search location ──────────────────────────────────

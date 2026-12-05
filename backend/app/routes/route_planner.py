@@ -28,7 +28,7 @@ from app.models.routing import ROUTE_STATUSES, RoutePlan, RouteStop
 from app.models.tools import CourierRegistration, CourierShipment
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
-from app.services import routing
+from app.services import location_privacy, routing
 from app.services.notification_service import create_notification
 
 router = APIRouter()
@@ -138,12 +138,36 @@ async def _persist(db: AsyncSession, courier: CourierRegistration, vendor: Vendo
     return plan
 
 
+def _soft_km(km):
+    return None if km is None else round(float(km), 1)
+
+
 async def _plan_out(db: AsyncSession, plan: RoutePlan, me: Vendor) -> dict:
+    """One plan, as its viewer is allowed to see it.
+
+    The courier who runs the plan works with the real stops: they typed them or
+    accepted the parcels. A sender or receiver whose parcel is on the run sees
+    the run (their parcel is on it, and when) and their own stop exactly —
+    they are the ones who gave that address. Every other stop is somebody
+    else's door, so it travels as an area point with no address, no phone and
+    no tracking number, and so does the courier's depot.
+    """
     courier = await db.get(CourierRegistration, plan.courier_id)
     owner = await db.get(Vendor, plan.vendor_id)
     stops = (await db.execute(
         select(RouteStop).where(RouteStop.route_plan_id == plan.id).order_by(RouteStop.sequence)
     )).scalars().all()
+    is_courier = plan.vendor_id == me.id
+    shipment_ids = [s.shipment_id for s in stops if s.shipment_id]
+    my_shipments: set = set()
+    if shipment_ids and not is_courier:
+        rows = (await db.execute(
+            select(CourierShipment.id, CourierShipment.sender_vendor_id, CourierShipment.receiver_vendor_id)
+            .where(CourierShipment.id.in_(shipment_ids))
+        )).all()
+        my_shipments = {r.id for r in rows if me.id in (r.sender_vendor_id, r.receiver_vendor_id)}
+    start_lat, start_lng, start_moved = location_privacy.point_for(
+        plan.start_lat, plan.start_lng, authorised=is_courier)
     return {
         "id": str(plan.id),
         "name": plan.name,
@@ -160,19 +184,40 @@ async def _plan_out(db: AsyncSession, plan: RoutePlan, me: Vendor) -> dict:
         "average_speed_kmh": plan.average_speed_kmh,
         "return_to_start": plan.return_to_start,
         "algorithm": plan.algorithm,
-        "start_label": plan.start_label,
-        "start": {"lat": plan.start_lat, "lng": plan.start_lng},
+        # The courier's own words for where the run starts may be an address;
+        # a customer on the run gets the point as an area and no label.
+        "start_label": plan.start_label if is_courier else None,
+        "start": {"lat": start_lat, "lng": start_lng, "approximate": start_moved},
         "notes": plan.notes,
         "created_at": plan.created_at.isoformat(),
-        "mine": plan.vendor_id == me.id,
-        "stops": [{
-            "id": str(s.id), "sequence": s.sequence, "label": s.label, "address": s.address,
-            "contact_phone": s.contact_phone, "lat": s.geo_lat, "lng": s.geo_lng,
-            "weight_kg": s.weight_kg, "priority": s.priority,
-            "distance_from_prev_km": s.distance_from_prev_km, "cumulative_km": s.cumulative_km,
-            "eta_minutes": s.eta_minutes, "solved": s.solved,
-            "shipment_id": str(s.shipment_id) if s.shipment_id else None,
-        } for s in stops],
+        "mine": is_courier,
+        "stops": [_stop_out(s, authorised=is_courier or s.shipment_id in my_shipments) for s in stops],
+    }
+
+
+def _stop_out(s: RouteStop, *, authorised: bool) -> dict:
+    """A stop as the viewer may read it.
+
+    `authorised` is the courier, or the sender/receiver of the parcel this stop
+    delivers. For anyone else the point is an area, and the address, the phone
+    and the tracking number (which is a key to the shipment record) stay here.
+    """
+    lat, lng, moved = location_privacy.point_for(s.geo_lat, s.geo_lng, authorised=authorised)
+    return {
+        "id": str(s.id), "sequence": s.sequence,
+        "label": s.label if authorised else f"Stop {s.sequence}",
+        "address": s.address if authorised else None,
+        "contact_phone": s.contact_phone if authorised else None,
+        "lat": lat, "lng": lng, "approximate": moved,
+        "weight_kg": s.weight_kg, "priority": s.priority,
+        # A leg length between two stops the viewer may not read is a bearing
+        # between two doors, so it is given to the nearest 100 m — enough to
+        # follow a run, not enough to survey it.
+        "distance_from_prev_km": s.distance_from_prev_km if authorised else _soft_km(s.distance_from_prev_km),
+        "cumulative_km": s.cumulative_km if authorised else _soft_km(s.cumulative_km),
+        "eta_minutes": s.eta_minutes, "solved": s.solved,
+        "shipment_id": str(s.shipment_id) if (s.shipment_id and authorised) else None,
+        "mine": authorised,
     }
 
 

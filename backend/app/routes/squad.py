@@ -37,7 +37,7 @@ from app.database import get_db
 from app.models.hustle import HustleContract, HustleJobCall, HustleSquad, HustleSquadMember
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
-from app.services import hustle
+from app.services import hustle, location_privacy
 from app.services.hustle import (
     DAILY_SAFE_LIMIT, TIER_ORDER, XP_RATING_BONUS,
 )
@@ -102,9 +102,19 @@ async def _call_out(db: AsyncSession, call: HustleJobCall, me: Vendor, lat: Opti
     if contract:
         worker = await db.get(Vendor, contract.player_vendor_id)
         worker_name = worker.business_name if worker else None
+    # Where the job is. The client who posted it, and the worker who accepted
+    # it, need the real point to get there. Everyone else browsing the league
+    # gets the area — enough to decide whether the job is worth the trip,
+    # never enough to walk to somebody's door.
+    authorised = call.vendor_id == me.id or bool(contract and contract.player_vendor_id == me.id)
+    geo_lat, geo_lng, geo_moved = location_privacy.point_for(
+        call.geo_lat, call.geo_lng, authorised=authorised)
+    # The distance is measured to the point above, not to the stored one: the
+    # origin can be any coordinates the caller sends, and a set of distances
+    # to the real point would draw the door on a map.
     distance = None
-    if lat is not None and lng is not None and call.geo_lat is not None and call.geo_lng is not None:
-        d = _dist_km(lat, lng, call.geo_lat, call.geo_lng)
+    if lat is not None and lng is not None and geo_lat is not None and geo_lng is not None:
+        d = _dist_km(lat, lng, geo_lat, geo_lng)
         distance = round(d, 1) if d is not None else None
     return {
         "id": str(call.id),
@@ -114,8 +124,9 @@ async def _call_out(db: AsyncSession, call: HustleJobCall, me: Vendor, lat: Opti
         "required_tier": call.required_tier,
         "pay_kes": call.pay_kes,
         "location": call.location,
-        "geo_lat": call.geo_lat,
-        "geo_lng": call.geo_lng,
+        "geo_lat": geo_lat,
+        "geo_lng": geo_lng,
+        "approximate": geo_moved,
         "squad_id": str(call.squad_id) if call.squad_id else None,
         "expires_at": call.expires_at.isoformat(),
         "status": call.status,
@@ -150,7 +161,10 @@ def _dist_km(lat1, lng1, lat2, lng2):
 async def _contract_out(db: AsyncSession, c: HustleContract, me: Vendor) -> dict:
     call = await db.get(HustleJobCall, c.job_call_id)
     player = await db.get(Vendor, c.player_vendor_id)
-    client = await db.get(Vendor, c.vendor_id) if call else None
+    # The client is the call's owner: a contract has no vendor_id of its own,
+    # and reading one here raised AttributeError, so accepting a call-up
+    # answered 500 after the contract had already been written.
+    client = await db.get(Vendor, call.vendor_id) if call else None
     # The payout, stated plainly the moment it exists: how much, how it moves,
     # to whose number, and when it was recorded. "direct" on this deployment
     # means the client settles the agreed KES by mobile money and this
@@ -165,12 +179,22 @@ async def _contract_out(db: AsyncSession, c: HustleContract, me: Vendor) -> dict
             "recorded_at": c.completed_at.isoformat() if c.completed_at else None,
             "ref": c.payout_ref,
         }
+    # Where the job is, for the two people who have to be there: the client
+    # who posted it and the worker who accepted it. Both are authorised, so
+    # both read the real point — which is what makes the worker's side of the
+    # rule ("the accepted worker gets the point") reachable at all.
+    job_lat, job_lng, job_moved = location_privacy.point_for(
+        call.geo_lat if call else None, call.geo_lng if call else None,
+        authorised=bool(call and (call.vendor_id == me.id or c.player_vendor_id == me.id)))
     return {
         "id": str(c.id),
         "job_call_id": str(c.job_call_id),
         "title": call.title if call else None,
         "skill": call.skill if call else None,
         "location": call.location if call else None,
+        "geo_lat": job_lat,
+        "geo_lng": job_lng,
+        "approximate": job_moved,
         "pay_kes": c.agreed_pay_kes,
         "status": c.status,
         "otp_verified": c.otp_verified,
@@ -265,7 +289,12 @@ async def list_calls(
         rows = rows_res.scalars().all()
         if olat is not None and olng is not None:
             def dist(call):
-                d = _dist_km(olat, olng, call.geo_lat, call.geo_lng)
+                # Every call on this board is somebody else's and still open,
+                # so the browser is never the client or the accepted worker:
+                # order and filter by the area point `_call_out` will return.
+                shown_lat, shown_lng, _ = location_privacy.point_for(
+                    call.geo_lat, call.geo_lng)
+                d = _dist_km(olat, olng, shown_lat, shown_lng)
                 return 1e9 if d is None else d
             rows = sorted(rows, key=dist)
             rows = [r for r in rows if dist(r) <= radius_km] or rows  # empty radius keeps the list honest

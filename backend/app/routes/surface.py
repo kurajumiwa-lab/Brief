@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 
 
+from app.services import location_privacy
 from app.services.discovery_visibility import discoverable
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
@@ -217,7 +218,11 @@ async def surface_feed(
     calls = []
     for c in res.scalars().all():
         client = vendors_by_id.get(c.vendor_id)
-        d = _dist_km(vlat, vlng, c.geo_lat, c.geo_lng)
+        # Measured to the area point the league publishes for a call-up. The
+        # origin is the viewer's own point, which they can move, so a distance
+        # to the stored one would be a bearing on somebody's door.
+        shown_lat, shown_lng = location_privacy.area_point(c.geo_lat, c.geo_lng)
+        d = _dist_km(vlat, vlng, shown_lat, shown_lng)
         calls.append(card(
             f"call-{c.id}", "callup", c.created_at,
             {
@@ -355,7 +360,10 @@ async def surface_feed(
     )
     vnds = []
     for v in vres2.scalars().all():
-        d = _dist_km(vlat, vlng, v.geo_lat, v.geo_lng)
+        # To the pin a hidden vendor is shown at, never to the stored point.
+        shown_lat, shown_lng, _ = location_privacy.vendor_point(
+            v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location))
+        d = _dist_km(vlat, vlng, shown_lat, shown_lng)
         vnds.append(card(
             f"vnd-{v.id}", "vendor", v.last_active or v.joined_at,
             {
@@ -363,6 +371,9 @@ async def surface_feed(
                 "categories": list(v.business_categories or [])[:3],
                 "location": v.physical_location,
                 "distance_km": round(d, 1) if d is not None else None,
+                # The distance is to the pin above: the owner's own when they
+                # publish it, their neighbourhood centre when they hide it.
+                "approximate": bool(v.hide_exact_location),
             },
             {"to": "/network"},
             {"label": "Connect", "to": "/network"},

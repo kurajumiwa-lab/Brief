@@ -28,8 +28,18 @@ import unicodedata
 from functools import lru_cache
 from typing import Optional
 
+from app.services import h3_geo
+
 _DATA = os.path.join(os.path.dirname(__file__), "data", "places.json")
 _FIELDS = ("name", "kind", "parent", "country", "latitude", "longitude", "population", "aliases")
+
+
+def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    dlat, dlng = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    a = (math.sin(dlat / 2) ** 2
+         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlng / 2) ** 2)
+    return 6371 * 2 * math.asin(math.sqrt(a))
+
 
 # Words people add to a place name without meaning a different place.
 _NOISE = re.compile(r"\b(county|town|city|estate|area|district|region|province)\b")
@@ -158,3 +168,23 @@ def search(query: str, limit: int = 8) -> list[dict]:
 
     scored.sort(key=lambda pair: (-pair[0], pair[1]["name"]))
     return [_as_place(row) for _, row in scored[: max(1, int(limit))]]
+
+
+def nearest(lat: float, lng: float) -> list[tuple[float, dict]]:
+    """Every row, nearest first, as (km, row).
+
+    The offline answer to "what is this point called?". 893 great-circle
+    distances is nothing, and it is the whole list that makes the answer
+    honest: the nearest *estate* and the nearest *town* are often different
+    rows, and a point 40 km from anywhere is not in Kisumu just because Kisumu
+    is the closest name on the list.
+    """
+    if not h3_geo.valid_point(lat, lng):
+        return []
+    lat_f, lng_f = float(lat), float(lng)
+    out: list[tuple[float, dict]] = []
+    for row in _rows():
+        d = _km(lat_f, lng_f, row["latitude"], row["longitude"])
+        out.append((d, row))
+    out.sort(key=lambda pair: pair[0])
+    return out

@@ -22,7 +22,7 @@ from app.modules.business_pages.taxonomy import (
 )
 from app.modules.outside.ranking import haversine_km
 from app.modules.statuses.models import BusinessFollow
-from app.services import h3_geo
+from app.services import h3_geo, location_privacy
 from app.services.profile_handles import lock_namespace, valid_new_handle
 
 #: How many listed pages are read before the category, tag and radius filters
@@ -582,9 +582,14 @@ async def _owner_signals(db: AsyncSession, owner_ids) -> dict:
 
 def showcase_fields(page: BusinessPage, signals: dict, point=None, radius_km=None) -> dict:
     """What a card or a page says about itself beyond its words and pictures."""
+    # An area point, never the door. A page's pin is the owner's, and the
+    # public payload rounds it to the same ~1 km grid the feed uses. The
+    # distance is measured to that same point: a distance to the owner's
+    # stored pin would be a bearing on it.
+    shown_lat, shown_lng = location_privacy.area_point(page.latitude, page.longitude)
     distance = None
     if point is not None:
-        distance = haversine_km(point[0], point[1], page.latitude, page.longitude)
+        distance = haversine_km(point[0], point[1], shown_lat, shown_lng)
         if distance is not None:
             distance = round(distance, 1)
     near = distance is not None and radius_km is not None and distance <= radius_km
@@ -603,10 +608,8 @@ def showcase_fields(page: BusinessPage, signals: dict, point=None, radius_km=Non
         "tags": list(page.tags or []),
         "place": place_label(page),
         "county": page.county, "town": page.town, "estate": page.estate,
-        # An area point, never the door. A page's pin is the owner's, and the
-        # public payload rounds it to the same ~1 km grid the feed uses.
-        "geo_lat": round(page.latitude, 2) if page.latitude is not None else None,
-        "geo_lng": round(page.longitude, 2) if page.longitude is not None else None,
+        "geo_lat": shown_lat,
+        "geo_lng": shown_lng,
         "distance_km": distance,
         "near_you": near,
         "open_now": is_open,

@@ -32,6 +32,15 @@ def _enabled(monkeypatch):
     monkeypatch.setattr(live_settings, "PROFESSIONAL_PROFILE_ENABLED", True)
 
 
+def _km(lat1, lng1, lat2, lng2, digits=1):
+    """Great-circle kilometres, rounded the way the directory rounds them."""
+    import math
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(round(2 * 6371.0 * math.asin(math.sqrt(h)), 3), digits)
+
+
 async def _who(client, label):
     handle = f"sc-{label}-{uuid.uuid4().hex[:6]}"
     response = await client.post("/api/auth/register", json={
@@ -175,6 +184,11 @@ async def test_distance_is_measured_from_the_visitors_point_and_the_pin_is_never
     # An area point, never the door.
     assert card["geo_lat"] == round(KISUMU[0], 2) and card["geo_lng"] == round(KISUMU[1], 2)
     assert "latitude" not in card and "longitude" not in card
+    # And the number beside it is measured to that area, not to the pin. The
+    # visitor chooses `lat`/`lng`, so a distance to the stored point would let
+    # them draw the door from a handful of calls.
+    assert card["distance_km"] == _km(KISUMU[0] + 0.01, KISUMU[1], round(KISUMU[0], 2), round(KISUMU[1], 2))
+    assert card["distance_km"] != _km(KISUMU[0] + 0.01, KISUMU[1], *KISUMU)
 
     far = await _card(client, page["id"], lat=NAIROBI[0], lng=NAIROBI[1], radius_km=15)
     assert far["near_you"] is False and "near_you" not in far["badges"]

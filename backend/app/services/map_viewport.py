@@ -51,7 +51,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.services import h3_geo
+from app.services import location_privacy
 
 # ── Kinds ──────────────────────────────────────────────────────────────────────
 MARKETS = "markets"
@@ -483,7 +483,8 @@ async def vendor_clusters(
     return out
 
 
-def vendor_pin(lat: Optional[float], lng: Optional[float], hidden: bool) -> Tuple[Optional[float], Optional[float], bool]:
+def vendor_pin(lat: Optional[float], lng: Optional[float], hidden: bool,
+               authorised: bool = False) -> Tuple[Optional[float], Optional[float], bool]:
     """The point to draw for a vendor — which is not always their point.
 
     `hide_exact_location` is the vendor's promise that the door is not
@@ -492,18 +493,14 @@ def vendor_pin(lat: Optional[float], lng: Optional[float], hidden: bool) -> Tupl
     the right neighbourhood, it is never the door, and it is the same point
     every time, so the marker does not wander between requests.
 
+    The rule itself lives in `location_privacy` so the map, the listing
+    endpoints and the feed cannot drift apart again. `authorised` is the owner
+    looking at their own pin.
+
     Returns (lat, lng, moved). `moved` is true when the point was pulled off
     the door, so the map can say "around here" instead of pretending.
     """
-    if lat is None or lng is None:
-        return None, None, False
-    if not hidden:
-        return round(float(lat), 6), round(float(lng), 6), False
-    try:
-        centre_lat, centre_lng = h3_geo.cell_center(h3_geo.cell(float(lat), float(lng), h3_geo.WARD_RES))
-    except (ValueError, TypeError):
-        return None, None, False
-    return round(float(centre_lat), 6), round(float(centre_lng), 6), True
+    return location_privacy.vendor_point(lat, lng, hidden=bool(hidden), authorised=authorised)
 
 
 async def vendor_points(
