@@ -41,6 +41,7 @@ from app.modules.street.models import (
 )
 from app.services import h3_geo, hex_context
 from app.services.notification_service import create_notification
+from app.services import location_privacy
 from app.services.routing import haversine_km
 
 NAIROBI = ZoneInfo("Africa/Nairobi")
@@ -182,9 +183,9 @@ async def viewer_point(db: AsyncSession, vendor: Vendor) -> Optional[dict]:
     prefs = (await db.execute(
         select(OutsideDiscoveryPref).where(OutsideDiscoveryPref.vendor_id == vendor.id)
     )).scalar_one_or_none()
-    if prefs is not None and h3_geo.valid_point(prefs.geo_lat, prefs.geo_lng):
-        return _point(prefs.geo_lat, prefs.geo_lng, label=prefs.label,
-                      source=prefs.source or "manual")
+    if prefs is not None and h3_geo.valid_point(prefs.selected_latitude, prefs.selected_longitude):
+        return _point(prefs.selected_latitude, prefs.selected_longitude, label=prefs.selected_label,
+                      source=prefs.selected_source or "manual")
     if h3_geo.valid_point(vendor.geo_lat, vendor.geo_lng):
         return _point(vendor.geo_lat, vendor.geo_lng, label=vendor.physical_location,
                       source="vendor_profile")
@@ -480,9 +481,17 @@ def _match(lobby: StreetLobby, vendor: Optional[Vendor], point: Optional[dict] =
     reasons: list[str] = []
     distance = None
     if point and lobby.h3_r9:
+        # A table is where somebody is right now. The host sees their own
+        # point; everyone else is measured to the area the table publishes,
+        # because the origin is the viewer's own point and a distance to the
+        # real spot can be walked in on.
+        if lobby.host_vendor_id == vendor.id:
+            shown_lat, shown_lng = lobby.geo_lat, lobby.geo_lng
+        else:
+            shown_lat, shown_lng = location_privacy.area_point(lobby.geo_lat, lobby.geo_lng)
         distance = haversine_km(
             {"lat": point["lat"], "lng": point["lng"]},
-            {"lat": lobby.geo_lat, "lng": lobby.geo_lng},
+            {"lat": shown_lat, "lng": shown_lng},
         )
         level = _level_for(lobby, point)
         if level == "street":
@@ -495,7 +504,8 @@ def _match(lobby: StreetLobby, vendor: Optional[Vendor], point: Optional[dict] =
             score += 10
             reasons.append("Same town")
         if distance is not None and distance <= 2:
-            reasons.append(f"{distance:.1f} km away")
+            # Measured to the area the table publishes, so it reads as "about".
+            reasons.append(f"About {distance:.1f} km away")
     viewer_zone = " ".join(str(getattr(vendor, "physical_location", "") or "").split()).lower()
     zone = " ".join(str(lobby.zone or "").split()).lower()
     if zone and viewer_zone and (zone in viewer_zone or viewer_zone in zone):

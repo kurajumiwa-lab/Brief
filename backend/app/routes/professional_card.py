@@ -1,6 +1,7 @@
 """Professional profile card (Phase 5). Signed-in members only. 404 while PROFESSIONAL_PROFILE_ENABLED is off."""
 
 import re
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -99,12 +100,22 @@ async def save_my_page_settings(body: page_settings.PageSettingsIn, vendor: Vend
 
 
 @router.get("/page/{handle}")
-async def public_page(handle: str, db: AsyncSession = Depends(get_db)):
-    """The public Page (/page/:handle). Resolve the page identity, never the operator account."""
-    from app.modules.business_pages.service import public_card
-    card = await public_card(db, handle)
+async def public_page(handle: str, lat: Optional[float] = None, lng: Optional[float] = None,
+                      radius_km: Optional[float] = None, db: AsyncSession = Depends(get_db)):
+    """The public Page (/page/:handle). Resolve the page identity, never the operator account.
+
+    `lat` / `lng` are where the visitor is looking from, so the page can say
+    how far away it is. They are never stored and never change what is shown.
+    """
+    from app.modules.business_pages.service import draft_exists, public_card
+    point = (lat, lng) if lat is not None and lng is not None else None
+    card = await public_card(db, handle, point=point, radius_km=radius_km)
     if card is not None:
         return card
+    if await draft_exists(db, handle):
+        # A draft is its owner's work in progress. It is not the account's
+        # older card either, so there is nothing here to fall back to.
+        raise HTTPException(404, "Business not found")
     vendor = (await db.execute(select(Vendor).where(Vendor.vendor_handle == handle.lstrip("@").lower()))).scalar_one_or_none()
     if vendor is not None:
         from app.models.business_page import BusinessPage

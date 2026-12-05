@@ -275,12 +275,13 @@ def score_item(item: dict, ctx: RankContext) -> RankedItem:
 
     reasons: list = []
     if distance is not None:
+        # Every card's point is an area by the time it is scored (feed._item
+        # generalises first), so the distance is never said as if it were to
+        # a door. The reason is shown to the viewer as written.
         if distance <= NEAR_KM:
-            reasons.append(f"{distance:.1f} km away")
-        elif distance <= TOWN_KM:
-            reasons.append(f"{distance:.0f} km away")
+            reasons.append(f"About {distance:.1f} km away")
         else:
-            reasons.append(f"{distance:.0f} km away")
+            reasons.append(f"About {distance:.0f} km away")
     if item.get("location") and distance is None:
         reasons.append(str(item["location"]))
 

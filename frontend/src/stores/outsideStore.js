@@ -1,18 +1,21 @@
 import { create } from "zustand";
-import { outsideAPI } from "@/lib/api";
+import { geoAPI, outsideAPI } from "@/lib/api";
 import { describeFailure } from "@/lib/failure";
 
 /**
- * THE OUTSIDE STORE — where you are looking, what is around you, and what is
- * waiting for you.
+ * THE OUTSIDE STORE — where you are, where you are looking, what is around
+ * there, and what is waiting for you.
  *
  * Three pieces of state, deliberately kept together because they share one
  * question ("where am I?"):
  *
- *   location   the resolved point plus WHY it is that point. `source` is the
- *              honest part: `gps`, `manual`, `vendor_profile`, `market_zone`
- *              or `unset`. A denied GPS permission is `manual`-or-`unset`,
- *              never an error state.
+ *   location   the server's answer, and it answers THREE questions at once:
+ *              `lat` / `lng` / `label` / `source` — the search location after
+ *              the fallback chain (`gps`, `manual`, `vendor_profile`,
+ *              `market_zone` or `unset`); `selected_*` — the area the person
+ *              chose; `current_*` — where the device says they are. The last
+ *              two are separate on purpose: a device fix never moves the
+ *              search, and choosing an area never loses the fix.
  *   feed       one cursor-paged list. `loadMore` appends and dedupes by
  *              `kind:id`, so a re-ranked page cannot show a card twice.
  *   activity   grouped notifications and the two real waiting counts.
@@ -44,6 +47,31 @@ export const LAYERS = [
 ];
 
 const keyOf = (item) => `${item.kind}:${item.id}`;
+
+/** How long a device fix waits for a readable name before it is saved without one. */
+const GPS_NAME_TIMEOUT_MS = 3000;
+
+/**
+ * What the chip shows while a save is still in flight.
+ *
+ * Only the fields that were sent change. A new search point also moves the
+ * resolved `lat` / `lng` / `label` / `source`, because those are what the
+ * controls read; a device fix moves nothing but `current_*`.
+ */
+function mergeLocation(previous, patch) {
+  const next = { ...(previous || {}), ...patch };
+  if ("selected_latitude" in patch || "selected_longitude" in patch) {
+    const chosen = patch.selected_latitude != null && patch.selected_longitude != null;
+    next.lat = chosen ? patch.selected_latitude : null;
+    next.lng = chosen ? patch.selected_longitude : null;
+    next.label = chosen ? patch.selected_label ?? null : null;
+    next.source = chosen
+      ? patch.selected_source || "manual"
+      : ["gps", "manual"].includes(previous?.source) ? "unset" : previous?.source;
+  }
+  if ("search_radius_km" in patch) next.radius_km = patch.search_radius_km;
+  return next;
+}
 
 /**
  * THE REQUEST PARAMETERS FOR "AROUND YOU".
@@ -84,11 +112,17 @@ export const useOutsideStore = create((set, get) => ({
   },
 
   /**
-   * Ask the device where the person is — once, on request.
+   * Ask the device where the person is — once, on request — and record it as
+   * the DEVICE fix.
+   *
+   * It does not move the search. Someone in Nairobi CBD can be looking around
+   * Kitengela, and nothing the device says changes that; only `searchFromDevice`
+   * below puts the device point into the search location, and only because the
+   * person asked for exactly that.
    *
    * Three honest outcomes, and none of them is an error page:
    *
-   *   ok           the point was saved and the feed can use it
+   *   ok           the fix was recorded
    *   denied       the person said no — the previous area (or none) still works
    *   unavailable  this browser cannot share a location at all
    *
@@ -117,38 +151,88 @@ export const useOutsideStore = create((set, get) => ({
       set({ locationStatus: outcome.reason });
       return { ok: false, reason: outcome.reason };
     }
-    const saved = await get().setLocation({
-      geo_lat: outcome.coords.latitude,
-      geo_lng: outcome.coords.longitude,
-      source: "gps",
+    const { latitude, longitude, accuracy } = outcome.coords;
+    const device = {
+      lat: latitude,
+      lng: longitude,
+      accuracy_m: Number.isFinite(accuracy) ? Math.round(accuracy) : null,
       label: null,
+    };
+    // Name the fix, best effort. A point with no name is still a point, so a
+    // geocoder that cannot be reached costs the name and nothing else — and
+    // the wait is capped, because a public geocoder must never hold up the
+    // one thing the person asked for.
+    const controller = typeof AbortController === "undefined" ? null : new AbortController();
+    const giveUp = controller ? setTimeout(() => controller.abort(), GPS_NAME_TIMEOUT_MS) : null;
+    try {
+      const { data } = await geoAPI.reverse(
+        latitude, longitude, controller ? { signal: controller.signal } : undefined,
+      );
+      device.label = data?.label || null;
+    } catch { /* "Your current location" is an honest name too */ }
+    finally { if (giveUp) clearTimeout(giveUp); }
+
+    const saved = await get().setLocation({
+      current_latitude: latitude,
+      current_longitude: longitude,
+      current_accuracy_m: device.accuracy_m,
+      current_label: device.label,
     });
     if (!saved) {
       set({ locationStatus: "error" });
       return { ok: false, reason: "save_failed" };
     }
-    return { ok: true, location: saved };
+    return { ok: true, device };
   },
 
   /**
-   * Save where you are looking. Optimistic: the chip updates immediately and
-   * the server answer replaces it, so a slow network never makes the control
-   * feel broken. `share_location` is never implied by setting a point.
+   * "Look around where I am" — the device fix AND the search location, in one
+   * press, because that is what the button says. A refusal leaves the previous
+   * area exactly as it was.
+   */
+  searchFromDevice: async () => {
+    const result = await get().requestGps();
+    if (!result.ok) return result;
+    const saved = await get().selectArea({
+      latitude: result.device.lat,
+      longitude: result.device.lng,
+      label: result.device.label,
+      source: "gps",
+    });
+    if (!saved) return { ok: false, reason: "save_failed" };
+    return { ok: true, location: saved, device: result.device };
+  },
+
+  /**
+   * Choose the area to look around: a searched place, a dropped pin, or the
+   * device point. `source` records why — `gps` or `manual` — and nothing else
+   * in the preference is touched.
+   */
+  selectArea: ({ latitude, longitude, label = null, source = "manual" }) =>
+    get().setLocation({
+      selected_latitude: latitude,
+      selected_longitude: longitude,
+      selected_label: label,
+      selected_source: source,
+    }),
+
+  /** Forget the chosen area. The device fix, if any, is kept. */
+  clearSelectedArea: () =>
+    get().setLocation({ selected_latitude: null, selected_longitude: null }),
+
+  /**
+   * Save one change to the preference. Optimistic: the chip updates
+   * immediately and the server answer replaces it, so a slow network never
+   * makes the control feel broken. Only the fields in `patch` are sent —
+   * changing the radius touches neither point, and recording a device fix
+   * never moves the search. `share_location` is never implied by setting a
+   * point.
    */
   setLocation: async (patch) => {
     const previous = get().location;
-    set({ location: { ...(previous || {}), ...patch }, locationStatus: "saving" });
+    set({ location: mergeLocation(previous, patch), locationStatus: "saving" });
     try {
-      const { data } = await outsideAPI.setLocation({
-        label: patch.label ?? previous?.label ?? null,
-        geo_lat: patch.geo_lat ?? previous?.geo_lat ?? null,
-        geo_lng: patch.geo_lng ?? previous?.geo_lng ?? null,
-        source: patch.source ?? "manual",
-        radius_km: patch.radius_km ?? previous?.radius_km ?? 15,
-        layer: patch.layer ?? previous?.layer ?? "town",
-        interests: patch.interests ?? previous?.interests ?? [],
-        share_location: patch.share_location ?? previous?.share_location ?? false,
-      });
+      const { data } = await outsideAPI.setLocation(patch);
       set({ location: data, locationStatus: "ready" });
       return data;
     } catch {
@@ -243,7 +327,8 @@ export const useOutsideStore = create((set, get) => ({
 
   /**
    * Refresh the scope in one action: ask the device where the person is now,
-   * then ask the feed again around that point.
+   * make that the search location because they asked for it, then ask the feed
+   * again around that point.
    *
    * The permission is only ever requested from a press — a prompt nobody
    * asked for is a prompt people refuse — and a refusal is reported, never
@@ -252,12 +337,12 @@ export const useOutsideStore = create((set, get) => ({
    * would suggest the screen had changed when it had not.
    */
   refreshNearby: async () => {
-    const result = await get().requestGps();
+    const result = await get().searchFromDevice();
     if (!result.ok) return result;
     await get().loadFeed({
       kinds: get().kinds,
       query: get().lastQuery,
-      scope: get().scope,
+      scope: locationScope(get().location),
       force: true,
     });
     return result;
@@ -377,6 +462,37 @@ export function locationLabel(location) {
     default:
       return "Location unavailable";
   }
+}
+
+/** The area the person chose to look around, or null when they have not. */
+export function selectedArea(location) {
+  if (!location || location.selected_latitude == null || location.selected_longitude == null) {
+    return null;
+  }
+  return {
+    lat: location.selected_latitude,
+    lng: location.selected_longitude,
+    label: location.selected_label || null,
+    source: location.selected_source || "manual",
+    radius_km: location.search_radius_km ?? location.radius_km ?? 15,
+  };
+}
+
+/**
+ * Where the device says the person is, or null. Never the search centre by
+ * itself, and never shown to anyone but its owner.
+ */
+export function deviceFix(location) {
+  if (!location || location.current_latitude == null || location.current_longitude == null) {
+    return null;
+  }
+  return {
+    lat: location.current_latitude,
+    lng: location.current_longitude,
+    accuracy_m: location.current_accuracy_m ?? null,
+    label: location.current_label || null,
+    at: location.current_at || null,
+  };
 }
 
 /** True when the app has a point it can honestly stand behind. */

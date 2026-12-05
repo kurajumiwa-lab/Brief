@@ -31,7 +31,8 @@ export default function ScopeBar({ scope, onCentreOnMe, className }) {
   const location = useOutsideStore((s) => s.location);
   const locationStatus = useOutsideStore((s) => s.locationStatus);
   const setLocation = useOutsideStore((s) => s.setLocation);
-  const requestGps = useOutsideStore((s) => s.requestGps);
+  const selectArea = useOutsideStore((s) => s.selectArea);
+  const searchFromDevice = useOutsideStore((s) => s.searchFromDevice);
 
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -54,7 +55,7 @@ export default function ScopeBar({ scope, onCentreOnMe, className }) {
     : scope?.detail || "Showing everything the network has.";
 
   const useMyLocation = async () => {
-    const result = await requestGps();
+    const result = await searchFromDevice();
     if (result.ok) {
       toast.success("Showing what's around you.");
       onCentreOnMe?.();
@@ -80,10 +81,10 @@ export default function ScopeBar({ scope, onCentreOnMe, className }) {
     try {
       const pin = parsePin(text);
       const saved = pin
-        ? await setLocation({ label: "Pasted pin", geo_lat: pin.lat, geo_lng: pin.lng, source: "manual" })
+        ? await selectArea({ latitude: pin.lat, longitude: pin.lng, label: "Pasted pin", source: "manual" })
         : await (async () => {
             const { data } = await geoAPI.geocode(text);
-            return setLocation({ label: text, geo_lat: data.lat, geo_lng: data.lng, source: "manual" });
+            return selectArea({ latitude: data.lat, longitude: data.lng, label: text, source: "manual" });
           })();
       setSaving(false);
       if (saved) {
@@ -164,7 +165,7 @@ export default function ScopeBar({ scope, onCentreOnMe, className }) {
                   aria-pressed={active}
                   disabled={locked}
                   title={locked ? "A region has its own reach. Choose “around me” to change this." : option.hint}
-                  onClick={() => setLocation({ radius_km: option.value })}
+                  onClick={() => setLocation({ search_radius_km: option.value })}
                   data-testid={`regions-radius-${option.value}`}
                   className={cn(
                     "inline-flex h-9 items-center rounded-full border px-3 text-2xs font-extrabold transition-colors",

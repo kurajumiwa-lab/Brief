@@ -100,6 +100,9 @@ export default function YouView({
               <Button as={Link} to="/you/page" size="sm" variant="secondary" icon={PenLine}>
                 Edit
               </Button>
+              <Button as={Link} to="/you/pages" size="sm" variant="ghost">
+                All pages
+              </Button>
               <Button size="sm" variant="ghost" icon={Share2} onClick={onShare} aria-label="Share page" />
             </div>
           </div>

@@ -34,6 +34,7 @@ from app.modules.trade.models import (
 )
 from app.platform.event_outbox import emit
 from app.services.notification_service import create_notification
+from app.services import location_privacy
 from app.services.routing import haversine_km
 
 log = logging.getLogger("brief.trade")
@@ -120,6 +121,12 @@ async def to_dict(db: AsyncSession, r: BusinessRequest, viewer: Vendor) -> dict:
              "at": e.created_at.isoformat()}
             for e in rows
         ]
+    # The requester's own point is exact for them; anyone else is measured to
+    # the area the request publishes.
+    shown_lat, shown_lng = (
+        (r.geo_lat, r.geo_lng) if mine
+        else location_privacy.area_point(r.geo_lat, r.geo_lng)
+    )
     out = {
         "id": str(r.id),
         "request_type": r.request_type.value if hasattr(r.request_type, "value") else r.request_type,
@@ -145,11 +152,13 @@ async def to_dict(db: AsyncSession, r: BusinessRequest, viewer: Vendor) -> dict:
         "is_mine": mine,
         "created_at": r.created_at.isoformat(),
         "closed_at": r.closed_at.isoformat() if r.closed_at else None,
+        # Measured to the area a request publishes, not to where the
+        # requester actually is: the viewer's own point is theirs to move.
         "distance_km": (
             None if None in (viewer.geo_lat, viewer.geo_lng, r.geo_lat, r.geo_lng)
             else round(haversine_km(
                 {"lat": viewer.geo_lat, "lng": viewer.geo_lng},
-                {"lat": r.geo_lat, "lng": r.geo_lng}) or 0.0, 1)
+                {"lat": shown_lat, "lng": shown_lng}) or 0.0, 1)
         ),
         # The audit trail is the requester's instrument; other viewers get the
         # facts (status, offers, counts) without the play-by-play.
@@ -553,9 +562,10 @@ async def fit_for(db: AsyncSession, request: BusinessRequest, viewer: Vendor) ->
         context.append("Shared words with your profile: " + ", ".join(overlap[:4]) + ".")
     distance = None
     if None not in (viewer.geo_lat, viewer.geo_lng, request.geo_lat, request.geo_lng):
+        shown_lat, shown_lng = location_privacy.area_point(request.geo_lat, request.geo_lng)
         distance = round(haversine_km(
             {"lat": viewer.geo_lat, "lng": viewer.geo_lng},
-            {"lat": request.geo_lat, "lng": request.geo_lng}) or 0.0, 1)
+            {"lat": shown_lat, "lng": shown_lng}) or 0.0, 1)
         context.append(f"About {distance} km away.")
 
     total = len(requirements)

@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/Toast";
 import { squadAPI, apiError } from "@/lib/api";
 import { currency, num, relativeTime, shortDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { distanceAway, distanceShort } from "@/lib/distance";
 
 export const JOB_CATEGORIES = [
   {
@@ -391,7 +392,9 @@ export function JobCard({
                 <MapPin size={11} className="text-brand-600 shrink-0" />
                 <span className="truncate max-w-[9rem]">{call.location || "Market zone"}</span>
                 {typeof call.distance_km === "number" && (
-                  <span className="text-micro font-mono text-ink-4">({call.distance_km} km)</span>
+                  <span className="text-micro font-mono text-ink-4">
+                    ({distanceShort(call.distance_km, call.approximate)})
+                  </span>
                 )}
               </span>
             </div>
@@ -502,7 +505,7 @@ export function JobDetailsModal({
               <p className="text-xs font-semibold text-ink-1">{clientName}</p>
               <p className="text-micro text-ink-4">
                 {call.location || "Market zone"}
-                {typeof call.distance_km === "number" ? ` · ${call.distance_km} km away` : ""}
+                {typeof call.distance_km === "number" ? ` · ${distanceAway(call.distance_km, call.approximate)}` : ""}
               </p>
             </div>
           </div>

@@ -201,34 +201,55 @@ function RouteDrawer({ plan, onClose, onStatus, onToggleStop }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={STATUS_BADGE[plan.status] || "gray"} size="xs">{plan.status}</Badge>
-          {plan.start_label && <Badge variant="outline" size="xs"><MapPin size={9} /> from {plan.start_label}</Badge>}
+          {(plan.start_label || !plan.mine) && (
+            <Badge variant="outline" size="xs">
+              <MapPin size={9} /> from {plan.start_label || "the courier's start"}
+              {!plan.mine && plan.start?.approximate ? " (area)" : ""}
+            </Badge>
+          )}
           {plan.return_to_start && <Badge variant="outline" size="xs">returns to start</Badge>}
         </div>
 
         <ol className="space-y-1.5">
-          {plan.stops.map((s) => (
-            <li key={s.id} className={cn("flex items-start gap-3 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2", s.solved && "opacity-60")}>
-              <button
-                onClick={() => onToggleStop(plan, s)}
-                className="mt-0.5 text-ink-4 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
-                title={s.solved ? "Mark as not done" : "Mark as done"}
-              >
-                {s.solved ? <CheckCircle2 size={15} className="text-brand-600 dark:text-brand-400" /> : <Circle size={15} />}
-              </button>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-ink-1 truncate">
-                  <span className="font-mono text-ink-4">{s.sequence}.</span> {s.label}
-                </p>
-                <p className="text-2xs text-ink-4 truncate">
-                  {[s.address, s.weight_kg ? `${s.weight_kg} kg` : null, s.priority > 0 ? `priority ${s.priority}` : null].filter(Boolean).join(" · ") || "no address on file"}
-                </p>
-              </div>
-              <div className="text-right shrink-0 text-2xs font-mono text-ink-4">
-                <p>{s.distance_from_prev_km} km</p>
-                <p>{s.eta_minutes} min{Number.isFinite(s.cumulative_km) ? ` · ${s.cumulative_km} km` : ""}</p>
-              </div>
-            </li>
-          ))}
+          {plan.stops.map((s) => {
+            // A stop the viewer is not entitled to is somebody else's door.
+            // The server sends its area and no address; say that, rather than
+            // "no address on file", which would blame the courier's data for a
+            // privacy rule. Only the courier ticks stops off.
+            const mine = Boolean(s.mine);
+            const facts = [s.address, s.weight_kg ? `${s.weight_kg} kg` : null, s.priority > 0 ? `priority ${s.priority}` : null]
+              .filter(Boolean).join(" · ");
+            const mark = s.solved
+              ? <CheckCircle2 size={15} className="text-brand-600 dark:text-brand-400" />
+              : <Circle size={15} />;
+            return (
+              <li key={s.id} className={cn("flex items-start gap-3 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2", s.solved && "opacity-60")}>
+                {plan.mine ? (
+                  <button
+                    onClick={() => onToggleStop(plan, s)}
+                    className="mt-0.5 text-ink-4 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
+                    title={s.solved ? "Mark as not done" : "Mark as done"}
+                  >
+                    {mark}
+                  </button>
+                ) : (
+                  <span className="mt-0.5 text-ink-4" aria-hidden="true">{mark}</span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-ink-1 truncate">
+                    <span className="font-mono text-ink-4">{s.sequence}.</span> {s.label}
+                  </p>
+                  <p className="text-2xs text-ink-4 truncate" data-testid={mine ? "stop-facts" : "stop-hidden"}>
+                    {mine ? facts || "no address on file" : "another customer's stop · area only"}
+                  </p>
+                </div>
+                <div className="text-right shrink-0 text-2xs font-mono text-ink-4">
+                  <p>{s.distance_from_prev_km} km</p>
+                  <p>{s.eta_minutes} min{Number.isFinite(s.cumulative_km) ? ` · ${s.cumulative_km} km` : ""}</p>
+                </div>
+              </li>
+            );
+          })}
         </ol>
 
         {plan.mine && (

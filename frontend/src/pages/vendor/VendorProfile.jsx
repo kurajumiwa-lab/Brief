@@ -27,6 +27,7 @@ import { SelectedWork, AddWorkItemModal } from "@/components/vendor/SelectedWork
 import StockCard, { getStockVisibilityStatus } from "@/components/stock/StockCard";
 import SourceDialog from "@/components/stock/SourceDialog";
 import { Check } from "@/components/forms/GroupForm";
+import VendorLocationFields, { emptyVendorLocation, vendorLocationPayload } from "@/components/vendor/VendorLocationFields";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
 import { vendorAPI, stockAPI, passportAPI, credentialsAPI, professionalAPI, apiError } from "@/lib/api";
@@ -360,9 +361,9 @@ export default function VendorProfile() {
                   </Badge>
                 )}
                 <span>Business profile and public storefront</span>
-                {vendor.physical_location && (
+                {placeLine(vendor) && (
                   <span className="inline-flex items-center gap-1">
-                    <MapPin size={12} aria-hidden="true" /> {vendor.physical_location}
+                    <MapPin size={12} aria-hidden="true" /> {placeLine(vendor)}
                   </span>
                 )}
               </div>
@@ -752,7 +753,8 @@ export default function VendorProfile() {
             <h2 className="text-sm font-bold text-ink-1">The business</h2>
             <Detail label="Trades as" value={vendor.business_name} />
             <Detail label="Handle" value={`@${vendor.vendor_handle}`} mono />
-            <Detail label="Based in" value={vendor.physical_location} />
+            <Detail label="Based in" value={placeLine(vendor)} />
+            <Detail label="Serves within" value={vendor.service_radius_km ? `${num(vendor.service_radius_km)} km` : null} />
             <Detail label="Categories" value={categories.join(", ")} />
             <Detail label="Current role" value={role ? `${role.emoji} ${role.label}` : null} />
             {vendor.finance_mode === "halal_sharia" && (
@@ -909,8 +911,25 @@ function GallerySinglePicker({ label, hint, value, onChange, testId }) {
   );
 }
 
+/**
+ * Where a business says it is, in one line. The typed address wins when there
+ * is one; otherwise the county / town / estate parts are joined, so a vendor
+ * who filled in the parts never has to type the same place twice.
+ */
+function placeLine(vendor) {
+  const typed = (vendor?.physical_location || "").trim();
+  if (typed) return typed;
+  const parts = [];
+  for (const part of [vendor?.estate, vendor?.town, vendor?.county]) {
+    const clean = (part || "").trim();
+    if (clean && !parts.some((p) => p.toLowerCase() === clean.toLowerCase())) parts.push(clean);
+  }
+  return parts.join(", ");
+}
+
 function EditProfileDrawer({ open, onClose, vendor, profile, onSaved }) {
   const [form, setForm] = useState({});
+  const [place, setPlace] = useState(() => emptyVendorLocation());
   const [busy, setBusy] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const multiGalleryRef = useRef(null);
@@ -920,7 +939,6 @@ function EditProfileDrawer({ open, onClose, vendor, profile, onSaved }) {
       setForm({
         business_name: vendor.business_name || "",
         business_description: vendor.business_description || "",
-        physical_location: vendor.physical_location || "",
         allow_direct_calls: !!vendor.allow_direct_calls,
         business_categories: (vendor.business_categories || []).join(", "),
         primary_goods: (profile?.primary_goods || []).join(", "),
@@ -940,6 +958,12 @@ function EditProfileDrawer({ open, onClose, vendor, profile, onSaved }) {
         sender_role: profile?.chat_identity?.sender_role || "Owner",
       });
   }, [open, vendor, profile]);
+
+  // Where the business is has its own draft: a picked place fills the parts
+  // and the pin together, so they are edited as one thing.
+  useEffect(() => {
+    if (open) setPlace(emptyVendorLocation(vendor));
+  }, [open, vendor]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
@@ -976,7 +1000,7 @@ function EditProfileDrawer({ open, onClose, vendor, profile, onSaved }) {
         vendorAPI.update({
           business_name: form.business_name.trim(),
           business_description: form.business_description.trim() || null,
-          physical_location: form.physical_location.trim() || null,
+          ...vendorLocationPayload(place),
           allow_direct_calls: !!form.allow_direct_calls,
           business_categories: splitList(form.business_categories),
         }),
@@ -1032,7 +1056,10 @@ function EditProfileDrawer({ open, onClose, vendor, profile, onSaved }) {
       <div className="space-y-4">
         <Input label="Business name" required value={form.business_name || ""} onChange={set("business_name")} />
         <Textarea label="About" rows={3} value={form.business_description || ""} onChange={set("business_description")} hint="Two lines is plenty — what you sell and who you sell to." />
-        <Input label="Location" value={form.physical_location || ""} onChange={set("physical_location")} />
+        <VendorLocationFields
+          value={place}
+          onChange={(patch) => setPlace((current) => ({ ...current, ...patch }))}
+        />
         <Check checked={form.allow_direct_calls} onChange={set("allow_direct_calls")} label="Allow direct calls from order counterparties" />
         <p className="-mt-2 text-micro text-ink-4">Your number is shared only on an order with its other participant, and only while this setting is on. In-app chat stays available either way.</p>
         <Input label="Categories" value={form.business_categories || ""} onChange={set("business_categories")} hint="Comma separated" />

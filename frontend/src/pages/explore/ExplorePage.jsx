@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Compass, Heart, MapPin, Package, ShoppingBag, ShieldCheck, Store, Wrench, CalendarDays, ArrowRight, X } from "lucide-react";
+import { Compass, Heart, MapPin, ShieldCheck, Store, X } from "lucide-react";
 import MarketplaceSearch, { CategoryRow } from "@/components/search/MarketplaceSearch";
 import LocationBar from "@/components/outside/LocationBar";
 import RegionPicker from "@/components/regions/RegionPicker";
 import ResultDeck from "@/components/discover/ResultDeck";
 import ListingCard from "@/components/listings/ListingCard";
+import BusinessDirectory from "@/components/business/BusinessDirectory";
+import BusinessHero from "@/components/business/BusinessHero";
 import Chip from "@/components/ui/Chip";
 import { SpotDealModal } from "@/components/spotted/SpottedDealUI";
-import { businessPagesAPI, outsideAPI, serviceProviderAPI, spottedDealAPI } from "@/lib/api";
+import { outsideAPI, serviceProviderAPI, spottedDealAPI } from "@/lib/api";
 import {
   DEFAULT_REGION, REGION_BY_SLUG, REGION_SCOPE_RADIUS_KM, regionAnchor, regionFromPlace,
 } from "@/config/regions";
@@ -100,13 +102,6 @@ const TYPE_FILTERS = [
 
 const REGION_KEY = "brief-discovery-region";
 
-const PAGE_DISCOVERY_CATEGORIES = [
-  { title: "Products & goods", description: "Shops, food, clothing, supplies", kind: "listing", Icon: ShoppingBag },
-  { title: "Professional services", description: "Repairs, beauty, consulting", kind: "service", Icon: Wrench },
-  { title: "Events", description: "Activities and bookings", kind: "event", Icon: CalendarDays },
-  { title: "Rentals", description: "Equipment, spaces, vehicles", kind: "rental", Icon: Package },
-];
-
 export default function ExplorePage({ demo = null }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -129,14 +124,6 @@ export default function ExplorePage({ demo = null }) {
   const spottedRequest = useRef(0);
   const [spottedError, setSpottedError] = useState("");
   const [providers, setProviders] = useState([]);
-  const [businessPages, setBusinessPages] = useState([]);
-  const [businessPagesStatus, setBusinessPagesStatus] = useState("idle");
-  const [businessPagesError, setBusinessPagesError] = useState("");
-  const [businessPagesReload, setBusinessPagesReload] = useState(0);
-  // Pages are found by niche, never as a wall of accounts. `pageNiches` is the
-  // directory; picking one asks for that niche only.
-  const [pageNiches, setPageNiches] = useState([]);
-  const [pageNiche, setPageNiche] = useState("");
   const [providerStatus, setProviderStatus] = useState("idle");
   const [providerError, setProviderError] = useState("");
   const [providerReload, setProviderReload] = useState(0);
@@ -241,35 +228,6 @@ export default function ExplorePage({ demo = null }) {
       loadFeed({ kinds, query: q || null, scope: feedScope });
     }
   }, [demo, isServices, isPages, kinds, q, loadFeed, feedScope, location]);
-
-  useEffect(() => {
-    if (!isPages) return undefined;
-    if (demo) {
-      setBusinessPages((demo.items || []).filter((item) => item.kind === "person").map((item) => ({
-        id: item.id, to: item.to, title: item.title, summary: item.summary, category: item.category, location: item.location,
-      })));
-      setBusinessPagesStatus("ready");
-      setBusinessPagesError("");
-      return undefined;
-    }
-    let live = true;
-    setBusinessPagesStatus("loading");
-    setBusinessPagesError("");
-    businessPagesAPI.discover({ q: q || undefined, niche: pageNiche || undefined, limit: 60 })
-      .then(({ data }) => {
-        if (!live) return;
-        setBusinessPages(Array.isArray(data?.pages) ? data.pages : []);
-        setPageNiches(Array.isArray(data?.niches) ? data.niches : []);
-        setBusinessPagesStatus("ready");
-      })
-      .catch(() => {
-        if (!live) return;
-        setBusinessPages([]);
-        setBusinessPagesStatus("error");
-        setBusinessPagesError("Business pages could not be loaded.");
-      });
-    return () => { live = false; };
-  }, [isPages, demo, q, pageNiche, businessPagesReload]);
 
   // COLD-START BACKFILL: nothing at the chosen radius is not the same as
   // nothing nearby. We ask for 50 km only when the clean feed is empty, and we
@@ -791,80 +749,12 @@ export default function ExplorePage({ demo = null }) {
       <section aria-live="polite" aria-busy={status === "loading"} className="space-y-3">
         {isPages ? (
           <div className="space-y-5">
-            <section className="space-y-4 rounded-[1.5rem] border border-edge-1 bg-surface-1 p-5 shadow-xs sm:p-7" aria-labelledby="business-discovery-heading">
-              <div>
-                <p className="ds-eyebrow">Wasta · Discover</p>
-                <h2 id="business-discovery-heading" className="mt-1 text-xl font-black tracking-tight text-ink-1 sm:text-2xl">Discover businesses and services</h2>
-                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-3">Find something you need from businesses and independent service providers near you.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {PAGE_DISCOVERY_CATEGORIES.map(({ title, description, kind: targetKind, Icon }) => (
-                  <button key={targetKind} type="button" onClick={() => navigate(`/regions?kind=${targetKind}${q ? `&q=${encodeURIComponent(q)}` : ""}`)} className="group min-h-28 rounded-xl bg-surface-2 p-3 text-left transition-colors hover:bg-brand-50 dark:hover:bg-brand-900/20">
-                    <Icon size={21} aria-hidden="true" className="mb-2 text-brand-700 dark:text-brand-300" />
-                    <span className="block text-sm font-bold text-ink-1">{title}</span>
-                    <span className="mt-0.5 block text-xs leading-4 text-ink-3">{description}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-            <section className="space-y-3" aria-labelledby="business-pages-heading">
-              <div className="flex items-end justify-between gap-2">
-                <div><p className="ds-eyebrow">Browse pages</p><h2 id="business-pages-heading" className="text-lg font-bold text-ink-1">Pages, by niche</h2><p className="text-xs text-ink-3">A page is listed only in its own niche, and only once it says what it does and shows a photograph. You are never shown a directory of strangers.</p></div>
-                <Store size={20} aria-hidden="true" className="mb-1 shrink-0 text-brand-700 dark:text-brand-300" />
-              </div>
-              {businessPagesStatus === "loading" ? <FeedSkeleton /> : businessPagesStatus === "error" ? <div role="alert" className="rounded-xl border border-edge-1 p-4 text-sm text-ink-2">{businessPagesError}<button type="button" onClick={() => setBusinessPagesReload((value) => value + 1)} className="ml-2 font-bold text-brand-700">Try again</button></div> : (
-                <>
-                  {/* The niche directory, then one niche's pages. Pick a niche
-                      and the question "what am I about to meet?" is answered. */}
-                  {pageNiches.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5" data-testid="page-niches">
-                      <button
-                        type="button"
-                        aria-pressed={pageNiche === ""}
-                        onClick={() => setPageNiche("")}
-                        className="rounded-full border border-edge-2 px-3 py-1.5 text-2xs font-bold text-ink-3 aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
-                      >
-                        All niches
-                      </button>
-                      {pageNiches.map((row) => (
-                        <button
-                          key={row.niche}
-                          type="button"
-                          aria-pressed={pageNiche.toLowerCase() === row.niche.toLowerCase()}
-                          onClick={() => setPageNiche(row.niche)}
-                          className="rounded-full border border-edge-2 px-3 py-1.5 text-2xs font-bold text-ink-3 aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
-                        >
-                          {row.niche}
-                          <span className="ml-1 text-ink-4 aria-pressed:text-white/80">{row.pages}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {businessPages.length === 0 && (
-                    <p className="text-sm text-ink-3" data-testid="page-directory-empty">
-                      {pageNiche
-                        ? `No populated pages in ${pageNiche} yet.`
-                        : "No populated pages yet. A page appears here once it names its niche, describes what it does and shows a photograph."}
-                    </p>
-                  )}
-                  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="public-pages-results">
-                    {businessPages.map((item) => <li key={item.id}><Link to={item.to} className="group block h-full overflow-hidden rounded-xl border border-edge-1 bg-surface-1 transition-colors hover:border-brand-500">
-                      {item.cover_url && (
-                        <span className="block aspect-[5/2] w-full overflow-hidden bg-surface-2">
-                          <img src={item.cover_url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                        </span>
-                      )}
-                      <span className="block p-4">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-3"><Store size={13} aria-hidden="true" />{item.niche || item.category || "Business or service"}{item.location ? ` · ${item.location}` : ""}</span>
-                        <span className="mt-2 block text-base font-bold text-ink-1">{item.title || "Business page"}</span>
-                        {item.summary && <span className="mt-1 line-clamp-3 block text-sm text-ink-3">{item.summary}</span>}
-                        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-700 dark:text-brand-300">View details <ArrowRight size={13} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
-                      </span>
-                    </Link></li>)}
-                  </ul>
-                </>
-              )}
-            </section>
+            <BusinessHero />
+            <BusinessDirectory
+              query={q}
+              location={location}
+              demoPages={demo ? (demo.items || []).filter((item) => item.kind === "person") : null}
+            />
           </div>
         ) : isServices ? (
           <ServiceProvidersPanel

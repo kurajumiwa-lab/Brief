@@ -374,6 +374,12 @@ async def track_shipment(
     if not rows:
         raise HTTPException(404, "No shipment with that tracking number")
     s, c, snd, rcv = rows[0]
+    # A tracking number is a key, not a permission. Knowing one (it used to be
+    # readable on every stop of a shared courier run) must not open the
+    # sender's and receiver's names, the origin, the destination or the notes
+    # to a stranger.
+    if vendor.id not in (s.sender_vendor_id, s.receiver_vendor_id, c.vendor_id):
+        raise HTTPException(403, "This shipment is not yours to track")
     return _shipment_out(s, c, snd, rcv, vendor)
 
 

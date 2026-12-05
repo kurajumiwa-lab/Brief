@@ -194,36 +194,59 @@ class OutsideReaction(Base):
 
 
 class OutsideDiscoveryPref(Base):
-    """Where this person is looking, and how wide.
+    """Where this person IS, where they are LOOKING, and how wide.
 
-    One row per vendor. `source` records *why* the point is what it is —
-    `gps` when the device gave it, `manual` when the person typed a
-    neighbourhood, `vendor_profile` when it fell back to the shop address,
-    `market_zone` when it fell back to a real anchor. Denying GPS therefore
-    costs a radius, not the product.
+    One row per vendor, and two places in it, because they are two different
+    questions:
+
+      · `current_*` is the device fix — latitude, longitude, accuracy, a
+        readable name and when it was taken. It is written only when the
+        person asks the device for a location, it is never shown to anyone
+        else, and it never decides what they see.
+      · `selected_*` is the search location: the area they chose to look
+        around, and why — `gps` when they pressed "Use my location", `manual`
+        when they searched a place or dropped a pin. Every result is measured
+        from here.
+
+    Someone in Nairobi CBD can look around Kitengela, and nothing the device
+    says moves that. Denying GPS costs a radius, not the product: with no
+    chosen area the chain falls back to the shop address, then to a real
+    market anchor, and says which.
     """
 
     __tablename__ = "outside_discovery_prefs"
     __table_args__ = (
         CheckConstraint(
-            "source IN ('gps','manual','vendor_profile','market_zone','unset')",
-            name="ck_outside_pref_source",
+            "selected_source IN ('gps','manual','vendor_profile','market_zone','unset')",
+            name="ck_outside_pref_selected_source",
         ),
-        CheckConstraint("radius_km >= 0.5 AND radius_km <= 200", name="ck_outside_pref_radius"),
+        CheckConstraint("search_radius_km >= 0.5 AND search_radius_km <= 200", name="ck_outside_pref_radius"),
         CheckConstraint(
             "layer IN ('neighbourhood','town','region','country','global')",
             name="ck_outside_pref_layer",
+        ),
+        CheckConstraint(
+            "current_accuracy_m IS NULL OR current_accuracy_m >= 0",
+            name="ck_outside_pref_accuracy",
         ),
     )
 
     vendor_id = Column(UUID(as_uuid=True), ForeignKey("vendors.id", ondelete="CASCADE"), primary_key=True)
 
-    label = Column(String(200))
-    geo_lat = Column(Float)
-    geo_lng = Column(Float)
-    source = Column(String(24), nullable=False, default="unset", server_default="unset")
+    # Where the person is. Owner-only, and never the search centre by itself.
+    current_latitude = Column(Float)
+    current_longitude = Column(Float)
+    current_accuracy_m = Column(Float)
+    current_label = Column(String(200))
+    current_at = Column(DateTime)
 
-    radius_km = Column(Float, nullable=False, default=15.0, server_default="15")
+    # Where they are looking.
+    selected_latitude = Column(Float)
+    selected_longitude = Column(Float)
+    selected_label = Column(String(200))
+    selected_source = Column(String(24), nullable=False, default="unset", server_default="unset")
+
+    search_radius_km = Column(Float, nullable=False, default=15.0, server_default="15")
     layer = Column(String(20), nullable=False, default="town", server_default="town")
     interests = Column(JSONB, nullable=False, server_default=sa_text("'[]'::jsonb"), default=list)
 

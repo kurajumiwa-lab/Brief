@@ -9,6 +9,7 @@ import { CategoryPill } from "@/components/explore/CategoryTiles";
 import { cn } from "@/lib/utils";
 import { TEMPLATE_LABELS } from "@/lib/inference";
 import { relativeTime, shortDateTime } from "@/lib/formatters";
+import { distanceAway } from "@/lib/distance";
 
 /**
  * ONE CARD, CONTROLLED VARIATIONS.
@@ -70,6 +71,7 @@ export default function ContentCard({ item, onReact, compact = false, className 
   const kind = KIND_META[item.kind] || KIND_META.post;
   const response = RESPONSES[item.kind] || RESPONSES.post;
   const active = Boolean(item.reactions?.[response.reaction]);
+  const reason = leadReason(item.reasons);
 
   return (
     <article
@@ -178,10 +180,10 @@ export default function ContentCard({ item, onReact, compact = false, className 
             <Count icon={Heart} value={item.counts?.like} />
             <Count icon={MessageSquare} value={item.counts?.reply} />
             <Count icon={Users} value={item.counts?.members ?? item.counts?.attending} />
-            {item.reasons?.length > 0 && (
+            {reason && (
               <span className="inline-flex items-center gap-1 text-brand-700 dark:text-brand-300">
                 <Sparkles size={11} aria-hidden="true" />
-                {item.reasons[0]}
+                {reason}
               </span>
             )}
           </div>
@@ -234,11 +236,20 @@ function Count({ icon: Icon, value }) {
   );
 }
 
+/** A feed card carries an area or nothing, so its distance is an "about". */
 export function formatDistance(km) {
-  if (km == null) return "";
-  if (km < 1) return `${Math.round(km * 1000)} m away`;
-  if (km < 10) return `${km.toFixed(1)} km away`;
-  return `${Math.round(km)} km away`;
+  return distanceAway(km, true) || "";
+}
+
+/**
+ * The first ranking reason that is not just the distance.
+ *
+ * A card already says how far it is in its own words ("under 1 km away"), so
+ * a reason that only restates the distance would put two roundings of the
+ * same number on one card. The chip is for a reason that adds something.
+ */
+export function leadReason(reasons) {
+  return (reasons || []).find((reason) => !/km away\.?$/i.test(String(reason))) || null;
 }
 
 function truncate(value, max) {

@@ -1,6 +1,8 @@
 """Geo + open-data endpoints (free sources only).
 
     POST /api/geo/geocode                    place name → lat/lng (Nominatim)
+    POST /api/geo/places                     place name → candidates to choose from
+    POST /api/geo/reverse                    lat/lng → a readable name and its parts
     GET  /api/geo/nearby?lat&lng&radius_km   vendors / rentals / events /
                                              public places with real distances
     GET  /api/geo/zones                      market zones with location +
@@ -9,6 +11,12 @@
     POST /api/geo/ingest-all                 refresh every active zone
     GET  /api/geo/public-places              the open-data directory rows
     POST /api/geo/public-places/{id}/claim   link a public place to MY account
+
+`geocode` answers with one match, which is what a background job wants.
+`places` answers with a list, which is what a person choosing where to look
+needs: the offline county-and-town list first, streets and landmarks from
+OpenStreetMap on top. `reverse` turns a device fix or a dropped pin into a
+name a person can read.
 
 Every public place row answers for itself: its source, its OSM id, and when
 the source last confirmed it. Nothing here is presented as verified — that
@@ -19,6 +27,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from app.services import location_privacy, map_viewport
 from app.services.discovery_visibility import active_window, discoverable
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -33,7 +42,7 @@ from app.models.tools import ToolListing
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
 from app.services import geo_data
-from app.services.geo_data import GeoError
+from app.services.geo_data import GeoError, GeoUnavailable
 from app.services.routing import haversine_km
 
 router = APIRouter()
@@ -96,10 +105,49 @@ class GeocodeRequest(BaseModel):
     query: str = Field(min_length=2, max_length=200)
 
 
+class PlacesRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=200)
+    limit: int = Field(8, ge=1, le=20)
+
+
+class ReverseRequest(BaseModel):
+    latitude: float
+    longitude: float
+
+
 @router.post("/geocode")
 async def geocode(req: GeocodeRequest, vendor: Vendor = Depends(get_current_vendor)):
     try:
         return await geo_data.geocode(req.query)
+    except GeoUnavailable as exc:
+        raise HTTPException(503, str(exc))
+    except GeoError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@router.post("/places")
+async def search_places(req: PlacesRequest, vendor: Vendor = Depends(get_current_vendor)):
+    """Place name → candidates, best first.
+
+    The offline list answers first, so a county or a town needs no network at
+    all; OpenStreetMap adds streets, landmarks and estates on top. `remote`
+    says what the geocoder did, so the screen can be honest when it could not
+    be reached instead of quietly offering fewer places.
+    """
+    return await geo_data.search_places(req.query, req.limit)
+
+
+@router.post("/reverse")
+async def reverse_geocode(req: ReverseRequest, vendor: Vendor = Depends(get_current_vendor)):
+    """A point → a readable name, plus the county, town and estate behind it."""
+    if not (-90 <= req.latitude <= 90 and -180 <= req.longitude <= 180):
+        raise HTTPException(422, "latitude and longitude must be real coordinates")
+    try:
+        return await geo_data.reverse_details(req.latitude, req.longitude)
+    except GeoUnavailable as exc:
+        # Could not look is not the same as looked and found nothing: a 503
+        # says "the point is still yours, we just cannot name it right now".
+        raise HTTPException(503, str(exc))
     except GeoError as exc:
         raise HTTPException(404, str(exc))
 
@@ -209,44 +257,76 @@ async def nearby(
     vendors = (await db.execute(select(Vendor).where(discoverable(Vendor), Vendor.fraud_suspended_at.is_(None)))).scalars().all()
     vrows = []
     for v in vendors:
-        d = haversine_km({"lat": lat, "lng": lng}, {"lat": v.geo_lat, "lng": v.geo_lng})
-        if not keep(v, d):
-            continue
         if category and category not in (v.business_categories or []):
+            continue
+        # A vendor who hides their door is listed by distance, never by pin.
+        # The owner looking at their own row gets their own point back.
+        pin_lat, pin_lng, moved = map_viewport.vendor_pin(
+            v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location),
+            authorised=v.id == vendor.id)
+        # The distance is measured to the pin that is returned. `lat` and `lng`
+        # are the caller's to choose, so a number computed from the stored
+        # point would let anyone walk a hidden door out of its neighbourhood,
+        # one circle at a time.
+        d = haversine_km({"lat": lat, "lng": lng}, {"lat": pin_lat, "lng": pin_lng})
+        if not keep(v, d):
             continue
         vrows.append({
             "id": str(v.id), "name": v.business_name, "handle": v.vendor_handle,
-            "location": v.physical_location, "distance_km": round(d, 2),
-            "lat": v.geo_lat, "lng": v.geo_lng,
+            "location": v.physical_location or ", ".join(
+                part for part in (v.estate, v.town, v.county) if part) or None,
+            "county": v.county, "town": v.town, "estate": v.estate,
+            "service_radius_km": v.service_radius_km,
+            "distance_km": round(d, 2),
+            "lat": pin_lat, "lng": pin_lng, "approximate": moved,
         })
     vrows.sort(key=lambda r: r["distance_km"])
     out["vendors"] = vrows[:limit]
 
-    tools = (await db.execute(select(ToolListing).join(Vendor, Vendor.id == ToolListing.vendor_id).where(ToolListing.is_available.is_(True), active_window(datetime.utcnow(), expires_at=ToolListing.available_until), discoverable(Vendor), Vendor.fraud_suspended_at.is_(None)))).scalars().all()
+    tool_rows = (await db.execute(
+        select(ToolListing, Vendor.id, Vendor.hide_exact_location)
+        .join(Vendor, Vendor.id == ToolListing.vendor_id)
+        .where(ToolListing.is_available.is_(True), active_window(datetime.utcnow(), expires_at=ToolListing.available_until), discoverable(Vendor), Vendor.fraud_suspended_at.is_(None))
+    )).all()
     trows = []
-    for t in tools:
-        d = haversine_km({"lat": lat, "lng": lng}, {"lat": t.geo_lat, "lng": t.geo_lng})
+    for t, owner_id, owner_hidden in tool_rows:
+        # A listing's point is where somebody keeps their equipment. The owner
+        # gets it exactly; everyone else gets the neighbourhood when the owner
+        # hides their door and an area otherwise — and the distance is measured
+        # to that point, not to the stored one.
+        t_lat, t_lng, t_moved = location_privacy.point_for(
+            t.geo_lat, t.geo_lng, authorised=owner_id == vendor.id, hidden=bool(owner_hidden))
+        d = haversine_km({"lat": lat, "lng": lng}, {"lat": t_lat, "lng": t_lng})
         if not keep(t, d):
             continue
         trows.append({
             "id": str(t.id), "name": t.title, "category": t.category.value if hasattr(t.category, "value") else t.category,
             "price_per_unit": t.price_per_unit, "price_unit": t.price_unit,
             "location": t.location, "distance_km": round(d, 2),
-            "lat": t.geo_lat, "lng": t.geo_lng,
+            "lat": t_lat, "lng": t_lng, "approximate": t_moved,
         })
     trows.sort(key=lambda r: r["distance_km"])
     out["tools"] = trows[:limit]
 
-    events = (await db.execute(select(Event).join(Vendor, Vendor.id == Event.organizer_id).where(Event.start_date >= datetime.utcnow(), Event.status.in_(["upcoming", "active"]), Event.group_id.is_(None), Event.vendor_list_id.is_(None), discoverable(Vendor), Vendor.fraud_suspended_at.is_(None)))).scalars().all()
+    event_rows = (await db.execute(
+        select(Event, Vendor.id, Vendor.hide_exact_location)
+        .join(Vendor, Vendor.id == Event.organizer_id)
+        .where(Event.start_date >= datetime.utcnow(), Event.status.in_(["upcoming", "active"]), Event.group_id.is_(None), Event.vendor_list_id.is_(None), discoverable(Vendor), Vendor.fraud_suspended_at.is_(None))
+    )).all()
     erows = []
-    for e in events:
-        d = haversine_km({"lat": lat, "lng": lng}, {"lat": e.geo_lat, "lng": e.geo_lng})
+    for e, organiser_id, organiser_hidden in event_rows:
+        # Same rule as a tool listing: an organiser who hides their door is
+        # not published through the back of their own event, and the distance
+        # is measured to the point that is returned.
+        e_lat, e_lng, e_moved = location_privacy.point_for(
+            e.geo_lat, e.geo_lng, authorised=organiser_id == vendor.id, hidden=bool(organiser_hidden))
+        d = haversine_km({"lat": lat, "lng": lng}, {"lat": e_lat, "lng": e_lng})
         if not keep(e, d):
             continue
         erows.append({
             "id": str(e.id), "name": e.title, "event_type": e.event_type,
             "location": e.location, "starts_at": e.start_date.isoformat(),
-            "distance_km": round(d, 2), "lat": e.geo_lat, "lng": e.geo_lng,
+            "distance_km": round(d, 2), "lat": e_lat, "lng": e_lng, "approximate": e_moved,
         })
     erows.sort(key=lambda r: r["distance_km"])
     out["events"] = erows[:limit]
@@ -261,6 +341,8 @@ async def nearby(
             continue
         if category and p.category != category:
             continue
+        # Open data: the coordinates are the source's own published point for a
+        # public place, not anybody's door. They are what the map draws.
         prows.append({
             "id": str(p.id), "name": p.name, "category": p.category, "phone": p.phone,
             "zone_name": p.zone_name, "distance_km": round(d, 2),

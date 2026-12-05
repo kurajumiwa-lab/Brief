@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { kindLabel, listingPrice } from "@/lib/categoryArt";
 import { cn } from "@/lib/utils";
+import { distanceShort } from "@/lib/distance";
 
 /**
  * OPPORTUNITIES NEAR YOU — the review's third Home section.
@@ -35,7 +36,7 @@ const KIND_ICON = {
 
 function metaFor(item) {
   const place = String(item.location || item.area_name || "").split(",")[0];
-  if (item.distance_km != null) return `${Number(item.distance_km).toFixed(1)} km`;
+  if (item.distance_km != null) return distanceShort(item.distance_km, true);
   return place || null;
 }
 

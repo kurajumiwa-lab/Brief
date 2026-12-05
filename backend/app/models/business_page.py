@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -17,6 +17,13 @@ class BusinessPage(Base):
         Index("uq_business_pages_primary_owner", "owner_vendor_id", unique=True, postgresql_where=text("is_primary")),
         UniqueConstraint("handle", name="uq_business_pages_handle"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 200", name="ck_business_pages_name"),
+        CheckConstraint("status IN ('draft','published','unpublished')", name="ck_business_pages_status"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_business_pages_point"),
+        # The directory reads published pages by category; the map and the
+        # "near you" filter read them by point. No PostGIS: a composite btree
+        # is what the rest of the product uses too.
+        Index("ix_business_pages_listing", "status", "category"),
+        Index("ix_business_pages_point", "latitude", "longitude"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -35,6 +42,23 @@ class BusinessPage(Base):
     gallery_items = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     hours = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     settings = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    # Where a page is, as parts a person can search and a pin they chose. The
+    # free-text `location` stays the line the page shows; these say which
+    # county, town and estate that line is in.
+    county = Column(String(100), nullable=True)
+    town = Column(String(100), nullable=True)
+    estate = Column(String(120), nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    # The owner's words, for search. Twelve at most; each is short.
+    tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    # Contacts beyond the call number. `show_whatsapp` still decides whether
+    # any number is published on the page.
+    whatsapp = Column(String(30), nullable=True)
+    website = Column(String(300), nullable=True)
+    # draft (owner only) · published (listed) · unpublished (link only).
+    status = Column(String(16), nullable=False, default="published", server_default=text("'published'"))
+    published_at = Column(DateTime, nullable=True)
     is_primary = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     legacy_data = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     handle_changed_at = Column(DateTime, nullable=True)

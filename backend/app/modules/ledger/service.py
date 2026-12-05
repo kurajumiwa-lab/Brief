@@ -308,9 +308,12 @@ def serialize_activity_card(
     pub_lat, pub_lng = public_coordinates(
         activity.geo_lat, activity.geo_lng, activity.geo_precision, authorized_exact=can_see_exact
     )
+    # Measured to the published point, not the stored one: the viewer's own
+    # point is theirs to move, and a set of distances to a homestead's real
+    # coordinates would draw it.
     dist = None
-    if viewer_lat is not None and viewer_lng is not None and activity.geo_lat is not None and activity.geo_lng is not None:
-        dist = round(haversine_km(viewer_lat, viewer_lng, activity.geo_lat, activity.geo_lng), 1)
+    if viewer_lat is not None and viewer_lng is not None and pub_lat is not None and pub_lng is not None:
+        dist = round(haversine_km(viewer_lat, viewer_lng, pub_lat, pub_lng), 1)
 
     tfields = dict(activity.template_fields or {})
     if activity.inferred_template == "group_sourcing" and pledged_total is not None:
@@ -419,7 +422,11 @@ async def _notify_matching_people(
             and activity.geo_lat is not None
             and activity.geo_lng is not None
         ):
-            if haversine_km(w.geo_lat, w.geo_lng, activity.geo_lat, activity.geo_lng) > float(w.radius_km or 10.0):
+            # Matched on what the activity publishes — an area — so a watch
+            # cannot be used to probe a household's real coordinates.
+            watch_lat, watch_lng = public_coordinates(
+                activity.geo_lat, activity.geo_lng, activity.geo_precision)
+            if watch_lat is None or haversine_km(w.geo_lat, w.geo_lng, watch_lat, watch_lng) > float(w.radius_km or 10.0):
                 continue
         elif w.area_name and activity.area_name:
             if w.area_name.strip().lower() not in activity.area_name.lower() and activity.area_name.lower() not in w.area_name.strip().lower():
@@ -785,7 +792,10 @@ async def list_activities(
             and act.geo_lat is not None
             and act.geo_lng is not None
         ):
-            if haversine_km(lat, lng, act.geo_lat, act.geo_lng) > radius_km:
+            # The radius is a filter on the published point, like the
+            # distance it goes with.
+            act_lat, act_lng = public_coordinates(act.geo_lat, act.geo_lng, act.geo_precision)
+            if act_lat is None or haversine_km(lat, lng, act_lat, act_lng) > radius_km:
                 continue
 
         pledged_total = None
