@@ -79,15 +79,22 @@ function Hero({ kind, d }) {
         <p className="text-2xs text-ink-4">registered</p>
       </div>;
     case "place":
-    case "vendor":
-      return typeof d.distance_km === "number"
-        ? <div className="text-center rounded-xl bg-surface-2 px-3 py-2 shrink-0">
-            <p className="digital text-2xl text-ink-1 leading-tight">{d.distance_km}</p>
-            <p className="text-2xs text-ink-4">km away</p>
-          </div>
-        : <div className="text-center rounded-xl bg-surface-2 px-3 py-2 shrink-0">
-            <p className="text-xs font-bold text-ink-2 px-1 leading-tight">{d.category || d.name}</p>
-          </div>;
+    case "vendor": {
+      if (typeof d.distance_km !== "number") {
+        return <div className="text-center rounded-xl bg-surface-2 px-3 py-2 shrink-0">
+          <p className="text-xs font-bold text-ink-2 px-1 leading-tight">{d.category || d.name}</p>
+        </div>;
+      }
+      // A place is open data, published exactly. A vendor's pin is an area
+      // unless the server says the owner publishes it, so its distance is
+      // never said to the metre.
+      const approximate = kind === "vendor" && d.approximate !== false;
+      const figure = approximate && d.distance_km < 1 ? "under 1" : Number(d.distance_km).toFixed(1);
+      return <div className="text-center rounded-xl bg-surface-2 px-3 py-2 shrink-0">
+        <p className={cn("digital leading-tight text-ink-1", figure.length > 4 ? "text-lg" : "text-2xl")}>{figure}</p>
+        <p className="text-2xs text-ink-4">{approximate ? "km away (about)" : "km away"}</p>
+      </div>;
+    }
     case "index":
       return <div className="text-right">
         <p className="digital text-2xl text-ink-1">KES {num(d.median)}</p>

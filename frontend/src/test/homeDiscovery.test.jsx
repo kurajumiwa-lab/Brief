@@ -138,7 +138,7 @@ describe("Home opens on discovery", () => {
     // The facts the brief names, on every card.
     expect(within(cards[0]).getByText("Maize flour 2kg")).toBeInTheDocument();
     expect(within(cards[0]).getByText("KSh 500")).toBeInTheDocument();
-    expect(within(cards[0]).getByTestId("region-card-distance")).toHaveTextContent("2.1 km");
+    expect(within(cards[0]).getByTestId("region-card-distance")).toHaveTextContent("about 2.1 km");
     expect(within(cards[0]).getByTestId("listing-card-seller")).toHaveTextContent("Milimani Cereals");
     expect(within(cards[0]).getByTestId("region-card-level")).toBeInTheDocument();
     expect(within(cards[0]).getByTestId("merch-card-save")).toBeInTheDocument();

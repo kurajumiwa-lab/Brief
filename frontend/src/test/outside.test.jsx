@@ -392,7 +392,8 @@ describe("Content cards", () => {
     const ContentCard = await Card();
     renderAt("/", <ContentCard item={ITEMS[0]} />);
     expect(screen.getByText("Kondele")).toBeInTheDocument();
-    expect(screen.getByText(/400 m away/)).toBeInTheDocument();
+    // A feed card carries an area, so it is never said to the metre.
+    expect(screen.getByText("under 1 km away")).toBeInTheDocument();
   });
 });
 

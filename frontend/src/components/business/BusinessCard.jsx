@@ -3,6 +3,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import BusinessBadges from "@/components/business/BusinessBadges";
 import Media from "@/components/ui/Media";
 import { categoryIcon } from "@/config/businessCategories";
+import { distanceAway } from "@/lib/distance";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,12 +18,13 @@ import { cn } from "@/lib/utils";
  * answer: the business's name, going to its page.
  */
 
-/** "350 m away", "1.2 km away", "14 km away". Never invented: no point, no line. */
-export function distanceLabel(km) {
-  if (km === null || km === undefined || Number.isNaN(Number(km))) return null;
-  const value = Number(km);
-  if (value < 1) return `${Math.max(50, Math.round((value * 1000) / 50) * 50)} m away`;
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} km away`;
+/**
+ * "350 m away", "1.2 km away", "14 km away" — and "about …" when the point is
+ * an area. Never invented: no point, no line. A public page always publishes
+ * an area, so its readers pass `true`.
+ */
+export function distanceLabel(km, approximate = false) {
+  return distanceAway(km, approximate);
 }
 
 const initialsOf = (name) =>
@@ -40,7 +42,7 @@ export default function BusinessCard({ page, className }) {
   const categories = (page.categories?.length ? page.categories : [page.category]).filter(Boolean).slice(0, 2);
   const tags = (page.tags || []).slice(0, 3);
   const place = page.place || page.location || null;
-  const distance = distanceLabel(page.distance_km);
+  const distance = distanceLabel(page.distance_km, true);
   const summary = page.summary || page.description || page.tagline || "";
 
   return (

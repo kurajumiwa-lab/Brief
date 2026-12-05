@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { categoryForSkill } from "@/components/tasks/TemporaryJobsSection";
 import { num, relativeTime } from "@/lib/formatters";
+import { distanceAway } from "@/lib/distance";
 import { cn } from "@/lib/utils";
 
 const KIND_ICONS = { people: Users, services: Truck, equipment: Wrench };
@@ -54,7 +55,7 @@ export default function ResultCard({ kind, item, onAction, onInspect, className 
 
   const metaLine = [
     item.location,
-    typeof item.distance_km === "number" ? `${item.distance_km} km away` : null,
+    typeof item.distance_km === "number" ? distanceAway(item.distance_km, item.approximate) : null,
     isListing && item.min_booking ? `min ${item.min_booking}` : null,
     isListing && item.avg_rating ? `★ ${Number(item.avg_rating).toFixed(1)}` : null,
   ]

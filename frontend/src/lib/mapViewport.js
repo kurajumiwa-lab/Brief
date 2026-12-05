@@ -90,19 +90,25 @@ export function isExternal(item) {
 
 /** Canvas-circle style for one pin. Network pins keep their layer colour;
     external pins drop to grey, thinner and translucent — visible background,
-    unmistakably not a member. */
+    unmistakably not a member.
+
+    A pin the server moved (`approximate: true`) is drawn hollow and dashed.
+    A filled dot says "here"; the honest answer for a hidden door is "around
+    here", and the shape has to say that before anyone reads the sheet. */
 export function pointStyle(item, selected = false) {
   const kind = item?.kind || "places";
   const base = PIN_RADIUS[kind] ?? 6;
   const external = isExternal(item);
+  const approximate = Boolean(item?.approximate);
   const color = external ? MUTED_COLOR : KIND_COLORS[kind] || "#60A5FA";
   return {
     radius: selected ? base + 4 : external ? base - 1 : base,
     color: selected ? "#FFFFFF" : color,
-    weight: selected ? 3 : external ? 1 : 1.5,
+    weight: selected ? 3 : approximate ? 2 : external ? 1 : 1.5,
     fillColor: color,
-    fillOpacity: selected ? 1 : external ? 0.3 : 0.85,
+    fillOpacity: selected ? 1 : approximate ? 0.12 : external ? 0.3 : 0.85,
     opacity: selected ? 1 : external ? 0.5 : 1,
+    ...(approximate && !selected ? { dashArray: "3 3" } : {}),
   };
 }
 

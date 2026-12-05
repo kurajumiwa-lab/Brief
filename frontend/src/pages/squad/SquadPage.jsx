@@ -168,6 +168,9 @@ function CallUps({ onPost, onChanged }) {
                 </div>
                 <p className="text-2xs text-ink-4 mt-1">
                   {c.client}{c.location ? ` · ${c.location}` : ""} · expires {relativeTime(c.expires_at)}
+                  {/* A call-up is shown at its area until someone accepts it,
+                      so its distance is an "about", never a "you are here". */}
+                  {typeof c.distance_km === "number" && ` · ${c.approximate ? "about " : ""}${c.distance_km} km away`}
                 </p>
               </div>
               <div className="text-right shrink-0">
@@ -253,6 +256,24 @@ function Matches({ me, onChanged }) {
               {c.i_am_player ? `for ${c.client_name}` : `worker: ${c.player_name}`}
               {c.location ? ` · ${c.location}` : ""} · agreed KES {num(c.pay_kes)}
             </p>
+            {/* The worker who accepted has to get there: the server gives the
+                exact point to the two people on the match and to nobody else. */}
+            {c.i_am_player && typeof c.geo_lat === "number" && typeof c.geo_lng === "number" && (
+              <p className="mt-1 flex items-center gap-1.5 text-2xs text-ink-4" data-testid="match-where">
+                <MapPin size={11} />
+                {c.approximate ? "Approximate area" : "Exact location shared with you"}
+                {!c.approximate && (
+                  <a
+                    href={`https://www.openstreetmap.org/directions?to=${c.geo_lat}%2C${c.geo_lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-brand-600 underline underline-offset-2 dark:text-brand-400"
+                  >
+                    Directions
+                  </a>
+                )}
+              </p>
+            )}
           </div>
           <Badge variant="outline" size="sm" className={c.status === "proof_pending" ? "text-accent-700 dark:text-accent-300" : "text-brand-600 dark:text-brand-400"}>
             {c.status.replaceAll("_", " ")}

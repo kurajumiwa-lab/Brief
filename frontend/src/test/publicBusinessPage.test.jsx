@@ -131,7 +131,7 @@ describe("public business page hierarchy", () => {
     expect(screen.getByText("Same-day service")).toBeInTheDocument();
     // Once beside the name, once where the hours are.
     expect(screen.getAllByText("Kisii, Kisii County")).toHaveLength(2);
-    expect(screen.getByText("2.3 km away")).toBeInTheDocument();
+    expect(screen.getByText("about 2.3 km away")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /website/i })).toHaveAttribute("href", "https://virtualkitchen.co.ke");
     expect(screen.getByRole("link", { name: /view details/i })).toHaveAttribute("href", "#business-details");
     // hours are said the way a person says them

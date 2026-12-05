@@ -8,6 +8,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { nearbyAPI, apiError } from "@/lib/api";
 import { num, relativeTime } from "@/lib/formatters";
+import { distanceShort } from "@/lib/distance";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -226,7 +227,7 @@ function BusinessCard({ b, onOpen }) {
         {sub && <p className="text-2xs text-ink-4 mt-0.5 truncate">{sub}</p>}
       </div>
       <div className="shrink-0 text-right flex flex-col items-end gap-0.5">
-        <span className="digital text-sm text-ink-2">{b.distance_km} km</span>
+        <span className="digital text-sm text-ink-2">{distanceShort(b.distance_km, b.approximate)}</span>
         {b.phone && (
           <a
             href={`tel:${b.phone.replace(/\s+/g, "")}`}

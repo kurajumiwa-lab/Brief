@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import { PageSpinner } from "@/components/ui/Spinner";
 import EmptyState from "@/components/ui/EmptyState";
 import { nearbyAPI, apiError } from "@/lib/api";
+import { distanceShort } from "@/lib/distance";
 import CredentialBadge from "@/components/credentials/CredentialBadge";
 
 const FILTERS = [
@@ -139,7 +140,9 @@ export default function FrontDoorsPage() {
                 <Card className="space-y-1 p-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="truncate font-semibold text-ink-1">{d.name}</p>
-                    <span className="shrink-0 text-xs text-ink-2">{d.distance_km} km</span>
+                    <span className="shrink-0 text-xs text-ink-2">
+                      {distanceShort(d.distance_km, d.approximate)}
+                    </span>
                   </div>
                   <p className="text-xs text-ink-2">
                     {Object.entries(d.offers).map(([k, n]) => `${n} ${OFFER_LABEL[k]}`).join(" · ")}

@@ -80,7 +80,8 @@ describe("a business, as a card", () => {
     expect(within(item).getByText("Restaurants")).toBeInTheDocument();
     expect(within(item).getByText("Home delivery")).toBeInTheDocument();
     expect(within(item).getByText("Kondele, Kisumu")).toBeInTheDocument();
-    expect(within(item).getByText("2.3 km away")).toBeInTheDocument();
+    // A public page publishes an area, so its distance is an "about".
+    expect(within(item).getByText("about 2.3 km away")).toBeInTheDocument();
     expect(within(item).getByText("View page")).toBeInTheDocument();
     expect(within(item).getByTestId("business-badges")).toHaveTextContent("Verified");
     expect(within(item).getByTestId("business-badges")).toHaveTextContent("Near you");
@@ -102,6 +103,10 @@ describe("a business, as a card", () => {
     expect(distanceLabel(14.2)).toBe("14 km away");
     expect(distanceLabel(null)).toBeNull();
     expect(distanceLabel(undefined)).toBeNull();
+    // An area is about a kilometre across, so it is never said to the metre.
+    expect(distanceLabel(0.35, true)).toBe("under 1 km away");
+    expect(distanceLabel(2.34, true)).toBe("about 2.3 km away");
+    expect(distanceLabel(14.2, true)).toBe("about 14 km away");
   });
 });
 

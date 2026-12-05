@@ -293,7 +293,7 @@ describe("5 · a quiet page falls back honestly", () => {
     expect(within(cold).getByText(/Quiet within 15 km/i)).toBeInTheDocument();
     expect(within(cold).getByRole("heading", { name: /Popular in .*all levels/i })).toBeInTheDocument();
     expect(within(cold).getByText("Village tailor")).toBeInTheDocument();
-    expect(within(cold).getByTestId("region-card-distance")).toHaveTextContent("42.0 km");
+    expect(within(cold).getByTestId("region-card-distance")).toHaveTextContent("about 42 km");
     // Those records are further out, and the screen says so.
     expect(within(cold).getByText(/These are further out/i)).toBeInTheDocument();
     expect(screen.queryByTestId("explore-empty")).not.toBeInTheDocument();

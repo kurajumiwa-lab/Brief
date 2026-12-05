@@ -108,7 +108,7 @@ export function PageView({ card, trustCard = null, preview = false, onBack }) {
   const gallery = (card.gallery_items || []).filter((item) => item?.image_url).slice(0, 12);
   const tags = (card.tags || []).filter(Boolean);
   const place = card.place || card.location;
-  const distance = distanceLabel(card.distance_km);
+  const distance = distanceLabel(card.distance_km, true);
   const cover = card.banner_url || card.cover_url || gallery[0]?.image_url || null;
   const Icon = categoryIcon(card.category || categories[0]);
   const isOwner = !!card.is_owner;

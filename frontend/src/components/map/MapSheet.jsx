@@ -66,6 +66,9 @@ export default function MapSheet({ item, onClose, onFocus }) {
 
   const Icon = ICONS[kind] || MapPin;
   const distance = detail?.distance_km ?? item.distance_km;
+  // The server moves a pin it will not publish exactly. The sheet has to say
+  // so: a number and a dot on a map read as "this is the door".
+  const approximate = Boolean(detail?.approximate ?? item.approximate);
   const directions = `https://www.openstreetmap.org/directions?to=${item.lat}%2C${item.lng}`;
 
   const claim = async () => {
@@ -143,7 +146,7 @@ export default function MapSheet({ item, onClose, onFocus }) {
               {kind === "vendors" && `@${item.handle || "business"} · ${(item.categories || []).slice(0, 3).join(" · ") || "categories not stated"}`}
               {kind === "markets" && [item.city, item.country].filter(Boolean).join(", ")}
               {kind === "places" && categoryLabel(item.category || detail?.category)}
-              {typeof distance === "number" && ` · ${distance} km away`}
+              {typeof distance === "number" && ` · ${approximate ? "about " : ""}${distance} km away`}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close"
@@ -188,6 +191,13 @@ export default function MapSheet({ item, onClose, onFocus }) {
             {kind === "vendors" && (
               <>
                 {detail.location && <Line icon={MapPin}>{detail.location}</Line>}
+                {approximate && (
+                  <Line icon={MapPin}>
+                    <span data-testid="sheet-approximate">
+                      Approximate area — this business hides its exact pin
+                    </span>
+                  </Line>
+                )}
                 <Line icon={Package}>
                   {num(detail.stock?.in_stock_lines || 0)} of {num(detail.stock?.lines || 0)} lines in stock
                   {detail.stock?.units_available ? ` · ${num(detail.stock.units_available)} units` : ""}

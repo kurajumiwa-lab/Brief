@@ -9,6 +9,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/components/ui/Toast";
 import FitChecklist from "@/components/requests/FitChecklist";
 import { num, relativeTime } from "@/lib/formatters";
+import { distanceAway } from "@/lib/distance";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RequestCard — a business request, whichever side of it you are on.
@@ -127,7 +128,9 @@ export default function RequestCard({ request, mode = "open", onChange }) {
           <p className="text-sm text-ink-1 mt-1.5">{request.description}</p>
           <p className="text-2xs text-ink-4 mt-1 flex items-center gap-1.5 flex-wrap">
             <span className="inline-flex items-center gap-1"><MapPin size={10} /> {request.location}</span>
-            {typeof request.distance_km === "number" && <span>· {request.distance_km} km away</span>}
+            {typeof request.distance_km === "number" && (
+              <span>· {distanceAway(request.distance_km, !request.is_mine)}</span>
+            )}
             {request.budget_kes ? <span>· budget ≈ KSh {num(request.budget_kes)}</span> : <span>· open to quotes</span>}
             <span>· posted {relativeTime(request.created_at)}</span>
           </p>
