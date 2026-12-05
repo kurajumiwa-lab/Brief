@@ -317,7 +317,10 @@ describe("6 · the region list never covers the permanent search", () => {
 
 describe("business-page discovery", () => {
   it("offers a directory and links its results directly to the public business page", async () => {
-    mocks.businessPages.mockResolvedValue(ok({ pages: [{ id: "p1", title: "Amina Bakery", summary: "Fresh bread", location: "Kisumu", category: "Bakery", to: "/page/amina" }] }));
+    mocks.businessPages.mockResolvedValue(ok({
+      total: 1, categories: [], tags: [], niches: [],
+      pages: [{ id: "p1", name: "Amina Bakery", summary: "Fresh bread", place: "Kisumu", category: "Restaurants", categories: ["Restaurants"], to: "/page/amina", cover_url: "/uploads/cover.jpg" }],
+    }));
     await renderRegions();
     fireEvent.click(screen.getByRole("button", { name: "Browse business pages" }));
     expect(await screen.findByRole("link", { name: /Amina Bakery/ })).toHaveAttribute("href", "/page/amina");

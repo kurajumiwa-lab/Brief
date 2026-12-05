@@ -451,10 +451,13 @@ function NearbyList({ items, loading, selectedId, onSelect, onOpenMarkets }) {
                 {it.kind === "markets" && `${[it.city, it.country].filter(Boolean).join(", ")} · ${it.networked === false ? "no suppliers yet" : `${num(it.members || 0)} registered`}`}
                 {it.kind === "places" && categoryLabel(it.category)}
                 {it.zone_name ? ` · ${it.zone_name}` : ""}
+                {it.approximate && " · approx. area"}
               </span>
             </span>
             {typeof it.distance_km === "number" && (
-              <span className="digital text-xs text-ink-3 shrink-0">{it.distance_km} km</span>
+              <span className="digital text-xs text-ink-3 shrink-0">
+                {it.approximate ? "about " : ""}{it.distance_km} km
+              </span>
             )}
             <ChevronRight size={14} className="text-ink-4 shrink-0" />
           </button>

@@ -9,8 +9,8 @@
     DELETE /api/outside/content/{kind}/{id}   the author removes their own
     POST   /api/outside/reactions             like / save / interest / attending
     DELETE /api/outside/reactions             undo one
-    GET    /api/outside/location              where I am looking, and why
-    PUT    /api/outside/location              set it — GPS or typed, both fine
+    GET    /api/outside/location              where I am, where I am looking, and why
+    PUT    /api/outside/location              set either, or both — they stay separate
     POST   /api/outside/reports               report or block
     GET    /api/outside/activity              grouped activity for the tab
     GET    /api/outside/agenda                 joined events, rounds & bookings
@@ -18,7 +18,9 @@
 Everything here reads records that already exist; the only tables Outside owns
 are the four in `models.py`. Location is resolved in one place
 (`resolve_location`) with a documented fallback chain, so denying GPS costs a
-radius and never the product.
+radius and never the product. The device fix and the search location are two
+columns, not one: results are measured from where the person chose to look,
+and nothing the device says moves that.
 """
 
 import hashlib
@@ -56,22 +58,32 @@ router = APIRouter()
 # How wide a default look is when the viewer has said nothing at all.
 DEFAULT_RADIUS_KM = 15.0
 
+# Why a search location is what it is. `gps` and `manual` are chosen by the
+# person and stored; `vendor_profile` and `market_zone` are fallbacks the
+# server works out and are never stored.
+SEARCH_SOURCES = ("gps", "manual", "vendor_profile", "market_zone", "unset")
+STORED_SOURCES = ("gps", "manual")
+LAYERS = ("neighbourhood", "town", "region", "country", "global")
+
 
 # ── location resolution ───────────────────────────────────────────────────────
 
 async def resolve_location(db: AsyncSession, vendor: Vendor,
                            lat: Optional[float] = None, lng: Optional[float] = None,
-                           radius_km: Optional[float] = None) -> dict:
+                           radius_km: Optional[float] = None,
+                           label: Optional[str] = None) -> dict:
     """The one place 'where is this person looking' is answered.
 
     Chain, in order, each step recorded in `source`:
 
-      1. `request`        — the caller passed a point (the map, or a tap)
-      2. `gps` / `manual` — the saved discovery preference
+      1. `request`        — the caller passed a point (a shared link, the map)
+      2. `gps` / `manual` — the search location the person chose and saved
       3. `vendor_profile` — the shop address the account already has
       4. `market_zone`    — the nearest real market zone anchor
       5. `unset`          — no location at all; radius filtering is skipped
 
+    The device fix (`current_*`) is deliberately NOT in this chain. Where the
+    person is never decides what they see; where they chose to look does.
     Step 5 is a supported outcome, not an error. Content with no position is
     still shown, which is what keeps a sparse area usable.
     """
@@ -79,61 +91,76 @@ async def resolve_location(db: AsyncSession, vendor: Vendor,
         select(OutsideDiscoveryPref).where(OutsideDiscoveryPref.vendor_id == vendor.id)
     )).scalar_one_or_none()
 
-    if lat is not None and lng is not None:
+    def answer(point_lat: Optional[float], point_lng: Optional[float],
+               source: str, point_label: Optional[str]) -> dict:
         return {
-            "lat": lat, "lng": lng, "source": "request",
-            "label": prefs.label if prefs else None,
+            "lat": point_lat, "lng": point_lng, "source": source, "label": point_label,
             "radius_km": radius_km if radius_km is not None else (
-                prefs.radius_km if prefs else DEFAULT_RADIUS_KM),
+                prefs.search_radius_km if prefs else DEFAULT_RADIUS_KM),
             "layer": prefs.layer if prefs else "town",
             "interests": list(prefs.interests or []) if prefs else [],
             "share_location": bool(prefs.share_location) if prefs else False,
             "prefs": prefs,
         }
 
-    if prefs is not None and prefs.geo_lat is not None and prefs.geo_lng is not None:
-        return {
-            "lat": prefs.geo_lat, "lng": prefs.geo_lng, "source": prefs.source or "manual",
-            "label": prefs.label,
-            "radius_km": radius_km if radius_km is not None else prefs.radius_km,
-            "layer": prefs.layer, "interests": list(prefs.interests or []),
-            "share_location": bool(prefs.share_location), "prefs": prefs,
-        }
+    if lat is not None and lng is not None:
+        # A point passed in is named by the caller or not at all. Borrowing the
+        # saved area's name for it would label one place with another.
+        return answer(lat, lng, "request", label)
+
+    if prefs is not None and prefs.selected_latitude is not None and prefs.selected_longitude is not None:
+        return answer(prefs.selected_latitude, prefs.selected_longitude,
+                      prefs.selected_source or "manual", prefs.selected_label)
 
     if vendor.geo_lat is not None and vendor.geo_lng is not None:
-        return {
-            "lat": vendor.geo_lat, "lng": vendor.geo_lng, "source": "vendor_profile",
-            "label": vendor.physical_location,
-            "radius_km": radius_km if radius_km is not None else DEFAULT_RADIUS_KM,
-            "layer": "town",
-            "interests": list(prefs.interests or []) if prefs else [],
-            "share_location": bool(prefs.share_location) if prefs else False,
-            "prefs": prefs,
-        }
+        return answer(vendor.geo_lat, vendor.geo_lng, "vendor_profile", vendor.physical_location)
 
     zone = (await db.execute(
         select(MarketZone).where(MarketZone.is_active.is_(True),
                                  MarketZone.center_lat.is_not(None)).limit(1)
     )).scalar_one_or_none()
     if zone is not None:
-        return {
-            "lat": zone.center_lat, "lng": zone.center_lng, "source": "market_zone",
-            "label": zone.name,
-            "radius_km": radius_km if radius_km is not None else DEFAULT_RADIUS_KM,
-            "layer": "town",
-            "interests": list(prefs.interests or []) if prefs else [],
-            "share_location": bool(prefs.share_location) if prefs else False,
-            "prefs": prefs,
-        }
+        return answer(zone.center_lat, zone.center_lng, "market_zone", zone.name)
 
-    return {
-        "lat": None, "lng": None, "source": "unset", "label": None,
-        "radius_km": radius_km if radius_km is not None else DEFAULT_RADIUS_KM,
-        "layer": prefs.layer if prefs else "town",
-        "interests": list(prefs.interests or []) if prefs else [],
-        "share_location": bool(prefs.share_location) if prefs else False,
-        "prefs": prefs,
-    }
+    return answer(None, None, "unset", None)
+
+
+def _require_point(latitude: Optional[float], longitude: Optional[float], what: str) -> tuple[float, float]:
+    if not h3_geo.valid_point(latitude, longitude):
+        raise HTTPException(422, f"{what} latitude and longitude must be real coordinates")
+    return float(latitude), float(longitude)
+
+
+def _require_pair(sent: dict, first: str, second: str) -> None:
+    if (first in sent) != (second in sent):
+        raise HTTPException(422, f"{first} and {second} come together")
+
+
+def _write_selected(prefs: OutsideDiscoveryPref, latitude: Optional[float],
+                    longitude: Optional[float], label: Optional[str],
+                    source: Optional[str]) -> None:
+    """The search location is a point and a reason, or it is nothing."""
+    if latitude is None or longitude is None:
+        prefs.selected_latitude = prefs.selected_longitude = prefs.selected_label = None
+        prefs.selected_source = "unset"
+        return
+    prefs.selected_latitude, prefs.selected_longitude = _require_point(latitude, longitude, "selected")
+    prefs.selected_label = (label or "").strip() or None
+    prefs.selected_source = source if source in STORED_SOURCES else "manual"
+
+
+def _write_current(prefs: OutsideDiscoveryPref, latitude: Optional[float],
+                   longitude: Optional[float], accuracy_m: Optional[float],
+                   label: Optional[str]) -> None:
+    """The device fix: a point, how accurate it is, and when it was taken."""
+    if latitude is None or longitude is None:
+        prefs.current_latitude = prefs.current_longitude = None
+        prefs.current_accuracy_m = prefs.current_label = prefs.current_at = None
+        return
+    prefs.current_latitude, prefs.current_longitude = _require_point(latitude, longitude, "current")
+    prefs.current_accuracy_m = float(accuracy_m) if accuracy_m is not None else None
+    prefs.current_label = (label or "").strip() or None
+    prefs.current_at = datetime.utcnow()
 
 
 # ── schemas ───────────────────────────────────────────────────────────────────
@@ -208,14 +235,41 @@ class ReactionIn(BaseModel):
 
 
 class LocationIn(BaseModel):
+    """A change to where someone is, where they are looking, or both.
+
+    A field that is not sent is left alone, so changing the radius never
+    touches the area and recording a device fix never moves the search.
+
+    Coordinates come as a pair. Sending `selected_latitude` and
+    `selected_longitude` (or both `current_*`) replaces that point; sending
+    only a label or a source renames the point that is already there.
+    """
+
+    # The search location — where results are centred.
+    selected_latitude: Optional[float] = None
+    selected_longitude: Optional[float] = None
+    selected_label: Optional[str] = Field(None, max_length=200)
+    selected_source: Optional[str] = Field(None, max_length=24)
+    search_radius_km: Optional[float] = Field(None, ge=0.5, le=200)
+
+    # The device fix — where the person is. Never moves the search by itself.
+    current_latitude: Optional[float] = None
+    current_longitude: Optional[float] = None
+    current_accuracy_m: Optional[float] = Field(None, ge=0, le=100_000)
+    current_label: Optional[str] = Field(None, max_length=200)
+
+    # The rest of the preference.
+    layer: Optional[str] = Field(None, max_length=20)
+    interests: Optional[list] = None
+    share_location: Optional[bool] = None
+
+    # The search location under the names an older client sends. A request
+    # uses one set of names or the other, never both.
     label: Optional[str] = Field(None, max_length=200)
     geo_lat: Optional[float] = None
     geo_lng: Optional[float] = None
-    source: str = Field("manual", max_length=24)
-    radius_km: float = Field(DEFAULT_RADIUS_KM, ge=0.5, le=200)
-    layer: str = Field("town", max_length=20)
-    interests: Optional[list] = None
-    share_location: bool = False
+    source: Optional[str] = Field(None, max_length=24)
+    radius_km: Optional[float] = Field(None, ge=0.5, le=200)
 
 
 class ReportIn(BaseModel):
@@ -243,18 +297,32 @@ async def get_shelves(
     return payload
 
 
+def _request_point(lat: Optional[float], lng: Optional[float]) -> None:
+    """A point passed on the query string is a real point, or a 422."""
+    if (lat is None) != (lng is None):
+        raise HTTPException(422, "lat and lng come together")
+    if lat is not None and not h3_geo.valid_point(lat, lng):
+        raise HTTPException(422, "lat and lng must be real coordinates")
+
+
 @router.get("/feed")
 async def get_feed(
     kinds: Optional[str] = Query(None, description="comma-separated content kinds"),
     lat: Optional[float] = None,
     lng: Optional[float] = None,
     radius_km: Optional[float] = Query(None, ge=0.5, le=200),
+    label: Optional[str] = Query(None, max_length=200, description="a name for the point passed in"),
     cursor: Optional[str] = None,
     limit: int = Query(20, ge=1, le=50),
     vendor: Vendor = Depends(get_current_vendor),
     db: AsyncSession = Depends(get_db),
 ):
-    """One ranked page. Location-aware, cursor-paged, never padded."""
+    """One ranked page. Location-aware, cursor-paged, never padded.
+
+    `lat` / `lng` are a search location for this request only — a shared link,
+    a region someone opened. They never replace the area the person saved.
+    """
+    _request_point(lat, lng)
     kind_list = tuple(feed_module.DEFAULT_KINDS)
     if kinds:
         parsed = [k.strip() for k in kinds.split(",") if k.strip()]
@@ -264,7 +332,7 @@ async def get_feed(
         if parsed:
             kind_list = tuple(parsed)
 
-    loc = await resolve_location(db, vendor, lat, lng, radius_km)
+    loc = await resolve_location(db, vendor, lat, lng, radius_km, label)
     page = await feed_module.build_feed(
         db, vendor, kinds=kind_list,
         lat=loc["lat"], lng=loc["lng"], radius_km=loc["radius_km"],
@@ -282,6 +350,7 @@ async def search(
     lat: Optional[float] = None,
     lng: Optional[float] = None,
     radius_km: Optional[float] = Query(None, ge=0.5, le=200),
+    label: Optional[str] = Query(None, max_length=200, description="a name for the point passed in"),
     has_price: Optional[bool] = None,
     when: Optional[str] = Query(None, description="today | weekend | week | month"),
     cursor: Optional[str] = None,
@@ -294,6 +363,7 @@ async def search(
     Same feed contract, same cards, so a result is never rendered as a generic
     listing just because search found it.
     """
+    _request_point(lat, lng)
     kind_list = tuple(feed_module.DEFAULT_KINDS) + ("person", "place", "market")
     if kinds:
         parsed = [k.strip() for k in kinds.split(",") if k.strip()]
@@ -303,7 +373,7 @@ async def search(
         if parsed:
             kind_list = tuple(parsed)
 
-    loc = await resolve_location(db, vendor, lat, lng, radius_km)
+    loc = await resolve_location(db, vendor, lat, lng, radius_km, label)
     # A search widens the net: if the caller did not ask for a radius, do not
     # silently cut results at 15 km — a specialist contractor serves a city.
     radius = loc["radius_km"] if (radius_km is not None or loc["source"] == "request") else None
@@ -615,11 +685,31 @@ async def _unregister_from_event(db, vendor, event_id):
 
 @router.get("/location")
 async def get_location(vendor: Vendor = Depends(get_current_vendor), db: AsyncSession = Depends(get_db)):
+    """Where this person is, where they are looking, and why.
+
+    Three answers, because they are three questions:
+
+      · `lat` / `lng` / `label` / `source` — the search location after the
+        fallback chain. This is what results would be centred on right now.
+      · `selected_*` — the area the person chose and saved, or null.
+      · `current_*` — the device fix. Only ever read by its owner, and never
+        the search centre unless they put it there.
+    """
     loc = await resolve_location(db, vendor)
+    prefs = loc["prefs"]
     payload = {
-        "lat": loc["lat"], "lng": loc["lng"], "label": loc["label"],
-        "radius_km": loc["radius_km"], "layer": loc["layer"], "source": loc["source"],
-        "interests": loc["interests"], "share_location": loc["share_location"],
+        "lat": loc["lat"], "lng": loc["lng"], "label": loc["label"], "source": loc["source"],
+        "radius_km": loc["radius_km"], "search_radius_km": loc["radius_km"],
+        "selected_latitude": prefs.selected_latitude if prefs else None,
+        "selected_longitude": prefs.selected_longitude if prefs else None,
+        "selected_label": prefs.selected_label if prefs else None,
+        "selected_source": prefs.selected_source if prefs else "unset",
+        "current_latitude": prefs.current_latitude if prefs else None,
+        "current_longitude": prefs.current_longitude if prefs else None,
+        "current_accuracy_m": prefs.current_accuracy_m if prefs else None,
+        "current_label": prefs.current_label if prefs else None,
+        "current_at": prefs.current_at.isoformat() if prefs and prefs.current_at else None,
+        "layer": loc["layer"], "interests": loc["interests"], "share_location": loc["share_location"],
         # Telling the client why the point is what it is is what makes the
         # "we could not get your location" case explainable rather than broken.
         "explainable": loc["source"] != "unset",
@@ -635,15 +725,28 @@ async def put_location(
     body: LocationIn,
     vendor: Vendor = Depends(get_current_vendor), db: AsyncSession = Depends(get_db),
 ):
-    """Set where you are looking. Typed locations are first-class.
+    """Set where you are, where you are looking, or both. Typed areas are
+    first-class, and the two are kept apart.
 
-    `share_location` stays false unless the person turns it on: a saved
-    discovery point is never a broadcast position.
+    Recording a device fix never moves the search, and changing the radius
+    never touches either point. `share_location` stays false unless the
+    person turns it on: a saved point is never a broadcast position.
     """
-    if body.source not in ("gps", "manual", "vendor_profile", "market_zone", "unset"):
-        raise HTTPException(422, "source must be gps, manual, vendor_profile, market_zone or unset")
-    if body.layer not in ("neighbourhood", "town", "region", "country", "global"):
-        raise HTTPException(422, "layer must be one of neighbourhood, town, region, country, global")
+    sent = body.model_dump(exclude_unset=True)
+    legacy = {"label", "geo_lat", "geo_lng", "source", "radius_km"} & sent.keys()
+    modern = {"selected_latitude", "selected_longitude", "selected_label",
+              "selected_source", "search_radius_km"} & sent.keys()
+    if legacy and modern:
+        raise HTTPException(
+            422,
+            "Send the search location under its old names (label, geo_lat, geo_lng, source, "
+            "radius_km) or its new ones (selected_*, search_radius_km), not both.",
+        )
+    for value, name in ((body.selected_source, "selected_source"), (body.source, "source")):
+        if value is not None and value not in SEARCH_SOURCES:
+            raise HTTPException(422, f"{name} must be one of {', '.join(SEARCH_SOURCES)}")
+    if body.layer is not None and body.layer not in LAYERS:
+        raise HTTPException(422, f"layer must be one of {', '.join(LAYERS)}")
 
     prefs = (await db.execute(
         select(OutsideDiscoveryPref).where(OutsideDiscoveryPref.vendor_id == vendor.id)
@@ -652,15 +755,45 @@ async def put_location(
         prefs = OutsideDiscoveryPref(vendor_id=vendor.id)
         db.add(prefs)
 
-    prefs.label = body.label
-    prefs.geo_lat = body.geo_lat
-    prefs.geo_lng = body.geo_lng
-    prefs.source = body.source if body.geo_lat is not None else "unset"
-    prefs.radius_km = body.radius_km
-    prefs.layer = body.layer
-    if body.interests is not None:
-        prefs.interests = list(body.interests)
-    prefs.share_location = bool(body.share_location)
+    # ── the search location ──
+    if legacy:
+        # An older client sends the whole record every time: replace it, as
+        # it always did.
+        _write_selected(prefs, body.geo_lat, body.geo_lng, body.label, body.source)
+        prefs.search_radius_km = body.radius_km if body.radius_km is not None else DEFAULT_RADIUS_KM
+    elif modern:
+        if "selected_latitude" in sent or "selected_longitude" in sent:
+            _require_pair(sent, "selected_latitude", "selected_longitude")
+            _write_selected(prefs, body.selected_latitude, body.selected_longitude,
+                            body.selected_label, body.selected_source)
+        else:
+            # A new name or a new reason for the point that is already there.
+            if prefs.selected_latitude is not None:
+                if "selected_label" in sent:
+                    prefs.selected_label = (body.selected_label or "").strip() or None
+                if "selected_source" in sent and body.selected_source in STORED_SOURCES:
+                    prefs.selected_source = body.selected_source
+        if "search_radius_km" in sent:
+            prefs.search_radius_km = body.search_radius_km
+
+    # ── the device fix ──
+    if "current_latitude" in sent or "current_longitude" in sent:
+        _require_pair(sent, "current_latitude", "current_longitude")
+        _write_current(prefs, body.current_latitude, body.current_longitude,
+                       body.current_accuracy_m, body.current_label)
+    elif prefs.current_latitude is not None:
+        if "current_label" in sent:
+            prefs.current_label = (body.current_label or "").strip() or None
+        if "current_accuracy_m" in sent:
+            prefs.current_accuracy_m = float(body.current_accuracy_m) if body.current_accuracy_m is not None else None
+
+    # ── the rest of the preference ──
+    if "layer" in sent:
+        prefs.layer = body.layer
+    if "interests" in sent:
+        prefs.interests = list(body.interests or [])
+    if "share_location" in sent:
+        prefs.share_location = bool(body.share_location)
     prefs.updated_at = datetime.utcnow()
 
     await db.commit()

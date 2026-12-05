@@ -10,7 +10,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 const door = (over = {}) => ({
-  id: "d1", name: "Achieng Stores", handle: "achieng_o", distance_km: 0.4,
+  id: "d1", name: "Achieng Stores", handle: "achieng_o", distance_km: 0.4, approximate: true,
   offers: { goods: 2, service: 1 }, titles: ["Tomatoes", "Haircut"], lat: 0, lng: 0, ...over,
 });
 const payload = (over = {}) => ({
@@ -30,7 +30,8 @@ describe("Open front doors", () => {
     nearbyAPI.frontDoors.mockResolvedValue({ data: payload() });
     renderPage();
     expect(await screen.findByText("Achieng Stores")).toBeInTheDocument();
-    expect(screen.getByText("0.4 km")).toBeInTheDocument();
+    // The door hides its exact pin, so the number is not said to the metre.
+    expect(screen.getByText("under 1 km")).toBeInTheDocument();
     expect(screen.getByText("2 goods · 1 services")).toBeInTheDocument();
     expect(screen.getByText("Tomatoes, Haircut")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Achieng Stores/ })).toHaveAttribute("href", "/@achieng_o");

@@ -8,6 +8,7 @@ import { ownerRank } from "@/lib/standing";
 import { isFavorite, toggleFavorite } from "@/lib/discoverFavorites";
 import { TrustSignal } from "@/components/trust/TrustBadges";
 import { cn } from "@/lib/utils";
+import { distanceShort } from "@/lib/distance";
 
 /**
  * THE LISTING CARD — one card, everywhere.
@@ -208,7 +209,7 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
               className="inline-flex shrink-0 items-center gap-0.5 text-2xs font-semibold text-ink-4"
             >
               <MapPin size={10} aria-hidden="true" />
-              {Number(item.distance_km).toFixed(1)} km
+              {distanceShort(item.distance_km, true)}
             </span>
           ) : (
             <span

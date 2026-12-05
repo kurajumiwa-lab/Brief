@@ -10,6 +10,7 @@ import Badge from "@/components/ui/Badge";
 import { PageSpinner } from "@/components/ui/Spinner";
 import VendorCard from "@/components/vendor/VendorCard";
 import { useVendorStore } from "@/stores/vendorStore";
+import { distanceShort } from "@/lib/distance";
 import { eventAPI } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { VENDOR_ROLES } from "@/config/constants";
@@ -224,7 +225,7 @@ export default function Network() {
                   footer={
                     <div className="flex items-center justify-between gap-2 text-2xs text-ink-4 font-mono">
                       <span>match {Number(v.score || 0).toFixed(0)}/100</span>
-                      {v.distance_km != null && <span>{Number(v.distance_km).toFixed(1)} km</span>}
+                      {v.distance_km != null && <span>{distanceShort(v.distance_km, v.approximate)}</span>}
                     </div>
                   }
                 />

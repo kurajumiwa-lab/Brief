@@ -62,6 +62,13 @@ class VendorOut(BaseModel):
     business_categories: list
     business_description: Optional[str]
     physical_location: Optional[str]
+    # Where the business is, in the parts a customer searches by, and how far
+    # it serves. None of these is an exact pin: `hide_exact_location` still
+    # governs the door.
+    county: Optional[str] = None
+    town: Optional[str] = None
+    estate: Optional[str] = None
+    service_radius_km: Optional[float] = None
     allow_direct_calls: bool = False
     network_score: float
     parasitism_index: float
@@ -120,6 +127,11 @@ class VendorUpdate(BaseModel):
     business_categories: Optional[list[str]] = None
     business_description: Optional[str] = None
     physical_location: Optional[str] = None
+    county: Optional[str] = Field(None, max_length=100)
+    town: Optional[str] = Field(None, max_length=100)
+    estate: Optional[str] = Field(None, max_length=120)
+    # 0 clears it: "I have not said how far I serve".
+    service_radius_km: Optional[float] = Field(None, ge=0, le=200)
     phone: Optional[str] = None
     allow_direct_calls: Optional[bool] = None
     geo_lat: Optional[float] = None
@@ -186,6 +198,10 @@ def vendor_out(v: Vendor, connected: bool = False) -> VendorOut:
         business_categories=v.business_categories or [],
         business_description=v.business_description,
         physical_location=v.physical_location,
+        county=v.county,
+        town=v.town,
+        estate=v.estate,
+        service_radius_km=v.service_radius_km,
         allow_direct_calls=bool(v.allow_direct_calls),
         network_score=v.network_score,
         parasitism_index=v.parasitism_index,
@@ -220,6 +236,30 @@ async def update_profile(
     db: AsyncSession = Depends(get_db),
 ):
     payload = data.model_dump(exclude_none=True)
+    sent = data.model_dump(exclude_unset=True)
+
+    # The place is stored as parts, not as typed punctuation. An empty string
+    # is how a form says "not set", and a radius of 0 says the same thing.
+    if isinstance(payload.get("physical_location"), str):
+        payload["physical_location"] = payload["physical_location"].strip() or None
+    for field in ("county", "town", "estate"):
+        if field in payload:
+            payload[field] = payload[field].strip() or None
+    if payload.get("service_radius_km") == 0:
+        payload["service_radius_km"] = None
+    elif payload.get("service_radius_km") is not None and payload["service_radius_km"] < 0.5:
+        raise HTTPException(422, "service_radius_km must be 0 (not set) or between 0.5 and 200 km")
+
+    # The shop's coordinates are one point. Half a point is not a point, and a
+    # point outside the world is a typo — both are refused rather than stored.
+    if "geo_lat" in sent or "geo_lng" in sent:
+        if ("geo_lat" in sent) != ("geo_lng" in sent):
+            raise HTTPException(422, "geo_lat and geo_lng come together")
+        lat, lng = sent.get("geo_lat"), sent.get("geo_lng")
+        if lat is None or lng is None:
+            payload["geo_lat"] = payload["geo_lng"] = None
+        elif not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise HTTPException(422, "geo_lat and geo_lng must be real coordinates")
 
     # A role write through the general profile endpoint is guarded by exactly
     # the same server-side confirmation as the dedicated switch endpoint.

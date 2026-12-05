@@ -645,7 +645,17 @@ export const squadAPI = {
 
 // ── Geo + open data (free sources only: Nominatim + Overpass, both OSM) ────
 export const geoAPI = {
+  /** One best match for a place name — what a background job wants. */
   geocode: (query) => api.post("/geo/geocode", { query }),
+  /**
+   * Candidates for a place name — what a person choosing where to look needs.
+   * Counties and towns come from the offline list; streets, landmarks and
+   * estates from OpenStreetMap. `remote` says what the geocoder did, so the
+   * screen can be honest when it could not be reached.
+   */
+  places: (query, limit = 8) => api.post("/geo/places", { query, limit }),
+  /** A point → a readable name, plus the county, town and estate behind it. */
+  reverse: (latitude, longitude, config) => api.post("/geo/reverse", { latitude, longitude }, config),
   nearby: (params) => api.get("/geo/nearby", { params: noEmpty(params) }),
   zones: () => api.get("/geo/zones"),
   publicPlaces: (params) => api.get("/geo/public-places", { params: noEmpty(params) }),
@@ -1210,6 +1220,8 @@ export const businessPagesAPI = {
   list: () => api.get("/business-pages/me/pages"),
   create: (body) => api.post("/business-pages/me/pages", body),
   get: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}`),
+  /** The page as a stranger sees it, for its owner — at any status, so a draft can be previewed. */
+  myCard: (id) => api.get(`/business-pages/me/pages/${encodeURIComponent(id)}/card`),
   update: (id, body) => api.put(`/business-pages/me/pages/${encodeURIComponent(id)}`, body),
   remove: (id) => api.delete(`/business-pages/me/pages/${encodeURIComponent(id)}`),
   setPrimary: (id) => api.post(`/business-pages/me/pages/${encodeURIComponent(id)}/primary`),
@@ -1221,8 +1233,10 @@ export const businessPagesAPI = {
 
 export const professionalAPI = {
   card: (handle) => api.get(`/professional/${handle}`),
-  // The public Page: no sign-in. Verified registrations only.
-  page: (handle) => api.get(`/professional/page/${encodeURIComponent(handle)}`),
+  // The public Page: no sign-in. Verified registrations only. `params` is where
+  // the visitor is looking from (lat, lng, radius_km) so the page can say how
+  // far away it is; it never changes what the page shows.
+  page: (handle, params) => api.get(`/professional/page/${encodeURIComponent(handle)}`, { params: noEmpty(params || {}) }),
   // The owner's Page settings (signed in). Only the owner can read or write their own.
   myPage: () => api.get("/professional/me/page"),
   savePage: (body) => api.put("/professional/me/page", body),

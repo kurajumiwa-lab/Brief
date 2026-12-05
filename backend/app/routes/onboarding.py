@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Optional
 from math import asin, cos, radians, sin, sqrt
 
+from app.services import location_privacy
 from app.services.discovery_visibility import active_window, discoverable
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -196,10 +197,17 @@ async def onboarding(vendor: Vendor = Depends(get_current_vendor), db: AsyncSess
     if vendor.geo_lat is not None and vendor.geo_lng is not None:
         lat, lng = vendor.geo_lat, vendor.geo_lng
 
-        def keep(items, lat_attr="geo_lat", lng_attr="geo_lng"):
+        def keep(items, shown):
+            """Nearest first, measured to the point the viewer is shown.
+
+            The origin is the viewer's own point, which they can move at will.
+            A distance to a stored point would therefore be a bearing on a door
+            its owner hid, so every row is measured to the point the matching
+            screen would draw: a vendor's pin, or an area for a listing.
+            """
             out = []
             for it in items:
-                a, b = getattr(it, lat_attr), getattr(it, lng_attr)
+                a, b = shown(it)
                 if a is None or b is None:
                     continue
                 d = _dist_km(lat, lng, a, b)
@@ -207,6 +215,14 @@ async def onboarding(vendor: Vendor = Depends(get_current_vendor), db: AsyncSess
                     out.append((d, it))
             out.sort(key=lambda t: t[0])
             return out
+
+        def vendor_pin(v):
+            pin_lat, pin_lng, _ = location_privacy.vendor_point(
+                v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location))
+            return pin_lat, pin_lng
+
+        def listing(it):
+            return location_privacy.area_point(it.geo_lat, it.geo_lng)
 
         vs = (await db.execute(select(Vendor).where(Vendor.id != vendor.id, discoverable(Vendor), Vendor.fraud_suspended_at.is_(None)))).scalars().all()
         ps = (await db.execute(
@@ -223,30 +239,34 @@ async def onboarding(vendor: Vendor = Depends(get_current_vendor), db: AsyncSess
             "vendors": [
                 {"id": str(v.id), "name": v.business_name, "handle": v.vendor_handle,
                  "location": v.physical_location, "categories": v.business_categories or [],
-                 "distance_km": round(d, 2)}
-                for d, v in keep(vs)[:20]
+                 # To the pin the vendor is shown at: their own when they
+                 # publish it, their neighbourhood centre when they hide it.
+                 "distance_km": round(d, 2), "approximate": bool(v.hide_exact_location)}
+                for d, v in keep(vs, vendor_pin)[:20]
             ],
             "places": [
                 {"id": str(p.id), "name": p.name, "category": p.category, "zone_name": p.zone_name,
                  "distance_km": round(d, 2), "claimed_by_me": p.claimed_by_vendor_id == vendor.id}
-                for d, p in keep(ps, "lat", "lng")[:20]
+                for d, p in keep(ps, lambda p: (p.lat, p.lng))[:20]
             ],
             "calls": [
                 {"id": str(c.id), "title": c.title, "skill": c.skill, "pay_kes": c.pay_kes,
-                 "location": c.location, "distance_km": round(d, 2), "squad": bool(c.squad_id)}
-                for d, c in keep(calls)[:10]
+                 "location": c.location, "distance_km": round(d, 2), "squad": bool(c.squad_id),
+                 "approximate": True}
+                for d, c in keep(calls, listing)[:10]
             ],
             "tools": [
                 {"id": str(t.id), "name": t.title,
                  "category": t.category.value if hasattr(t.category, "value") else t.category,
                  "price_per_unit": t.price_per_unit, "price_unit": t.price_unit,
-                 "distance_km": round(d, 2)}
-                for d, t in keep(tools)[:10]
+                 "distance_km": round(d, 2), "approximate": True}
+                for d, t in keep(tools, listing)[:10]
             ],
             "events": [
                 {"id": str(e.id), "name": e.title, "location": e.location,
-                 "starts_at": e.start_date.isoformat(), "distance_km": round(d, 2)}
-                for d, e in keep(events)[:10]
+                 "starts_at": e.start_date.isoformat(), "distance_km": round(d, 2),
+                 "approximate": True}
+                for d, e in keep(events, listing)[:10]
             ],
         }
 

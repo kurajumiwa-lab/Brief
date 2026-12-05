@@ -77,7 +77,7 @@ def _not_modified(request: Request, etag: str) -> bool:
 
 # ── CONFIG ─────────────────────────────────────────────────────────────────────
 @router.get("/config")
-async def map_config(vendor: Vendor = Depends(get_current_vendor)):
+async def map_config(response: Response, vendor: Vendor = Depends(get_current_vendor)):
     """Everything the client needs to draw tiles and pick a zoom strategy.
 
     The tile URL and its attribution are served from the server so the ODbL
@@ -95,6 +95,10 @@ async def map_config(vendor: Vendor = Depends(get_current_vendor)):
     )
     if settings.MAP_TILE_SUBDOMAINS:
         tiles["subdomains"] = settings.MAP_TILE_SUBDOMAINS
+
+    # The answer carries the viewer's own point so the map can open where they
+    # are. It is theirs, and it must not sit in a shared cache on the way.
+    response.headers["Cache-Control"] = "private, no-store"
 
     return {
         "tiles": tiles,
@@ -398,8 +402,17 @@ async def vendor_detail(
           FROM stock_items
          WHERE vendor_id = :vid
     """), {"vid": str(subject.id)})).first()
+    # A vendor who hides their door does not get it published by the detail
+    # sheet either: the same neighbourhood-level pin the map draws is what
+    # travels, and `approximate` says so.
+    lat, lng, moved = mv.vendor_pin(subject.geo_lat, subject.geo_lng,
+                                    hidden=bool(subject.hide_exact_location),
+                                    authorised=subject.id == vendor.id)
+    # Measured to that pin. The origin is the viewer's own point, which they
+    # can move at will, so a distance to the stored point would be a bearing
+    # on a door the owner chose not to publish.
     d = haversine_km({"lat": vendor.geo_lat, "lng": vendor.geo_lng},
-                     {"lat": subject.geo_lat, "lng": subject.geo_lng})
+                     {"lat": lat, "lng": lng})
     return {
         "id": str(subject.id),
         "kind": mv.VENDORS,
@@ -407,9 +420,15 @@ async def vendor_detail(
         "handle": subject.vendor_handle,
         "categories": list(subject.business_categories or []),
         "role": subject.current_role.value if hasattr(subject.current_role, "value") else subject.current_role,
-        "location": subject.physical_location,
-        "lat": subject.geo_lat,
-        "lng": subject.geo_lng,
+        "location": subject.physical_location or ", ".join(
+            p for p in (subject.estate, subject.town, subject.county) if p) or None,
+        "county": subject.county,
+        "town": subject.town,
+        "estate": subject.estate,
+        "service_radius_km": subject.service_radius_km,
+        "lat": lat,
+        "lng": lng,
+        "approximate": moved,
         "network_score": subject.network_score,
         "stock": {
             "lines": int(row.lines or 0),

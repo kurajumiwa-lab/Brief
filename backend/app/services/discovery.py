@@ -29,6 +29,7 @@ from app.models.groups import GroupMembership
 from app.models.stock import QualityStatus, StockItem
 from app.models.vendor import Vendor, VendorProfile, vendor_connections
 from app.models.vendor_list import VendorListMembership
+from app.services import location_privacy
 from app.services.discovery_visibility import discoverable
 from app.services.stock_engine import fulfillment_rate
 
@@ -246,8 +247,12 @@ async def discover(
         else:
             factors["trade_evidence"] = 0.0
 
-        # 4. proximity — kilometres when both sides have coordinates, text otherwise
-        distance = _haversine_km(ctx["lat"], ctx["lng"], c.geo_lat, c.geo_lng)
+        # 4. proximity — kilometres when both sides have coordinates, text otherwise.
+        # Measured to the pin the candidate is shown at (their own when they
+        # hide it), never to the stored point.
+        shown_lat, shown_lng, approximate = location_privacy.vendor_point(
+            c.geo_lat, c.geo_lng, hidden=bool(c.hide_exact_location))
+        distance = _haversine_km(ctx["lat"], ctx["lng"], shown_lat, shown_lng)
         if distance is not None:
             if distance <= 10:
                 factors["proximity"] = WEIGHTS["proximity"]
@@ -260,7 +265,9 @@ async def discover(
             else:
                 factors["proximity"] = 0.0
             if factors["proximity"]:
-                reasons.append(f"{distance:g} km away")
+                # A hidden pin is shown at its neighbourhood centre, so its
+                # distance is an "about"; an open pin's is not.
+                reasons.append(f"{'About ' if approximate else ''}{distance:g} km away")
         else:
             shared = _tokens(c.physical_location) & ctx["location_tokens"]
             factors["proximity"] = WEIGHTS["proximity"] * 0.5 if shared else 0.0
@@ -326,6 +333,9 @@ async def discover(
             "is_verified": c.is_verified,
             "has_pos_connected": c.has_pos_connected,
             "distance_km": distance,
+            # The distance is measured to the pin this row shows, which is the
+            # neighbourhood centre when the business hides its door.
+            "approximate": bool(c.hide_exact_location),
             "connected": c.id in ctx["first_degree"],
             "score": total,
             "factors": factors if explain else None,

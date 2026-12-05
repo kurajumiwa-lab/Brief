@@ -34,7 +34,7 @@ from app.models.market_locks import MarketZone
 from app.models.public_place import PublicPlace
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
-from app.services import taxonomy
+from app.services import map_viewport, taxonomy
 from app.services.geo_box import radius_box
 
 router = APIRouter()
@@ -97,7 +97,10 @@ async def front_doors(
         center_lat, center_lng, anchor = vendor.geo_lat, vendor.geo_lng, "you"
 
     # Only doors their owners have chosen to show (Phase 8). Off by default.
-    min_lat, max_lat, min_lng, max_lng = radius_box(center_lat, center_lng, radius_km)
+    # The box is wider than the radius by the most a hidden pin can move
+    # (an r8 cell is under half a kilometre across), because the filter below
+    # runs on the pin this viewer is shown.
+    min_lat, max_lat, min_lng, max_lng = radius_box(center_lat, center_lng, radius_km + 1.0)
     vres = await db.execute(select(Vendor).where(
         Vendor.geo_lat.is_not(None), Vendor.id != vendor.id, Vendor.front_door_visible.is_(True), discoverable(Vendor),
         Vendor.fraud_suspended_at.is_(None),
@@ -105,15 +108,22 @@ async def front_doors(
     ))
     near = []
     for v in vres.scalars().all():
-        d = _dist_km(center_lat, center_lng, v.geo_lat, v.geo_lng)
+        # Opening the front door is an invitation to the shop, not to the
+        # house behind it: a vendor who hides their exact location is drawn in
+        # their neighbourhood here exactly as on the map — and the distance is
+        # measured to THAT pin. A distance to the stored point would let
+        # anyone who can move their own point triangulate the door.
+        pin_lat, pin_lng, moved = map_viewport.vendor_pin(
+            v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location))
+        d = _dist_km(center_lat, center_lng, pin_lat, pin_lng)
         if d is None or d > radius_km:
             continue
-        near.append((v, d))
+        near.append((v, d, pin_lat, pin_lng, moved))
 
     summary = await offerings.public_summary(
-        db, [v.id for v, _ in near], services_need_hours=settings.SERVICE_PROFILES_ENABLED)
+        db, [row[0].id for row in near], services_need_hours=settings.SERVICE_PROFILES_ENABLED)
     doors = []
-    for v, d in near:
+    for v, d, lat, lng, moved in near:
         s = summary.get(v.id)
         total = sum(s["counts"].values()) if s else 0
         if total == 0:
@@ -127,8 +137,9 @@ async def front_doors(
             "distance_km": round(d, 2),
             "offers": {k: n for k, n in s["counts"].items() if n},
             "titles": s["titles"],
-            "lat": v.geo_lat,
-            "lng": v.geo_lng,
+            "lat": lat,
+            "lng": lng,
+            "approximate": moved,
         })
 
     doors.sort(key=lambda x: x["distance_km"])
@@ -221,13 +232,16 @@ async def nearby(
 
     # Members (registered vendors with a location).
     # Bounding box first (indexed on geo_lat, geo_lng), exact distance on what is left.
-    min_lat, max_lat, min_lng, max_lng = radius_box(center_lat, center_lng, radius_km)
+    min_lat, max_lat, min_lng, max_lng = radius_box(center_lat, center_lng, radius_km + 1.0)
     vres = await db.execute(select(Vendor).where(
         Vendor.geo_lat.is_not(None), discoverable(Vendor), Vendor.fraud_suspended_at.is_(None),
         Vendor.geo_lat.between(min_lat, max_lat), Vendor.geo_lng.between(min_lng, max_lng),
     ))
     for v in vres.scalars().all():
-        d = _dist_km(center_lat, center_lng, v.geo_lat, v.geo_lng)
+        # The pin first, then the distance to it — never the other way round.
+        lat, lng, moved = map_viewport.vendor_pin(
+            v.geo_lat, v.geo_lng, hidden=bool(v.hide_exact_location))
+        d = _dist_km(center_lat, center_lng, lat, lng)
         if d is None or d > radius_km:
             continue
         group_id, label = taxonomy.match_vendor(v)
@@ -241,8 +255,9 @@ async def nearby(
             "source": "member",
             "handle": v.vendor_handle,
             "categories": list(v.business_categories or [])[:4],
-            "lat": v.geo_lat,
-            "lng": v.geo_lng,
+            "lat": lat,
+            "lng": lng,
+            "approximate": moved,
         })
 
     # Open-data places (OSM businesses within the radius). Pre-filtered with a

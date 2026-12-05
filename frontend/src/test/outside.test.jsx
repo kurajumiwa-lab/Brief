@@ -34,6 +34,12 @@ const LOCATION = {
   lat: -0.095, lng: 34.77, label: "Kondele, Kisumu", radius_km: 15,
   layer: "town", source: "manual", interests: [], share_location: false,
   explainable: true,
+  // Where the person chose to look, and where the device says they are. Two
+  // answers, because they are two questions.
+  selected_latitude: -0.095, selected_longitude: 34.77,
+  selected_label: "Kondele, Kisumu", selected_source: "manual", search_radius_km: 15,
+  current_latitude: null, current_longitude: null, current_accuracy_m: null,
+  current_label: null, current_at: null,
 };
 
 const ITEMS = [
@@ -100,6 +106,8 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   setLocation: vi.fn(),
   geocode: vi.fn(),
+  places: vi.fn(),
+  reverse: vi.fn(),
   upload: vi.fn(),
 }));
 
@@ -127,7 +135,7 @@ vi.mock("@/lib/api", () => ({
   },
   marketsAPI: { around: vi.fn(() => ok({ markets: [], wider: [], active_count: 0, inviting_count: 0 })) },
   serviceProviderAPI: { list: vi.fn(() => ok({ providers: [], count: 0, total: 0, limit: 24, filters: {}, note: "" })) },
-  geoAPI: { geocode: mocks.geocode },
+  geoAPI: { geocode: mocks.geocode, places: mocks.places, reverse: mocks.reverse },
   fileAPI: { upload: mocks.upload },
   apiError: (_e, fallback) => fallback,
 }));
@@ -161,6 +169,13 @@ beforeEach(async () => {
   mocks.create.mockReset();
   mocks.setLocation.mockReset().mockImplementation((body) => ok({ ...LOCATION, ...body }));
   mocks.geocode.mockReset().mockImplementation(() => ok({ lat: -0.095, lng: 34.77 }));
+  // No candidates unless a spec says so: the typed fallback must be tested on
+  // its own, not propped up by a list that happens to be there.
+  mocks.places.mockReset().mockImplementation(() => ok({ places: [], remote: "unavailable" }));
+  mocks.reverse.mockReset().mockImplementation(() => ok({
+    label: "Nairobi Central, Nairobi", county: "Nairobi", town: "Nairobi",
+    estate: "Nairobi Central", street: null, country: "Kenya",
+  }));
   mocks.upload.mockReset().mockImplementation(() => ok({ url: "/files/a.jpg" }));
   try { localStorage.clear(); } catch { /* no storage in this env */ }
   // Both stores are module singletons, so a draft or a loaded feed would
@@ -377,7 +392,8 @@ describe("Content cards", () => {
     const ContentCard = await Card();
     renderAt("/", <ContentCard item={ITEMS[0]} />);
     expect(screen.getByText("Kondele")).toBeInTheDocument();
-    expect(screen.getByText(/400 m away/)).toBeInTheDocument();
+    // A feed card carries an area, so it is never said to the metre.
+    expect(screen.getByText("under 1 km away")).toBeInTheDocument();
   });
 });
 
@@ -400,8 +416,8 @@ describe("Location awareness", () => {
       expect(screen.getByTestId(`radius-${km}`)).toBeInTheDocument();
     }
     fireEvent.click(screen.getByTestId("radius-3"));
-    await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith(
-      expect.objectContaining({ radius_km: 3 })));
+    // Only the radius travels: neither point is sent, so neither can move.
+    await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith({ search_radius_km: 3 }));
   });
 
   it("accepts a typed location, so GPS is never required", async () => {
@@ -413,7 +429,10 @@ describe("Location awareness", () => {
 
     await waitFor(() => expect(mocks.geocode).toHaveBeenCalledWith("Milimani, Kisumu"));
     await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "manual", label: "Milimani, Kisumu" })));
+      expect.objectContaining({
+        selected_source: "manual", selected_label: "Milimani, Kisumu",
+        selected_latitude: -0.095, selected_longitude: 34.77,
+      })));
   });
 
   it("reads a pasted Google/WhatsApp pin without geocoding it", async () => {
@@ -427,7 +446,8 @@ describe("Location awareness", () => {
 
     await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith(
       expect.objectContaining({
-        source: "manual", label: "Pasted pin", geo_lat: -0.0917, geo_lng: 34.768,
+        selected_source: "manual", selected_label: "Pasted pin",
+        selected_latitude: -0.0917, selected_longitude: 34.768,
       })));
     expect(mocks.geocode).not.toHaveBeenCalled();
   });

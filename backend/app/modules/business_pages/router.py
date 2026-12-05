@@ -14,6 +14,7 @@ from app.models.business_page import BusinessPage, BusinessPageOffering
 from app.models.vendor import Vendor
 from app.routes.auth import get_current_vendor
 from app.modules.business_pages import service
+from app.services import h3_geo
 from app.services.profile_handles import valid_new_handle
 
 def _enabled() -> None:
@@ -42,6 +43,17 @@ class PageCreate(StrictModel):
     cover_url: Optional[Annotated[str, StringConstraints(max_length=500)]] = None
     gallery_items: list[dict] = Field(default_factory=list, max_length=30)
     hours: list[dict] = Field(default_factory=list, max_length=20)
+    tags: list[Annotated[str, StringConstraints(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=12)
+    whatsapp: Optional[Annotated[str, StringConstraints(max_length=30)]] = None
+    website: Optional[Annotated[str, StringConstraints(max_length=300)]] = None
+    county: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
+    town: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
+    estate: Optional[Annotated[str, StringConstraints(max_length=120)]] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    # New pages are live by default, as they always were. The create flow in
+    # the app asks for a draft so an owner can finish a page in private.
+    status: Literal["draft", "published", "unpublished"] = "published"
     preset: Literal["service", "shop", "host", "creator"] = "service"
     discoverable: bool = True
     show_offers: bool = True
@@ -59,7 +71,7 @@ class PageUpdate(StrictModel):
     about: Optional[Annotated[str, StringConstraints(max_length=4000)]] = None
     tagline: Optional[Annotated[str, StringConstraints(max_length=140)]] = None
     location: Optional[Annotated[str, StringConstraints(max_length=240)]] = None
-    town: Optional[Annotated[str, StringConstraints(max_length=240)]] = None
+    town: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
     phone: Optional[Annotated[str, StringConstraints(max_length=30)]] = None
     show_whatsapp: Optional[bool] = None
     logo_url: Optional[Annotated[str, StringConstraints(max_length=500)]] = None
@@ -75,6 +87,14 @@ class PageUpdate(StrictModel):
     payment_type: Optional[Literal["till", "paybill"]] = None
     payment_number: Optional[Annotated[str, StringConstraints(max_length=20)]] = None
     payment_account: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
+    tags: Optional[list[Annotated[str, StringConstraints(min_length=1, max_length=40)]]] = Field(default=None, max_length=12)
+    whatsapp: Optional[Annotated[str, StringConstraints(max_length=30)]] = None
+    website: Optional[Annotated[str, StringConstraints(max_length=300)]] = None
+    county: Optional[Annotated[str, StringConstraints(max_length=100)]] = None
+    estate: Optional[Annotated[str, StringConstraints(max_length=120)]] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    status: Optional[Literal["draft", "published", "unpublished"]] = None
 
 
 class OfferingCreate(StrictModel):
@@ -125,6 +145,16 @@ async def create_my_page(body: PageCreate, owner: Vendor = Depends(get_current_v
     rows = await service.list_owned(db, owner.id)
     created = next(row for row in rows if row.handle == payload["handle"])
     return service.serialize_page(created)
+
+
+@router.get("/me/pages/{page_id}/card")
+async def get_my_page_card(page_id: uuid.UUID, owner: Vendor = Depends(get_current_vendor), db: AsyncSession = Depends(get_db)):
+    """The page as a stranger sees it — for its owner, at any status.
+
+    A draft has no public address that works, so this is how an owner looks at
+    one before publishing it.
+    """
+    return await service.owner_card(db, owner.id, page_id)
 
 
 @router.get("/me/pages/{page_id}")
@@ -184,95 +214,50 @@ async def delete_page_offering(page_id: uuid.UUID, offering_id: uuid.UUID, owner
     return None
 
 
+def _viewer_point(lat: Optional[float], lng: Optional[float]):
+    """A point passed on the query string is a real point, or a 422."""
+    if (lat is None) != (lng is None):
+        raise HTTPException(422, "lat and lng come together")
+    if lat is not None and not h3_geo.valid_point(lat, lng):
+        raise HTTPException(422, "lat and lng must be real coordinates")
+    return (lat, lng) if lat is not None else None
+
+
 @router.get("/discover")
 async def discover_pages(
     q: Optional[str] = Query(default=None, max_length=120),
     niche: Optional[str] = Query(default=None, max_length=100),
-    limit: int = Query(default=40, ge=1, le=100),
+    category: Optional[str] = Query(default=None, max_length=100, description="the same thing as niche"),
+    tags: Optional[str] = Query(default=None, max_length=400, description="comma-separated; a page must carry all of them"),
+    lat: Optional[float] = Query(default=None, description="where the visitor is looking from"),
+    lng: Optional[float] = Query(default=None),
+    radius_km: Optional[float] = Query(default=None, ge=0.5, le=200, description="their search radius; what 'near you' means"),
+    within_radius: bool = Query(default=False, description="only pages whose pin is inside that radius"),
+    sort: Literal["newest", "nearest", "popular"] = Query(default="newest"),
+    limit: int = Query(default=60, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    """The niche directory. Pages are found BY niche, never as a wall of people.
+    """The business directory: published, populated pages, with pictures.
 
-    Three rules, all of them the owner's:
-
-    1. **Niche only.** With no `niche`, this returns the niches themselves and
-       how many pages each holds — a directory, not a feed of strangers.
-       Pass a `niche` and you get that niche's pages, and nothing else.
-    2. **Only populated pages.** A page missing its niche, a description or a
-       photo is not listed. It stays privately viewable by its owner, with the
-       precise list of what is missing (see `population_gaps`).
-    3. **No user directory.** This endpoint returns pages. It does not return
-       accounts for other people to browse.
+    Only populated pages are listed, and only pages — never a directory of
+    accounts. Categories and tags are returned with the counts of what is
+    really listed, so a chip never offers a result it cannot give.
     """
-    base = select(BusinessPage).join(Vendor, Vendor.id == BusinessPage.owner_vendor_id).where(
-        Vendor.fraud_suspended_at.is_(None),
-        ~Vendor.vendor_handle.like("closed\\_%", escape="\\"),
-        func.coalesce(BusinessPage.settings["discoverable"].astext, "true") != "false",
-        # A niche is required: an uncategorised page cannot be listed.
-        BusinessPage.category.isnot(None),
-        func.length(func.btrim(BusinessPage.category)) > 0,
+    point = _viewer_point(lat, lng)
+    if within_radius and (point is None or radius_km is None):
+        raise HTTPException(422, "within_radius needs lat, lng and radius_km")
+    tag_list = [tag.strip() for tag in (tags or "").split(",") if tag.strip()][:12]
+    return await service.directory(
+        db, q=q, category=category or niche, tags=tag_list, point=point,
+        radius_km=radius_km, within_radius=within_radius, sort=sort, limit=limit,
     )
-    # Populated: something to read and something to look at.
-    base = base.where(
-        BusinessPage.description.isnot(None),
-        func.length(func.btrim(BusinessPage.description)) > 0,
-        or_(
-            BusinessPage.logo_url.isnot(None),
-            BusinessPage.cover_url.isnot(None),
-            cast(BusinessPage.gallery_items, Text) != "[]",
-        ),
-    )
-
-    if not (niche or "").strip():
-        rows = (await db.execute(base.with_only_columns(BusinessPage.category).order_by(BusinessPage.category))).all()
-        counts: dict[str, int] = {}
-        for (category,) in rows:
-            key = (category or "").strip()
-            if key:
-                counts[key] = counts.get(key, 0) + 1
-        return {
-            "niches": [
-                {"niche": k, "pages": v, "to": f"/discover?niche={k}"}
-                for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
-            ],
-            "pages": [],
-            "note": "Pages are listed by niche. Pick one to see who is in it.",
-        }
-
-    wanted = niche.strip()
-    query = base.where(func.lower(BusinessPage.category) == wanted.lower())
-    needle = (q or "").strip()
-    if needle:
-        escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{escaped}%"
-        query = query.where(or_(
-            BusinessPage.name.ilike(pattern, escape="\\"),
-            BusinessPage.handle.ilike(pattern, escape="\\"),
-            BusinessPage.description.ilike(pattern, escape="\\"),
-            BusinessPage.location.ilike(pattern, escape="\\"),
-        ))
-    rows = (await db.execute(query.order_by(
-        BusinessPage.created_at.desc(), BusinessPage.id
-    ).limit(limit))).scalars().all()
-    results = []
-    for page in rows:
-        categories = page.categories or ([page.category] if page.category else [])
-        results.append({
-            "id": str(page.id), "handle": page.handle, "name": page.name,
-            "title": page.name, "description": page.description, "summary": page.tagline or page.description,
-            "category": page.category or (categories[0] if categories else None),
-            "niche": page.category,
-            "categories": categories, "location": page.location,
-            "logo_url": page.logo_url, "cover_url": page.cover_url,
-            "gallery_count": len(page.gallery_items or []),
-            "to": f"/page/{page.handle}",
-        })
-    return {"niches": [], "niche": wanted, "pages": results}
 
 
 @router.get("/page/{handle}")
-async def get_public_page(handle: str, db: AsyncSession = Depends(get_db)):
-    card = await service.public_card(db, handle)
+async def get_public_page(handle: str, lat: Optional[float] = None, lng: Optional[float] = None,
+                          radius_km: Optional[float] = Query(default=None, ge=0.5, le=200),
+                          db: AsyncSession = Depends(get_db)):
+    card = await service.public_card(db, handle, point=_viewer_point(lat, lng), radius_km=radius_km)
     if card is None:
         raise HTTPException(404, "Business not found")
     return card

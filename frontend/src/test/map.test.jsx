@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import {
   areaSummary, bboxString, categoryLabel, clusterColor, clusterRadius,
-  formatCount, 
+  formatCount, pointStyle,
   zoomTier, rememberView, clearViews,
 } from "@/lib/mapViewport";
 import useMapViewport from "@/lib/useMapViewport";
@@ -247,7 +247,8 @@ const fixtures = vi.hoisted(() => ({
     points: [
       // A network supplier, an unworked market, and an external place: the
       // list must read marketplace-first, directory-after.
-      { id: "v1", kind: "vendors", name: "Amina Wholesale", handle: "amina", lat: -1.28, lng: 36.82, distance_km: 1.2, network: true, is_verified: true, in_stock_lines: 12 },
+      // The supplier hides its door, so the server moved the pin and said so.
+      { id: "v1", kind: "vendors", name: "Amina Wholesale", handle: "amina", lat: -1.28, lng: 36.82, distance_km: 1.2, network: true, is_verified: true, in_stock_lines: 12, approximate: true },
       { id: "m1", kind: "markets", name: "Toi Market", city: "Nairobi", country: "Kenya", lat: -1.29, lng: 36.81, distance_km: 2.5, members: 0, networked: false, network: false },
       { id: "p1", kind: "places", name: "Amina Electronics", category: "shop:electronics", lat: -1.28, lng: 36.82, distance_km: 1.2, network: false },
     ],
@@ -340,6 +341,26 @@ describe("MapSheet", () => {
     await waitFor(() => expect(fixtures.reports).toContain("confirmed"));
   });
 
+  it("says when a business pin is an area, not a door", async () => {
+    const { default: MapSheet } = await import("@/components/map/MapSheet");
+    const { mapAPI } = await import("@/lib/api");
+    mapAPI.vendor.mockImplementationOnce(() => Promise.resolve({ data: {
+      id: "v1", kind: "vendors", name: "Amina Wholesale", handle: "amina",
+      location: "Kilimani", approximate: true, distance_km: 1.4,
+      stock: { lines: 4, in_stock_lines: 2, units_available: 9 }, role: "retailer",
+    } }));
+    render(
+      <MemoryRouter>
+        <MapSheet item={{ id: "v1", kind: "vendors", name: "Amina Wholesale", handle: "amina", lat: -1.29, lng: 36.82, approximate: true, distance_km: 1.2 }} onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("sheet-approximate")).toHaveTextContent(/hides its exact pin/);
+    // The distance is measured to that area, so it is an "about".
+    expect(screen.getByText(/about 1\.4 km away/)).toBeInTheDocument();
+    // And nothing offers to navigate to a pin that is not a door.
+    expect(screen.queryByRole("button", { name: /Directions/ })).not.toBeInTheDocument();
+  });
+
   it("cancels the detail request when the sheet is dismissed", async () => {
     const { default: MapSheet } = await import("@/components/map/MapSheet");
     const { unmount } = render(
@@ -351,6 +372,19 @@ describe("MapSheet", () => {
     const signal = fixtures.placeCalls[fixtures.placeCalls.length - 1].signal;
     unmount();
     expect(signal.aborted).toBe(true);
+  });
+});
+
+describe("approximate pins", () => {
+  it("draws a moved pin hollow and dashed, and an exact one filled", () => {
+    const exact = pointStyle({ kind: "vendors", id: "v1" });
+    const moved = pointStyle({ kind: "vendors", id: "v2", approximate: true });
+    expect(exact.dashArray).toBeUndefined();
+    expect(exact.fillOpacity).toBeGreaterThan(0.5);
+    expect(moved.dashArray).toBe("3 3");
+    expect(moved.fillOpacity).toBeLessThan(0.2);
+    // A selected pin still reads as selected.
+    expect(pointStyle({ kind: "vendors", approximate: true }, true).dashArray).toBeUndefined();
   });
 });
 
@@ -435,5 +469,16 @@ describe("MapPage", () => {
     expect(body).toContain("external");
     expect(body).toContain("no suppliers yet");
     expect(body).toContain("12 lines in stock");
+  });
+
+  it("marks a moved pin in the list: an area, and an 'about' distance", async () => {
+    const { default: MapPage } = await import("@/pages/map/MapPage");
+    render(<MemoryRouter><MapPage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText(/12 network places here/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Show the list/ }));
+    expect(await screen.findByText(/approx\. area/)).toBeInTheDocument();
+    expect(screen.getByText("about 1.2 km")).toBeInTheDocument();
+    // Public data is exact and keeps its plain wording.
+    expect(screen.getByText("1.2 km")).toBeInTheDocument();
   });
 });

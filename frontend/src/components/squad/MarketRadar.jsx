@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { vendorAPI, geoAPI, squadAPI, apiError } from "@/lib/api";
 import { toast } from "@/components/ui/Toast";
 import { num } from "@/lib/formatters";
+import { distanceShort } from "@/lib/distance";
 import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 // writes no row is a tap that should not exist, so there are none.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Row({ icon, tint, title, meta, distance, action }) {
+function Row({ icon, tint, title, meta, distance, approximate = false, action }) {
   const Icon = icon;
   return (
     <div className="flex items-center gap-3 py-2.5">
@@ -26,7 +27,9 @@ function Row({ icon, tint, title, meta, distance, action }) {
         <p className="text-sm font-medium text-ink-1 truncate">{title}</p>
         <p className="text-2xs text-ink-4 truncate">{meta}</p>
       </div>
-      <span className="shrink-0 digital text-2xs text-ink-4 w-14 text-right">{distance} km</span>
+      <span className="shrink-0 digital text-2xs text-ink-4 w-24 text-right">
+        {distanceShort(distance, approximate)}
+      </span>
       {action}
     </div>
   );
@@ -91,6 +94,7 @@ export default function MarketRadar({ nearby, onRefresh, compact = false }) {
           title={v.name}
           meta={`@${v.handle}${v.categories?.length ? ` · ${v.categories.slice(0, 2).join(", ")}` : ""}${v.location ? ` · ${v.location}` : ""}`}
           distance={v.distance_km}
+          approximate={v.approximate}
           action={btn(<span className="inline-flex items-center gap-1"><Link2 size={10} /> Connect</span>, v.id, () => vendorAPI.connect(v.id), `Connected with ${v.name}`)}
         />
       ))}
@@ -115,6 +119,7 @@ export default function MarketRadar({ nearby, onRefresh, compact = false }) {
           title={c.title}
           meta={`KES ${num(c.pay_kes)} · ${c.skill}${c.squad ? " · squad" : ""}`}
           distance={c.distance_km}
+          approximate={c.approximate ?? true}
           action={btn("Accept", c.id, () => squadAPI.accept(c.id), "Contract signed — the match is on")}
         />
       ))}
@@ -126,6 +131,7 @@ export default function MarketRadar({ nearby, onRefresh, compact = false }) {
           title={t.name}
           meta={`${t.category} · ${t.price_per_unit != null ? `KES ${num(t.price_per_unit)} ${t.price_unit || ""}` : "price on request"}`}
           distance={t.distance_km}
+          approximate={t.approximate ?? true}
           action={btn("View", `tool-${t.id}`, () => navigate("/tools"), "")}
         />
       ))}
@@ -137,6 +143,7 @@ export default function MarketRadar({ nearby, onRefresh, compact = false }) {
           title={e.name}
           meta={e.location || "online"}
           distance={e.distance_km}
+          approximate={e.approximate ?? true}
           action={btn("View", `event-${e.id}`, () => navigate("/events"), "")}
         />
       ))}
