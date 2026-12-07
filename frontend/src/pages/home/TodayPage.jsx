@@ -4,6 +4,7 @@ import TradePassModal from "@/components/inbox/TradePassModal";
 import { useAuthStore } from "@/stores/authStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useOutsideStore } from "@/stores/outsideStore";
+import { homeRegion } from "@/lib/homeRegion";
 import { useStockStore } from "@/stores/stockStore";
 import useAttentionCounts from "@/hooks/useAttentionCounts";
 import { toast } from "@/components/ui/Toast";
@@ -11,7 +12,6 @@ import { apiError, corridorTaskAPI, outsideAPI, recurringRoutineAPI, spottedDeal
 import ledgerAPI from "@/lib/ledgerApi";
 import { useOffice } from "@/hooks/useOffice";
 import { rankFor } from "@/config/identity";
-import { regionFromPlace } from "@/config/regions";
 import { parseApiDate } from "@/lib/formatters";
 
 /**
@@ -123,10 +123,9 @@ export default function TodayPage() {
     }
   };
 
-  const region = useMemo(
-    () => regionFromPlace(vendor?.physical_location || location?.label),
-    [vendor?.physical_location, location?.label],
-  );
+  // The shelf must describe the area the feed is ACTUALLY looking at — the
+  // person's own point, not the address on their shop. See lib/homeRegion.
+  const region = useMemo(() => homeRegion(location, vendor), [location, vendor]);
 
   // Deals arrive from their own endpoint, so a failed deals call must not take
   // the whole Home page down with it. It degrades to no rail.

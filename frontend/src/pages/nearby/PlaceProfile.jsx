@@ -12,6 +12,7 @@ import { mapAPI, geoAPI, apiError } from "@/lib/api";
 import { toast } from "@/components/ui/Toast";
 import { categoryLabel } from "@/lib/mapViewport";
 import { relativeTime } from "@/lib/formatters";
+import { googleMapsDirections } from "@/lib/mapsLinks";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PLACE — one open-data business, on its own screen.
@@ -126,14 +127,16 @@ export default function PlaceProfile() {
           >
             <MapIcon size={13} /> Show on the map
           </Button>
-          <a
-            href={`https://www.openstreetmap.org/directions?to=${place.lat}%2C${place.lng}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-medium bg-surface-2 text-ink-2 hover:text-ink-1"
-          >
-            <Navigation size={13} /> Directions
-          </a>
+          {googleMapsDirections(place) && (
+            <a
+              href={googleMapsDirections(place)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl text-xs font-medium bg-surface-2 text-ink-2 hover:text-ink-1"
+            >
+              <Navigation size={13} /> Directions
+            </a>
+          )}
           {!place.claimed && (
             <Button size="sm" variant="secondary" loading={claiming} onClick={claim}>
               <BadgeCheck size={13} /> This is my business

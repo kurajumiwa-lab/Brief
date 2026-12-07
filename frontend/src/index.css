@@ -28,6 +28,14 @@
     @apply bg-surface-0 text-ink-2 antialiased;
     font-feature-settings: "cv05" 1, "ss01" 1;
     text-rendering: optimizeLegibility;
+    /* A page may never be scrolled sideways. One wide child — a panel that
+       grows, a nowrap button, a long word — used to make the whole document
+       wider than the phone, so the first thing a person saw was the page
+       shifted half off screen. `clip` (not `hidden`) because hidden would
+       turn the body into a scroll container and break every sticky header
+       on the site. Components still have to fit; this only makes a mistake
+       local instead of global. */
+    overflow-x: clip;
   }
 
   h1,

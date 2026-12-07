@@ -656,6 +656,12 @@ export const geoAPI = {
   places: (query, limit = 8) => api.post("/geo/places", { query, limit }),
   /** A point → a readable name, plus the county, town and estate behind it. */
   reverse: (latitude, longitude, config) => api.post("/geo/reverse", { latitude, longitude }, config),
+  /**
+   * The same question answered from the bundled list, with no network at all.
+   * `label: null` when the list does not know the point. Used first, so a
+   * device fix has a name even on a connection that cannot reach a geocoder.
+   */
+  nearest: (latitude, longitude) => api.get("/geo/nearest", { params: { lat: latitude, lng: longitude } }),
   nearby: (params) => api.get("/geo/nearby", { params: noEmpty(params) }),
   zones: () => api.get("/geo/zones"),
   publicPlaces: (params) => api.get("/geo/public-places", { params: noEmpty(params) }),

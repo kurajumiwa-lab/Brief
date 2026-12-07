@@ -26,6 +26,21 @@ const ok = (data) => Promise.resolve({ data });
 
 const CBD = { latitude: -1.2867, longitude: 36.8172 };
 const KITENGELA = { latitude: -1.476, longitude: 36.961 };
+// Ruiru bypass, on the Thika superhighway: the place this whole defect is about.
+const RUIRU = { latitude: -1.158, longitude: 36.947 };
+const WEEKS_AGO = new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString();
+const JUST_NOW = new Date(Date.now() - 60 * 1000).toISOString();
+
+/** A browser that has (or has not) already been given the location permission. */
+const permission = (state) => {
+  Object.defineProperty(navigator, "permissions", {
+    configurable: true,
+    value: { query: vi.fn().mockResolvedValue({ state }) },
+  });
+};
+const noPermissionApi = () => {
+  Object.defineProperty(navigator, "permissions", { configurable: true, value: undefined });
+};
 
 const mocks = vi.hoisted(() => ({
   getLocation: vi.fn(),
@@ -33,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   geocode: vi.fn(),
   places: vi.fn(),
   reverse: vi.fn(),
+  nearest: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -42,7 +58,9 @@ vi.mock("@/lib/api", () => ({
     feed: vi.fn(() => ok({ items: [], next_cursor: null, center: {}, location: {} })),
     search: vi.fn(() => ok({ items: [], next_cursor: null, center: {}, location: {} })),
   },
-  geoAPI: { geocode: mocks.geocode, places: mocks.places, reverse: mocks.reverse },
+  geoAPI: {
+    geocode: mocks.geocode, places: mocks.places, reverse: mocks.reverse, nearest: mocks.nearest,
+  },
   apiError: (_e, fallback) => fallback,
 }));
 
@@ -108,6 +126,9 @@ const server = (body) => {
     next.lng = chosen ? body.selected_longitude : null;
     next.label = chosen ? body.selected_label : null;
     next.source = chosen ? body.selected_source : "unset";
+  } else if ("selected_label" in body) {
+    // A new name for the point that is already there.
+    next.label = body.selected_label;
   }
   return ok(next);
 };
@@ -136,11 +157,21 @@ beforeEach(async () => {
     label: "Nairobi Central, Nairobi", county: "Nairobi", town: "Nairobi",
     estate: "Nairobi Central", street: null, country: "Kenya",
   }));
+  // The bundled gazetteer answers the same question with no network at all.
+  mocks.nearest.mockReset().mockImplementation(() => ok({
+    label: "Nairobi Central, Nairobi", county: "Nairobi", town: "Nairobi",
+    estate: "Nairobi Central", street: null, country: "Kenya",
+    source: "gazetteer", distance_km: 0.4,
+  }));
   leaflet.__marker.handlers = {};
   leaflet.__map.handlers = {};
   grantDevice();
+  noPermissionApi();
   store = (await import("@/stores/outsideStore")).useOutsideStore;
-  store.setState({ location: { ...LOCATION }, locationStatus: "ready", items: [], cursor: null });
+  store.setState({
+    location: { ...LOCATION }, locationStatus: "ready", items: [], cursor: null,
+    deviceSync: "idle", syncNote: null,
+  });
 });
 
 afterEach(() => {
@@ -195,13 +226,53 @@ describe("where you are is not where you are looking", () => {
     expect(store.getState().location.selected_label).toBe("Kitengela");
   });
 
-  it("names a device fix even when the geocoder cannot be reached", async () => {
+  it("names a device fix from the offline list when the geocoder cannot be reached", async () => {
+    // This is the production failure: the street-level geocoder took longer
+    // than the cap, so the fix used to be saved with no name at all and the
+    // screen said "your device puts you somewhere".
+    mocks.reverse.mockRejectedValue(new Error("offline"));
+    const result = await store.getState().requestGps();
+
+    expect(result.ok).toBe(true);
+    expect(mocks.nearest).toHaveBeenCalledWith(CBD.latitude, CBD.longitude);
+    expect(result.device.label).toBe("Nairobi Central, Nairobi");
+    expect(mocks.setLocation.mock.calls[0][0].current_label).toBe("Nairobi Central, Nairobi");
+  });
+
+  it("lets the street-level geocoder improve on the offline name", async () => {
+    mocks.reverse.mockImplementation(() => ok({ label: "Mama Ngina Street, Nairobi" }));
+    const result = await store.getState().requestGps();
+
+    expect(result.device.label).toBe("Mama Ngina Street, Nairobi");
+  });
+
+  it("keeps an unnamed point when neither source can name it", async () => {
+    mocks.nearest.mockRejectedValue(new Error("offline"));
     mocks.reverse.mockRejectedValue(new Error("offline"));
     const result = await store.getState().requestGps();
 
     expect(result.ok).toBe(true);
     expect(result.device.label).toBeNull();
     expect(mocks.setLocation.mock.calls[0][0].current_label).toBeNull();
+  });
+
+  it("does not call a weeks-old fix your current location", async () => {
+    const { locationLabel, locationExplain, locationStale } = await import("@/stores/outsideStore");
+    const old = {
+      ...LOCATION, source: "gps", label: null, lat: RUIRU.latitude, lng: RUIRU.longitude,
+      selected_latitude: RUIRU.latitude, selected_longitude: RUIRU.longitude,
+      selected_label: null, selected_source: "gps",
+      current_latitude: RUIRU.latitude, current_longitude: RUIRU.longitude, current_at: WEEKS_AGO,
+    };
+    expect(locationStale(old)).toBe(true);
+    expect(locationLabel(old)).toBe("Your last known location");
+    expect(locationExplain(old)).toMatch(/from your device .* ago/i);
+
+    const fresh = { ...old, current_at: JUST_NOW };
+    expect(locationStale(fresh)).toBe(false);
+    expect(locationLabel(fresh)).toBe("Your current location");
+    // An area someone chose is never "stale" — it is a choice, not a fix.
+    expect(locationStale({ ...LOCATION, current_at: WEEKS_AGO })).toBe(false);
   });
 
   it("changes the radius without sending either point", async () => {
@@ -257,6 +328,156 @@ describe("where you are is not where you are looking", () => {
     expect(deviceFix({ ...LOCATION, current_latitude: CBD.latitude, current_longitude: CBD.longitude }))
       .toMatchObject({ lat: CBD.latitude, lng: CBD.longitude });
     expect(selectedArea({ ...LOCATION, selected_latitude: null, selected_longitude: null })).toBeNull();
+  });
+});
+
+/* ── a stale fix, brought up to date without asking ────────────────────────── */
+
+describe("a fix from weeks ago is not where anyone is", () => {
+  /** An "around me" search at `point`, last fixed at `at`. */
+  const gpsAt = (point, at, label = "Nairobi Central, Nairobi") => ({
+    ...LOCATION,
+    source: "gps", lat: point.latitude, lng: point.longitude, label,
+    selected_latitude: point.latitude, selected_longitude: point.longitude,
+    selected_label: label, selected_source: "gps",
+    current_latitude: point.latitude, current_longitude: point.longitude,
+    current_accuracy_m: 30, current_label: label, current_at: at,
+  });
+
+  it("leaves a fresh fix alone", async () => {
+    permission("granted");
+    store.setState({ location: gpsAt(CBD, JUST_NOW) });
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result).toEqual({ ok: false, reason: "fresh" });
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+  });
+
+  it("never asks when the permission has not been given", async () => {
+    permission("prompt");
+    store.setState({ location: gpsAt(CBD, WEEKS_AGO) });
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result).toEqual({ ok: false, reason: "not_granted" });
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+  });
+
+  it("does nothing in a browser with no permissions API", async () => {
+    noPermissionApi();
+    store.setState({ location: gpsAt(CBD, WEEKS_AGO) });
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result).toEqual({ ok: false, reason: "unavailable" });
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+  });
+
+  it("follows the device when 'around me' was the search and the device has moved", async () => {
+    permission("granted");
+    grantDevice({ latitude: RUIRU.latitude, longitude: RUIRU.longitude, accuracy: 52 });
+    store.setState({ location: gpsAt(CBD, WEEKS_AGO) });
+
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result.ok).toBe(true);
+    expect(result.moved).toBe(true);
+    // The fix first, then the search — and the search is the device point.
+    expect(mocks.setLocation.mock.calls[0][0]).toMatchObject({
+      current_latitude: RUIRU.latitude, current_longitude: RUIRU.longitude,
+    });
+    expect(mocks.setLocation.mock.calls[1][0]).toEqual({
+      selected_latitude: RUIRU.latitude, selected_longitude: RUIRU.longitude,
+      selected_label: "Nairobi Central, Nairobi", selected_source: "gps",
+    });
+    expect(store.getState().location.lat).toBe(RUIRU.latitude);
+    expect(store.getState().syncNote).toMatchObject({ label: "Nairobi Central, Nairobi" });
+  });
+
+  it("records the fix but leaves the search when the device is still in the same place", async () => {
+    permission("granted");
+    grantDevice({ latitude: CBD.latitude + 0.0002, longitude: CBD.longitude, accuracy: 20 });
+    store.setState({ location: gpsAt(CBD, WEEKS_AGO) });
+
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result).toMatchObject({ ok: true, moved: false });
+    expect(mocks.setLocation).toHaveBeenCalledTimes(1);
+    expect(store.getState().syncNote).toBeNull();
+  });
+
+  it("never moves a search someone chose by hand", async () => {
+    permission("granted");
+    grantDevice({ latitude: RUIRU.latitude, longitude: RUIRU.longitude, accuracy: 52 });
+    // Kitengela was typed, and the device has not been heard from in weeks.
+    store.setState({
+      location: {
+        ...LOCATION, current_latitude: CBD.latitude, current_longitude: CBD.longitude,
+        current_at: WEEKS_AGO,
+      },
+    });
+
+    const result = await store.getState().syncDeviceIfStale();
+
+    expect(result).toMatchObject({ ok: true, moved: false });
+    expect(mocks.setLocation).toHaveBeenCalledTimes(1);
+    expect(store.getState().location.selected_label).toBe("Kitengela");
+  });
+
+  it("checks once per page load, however many screens ask", async () => {
+    permission("granted");
+    store.setState({ location: gpsAt(CBD, WEEKS_AGO) });
+    await store.getState().syncDeviceIfStale();
+    const second = await store.getState().syncDeviceIfStale();
+
+    expect(second).toEqual({ ok: false, reason: "already_checked" });
+  });
+
+  it("names an unnamed 'around me' point from the offline list", async () => {
+    // No permissions API at all: naming a point must not need the device.
+    noPermissionApi();
+    store.setState({ location: gpsAt(CBD, JUST_NOW, null) });
+
+    await store.getState().syncDeviceIfStale();
+
+    expect(mocks.nearest).toHaveBeenCalledWith(CBD.latitude, CBD.longitude);
+    expect(mocks.setLocation).toHaveBeenCalledWith({ selected_label: "Nairobi Central, Nairobi" });
+    expect(store.getState().location.label).toBe("Nairobi Central, Nairobi");
+  });
+
+  it("keeps the words someone chose for a point they chose", async () => {
+    noPermissionApi();
+    store.setState({ location: { ...LOCATION, label: null, selected_label: null } });
+
+    await store.getState().syncDeviceIfStale();
+
+    expect(mocks.nearest).not.toHaveBeenCalled();
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+  });
+
+  it("drops a name that arrives after the point has moved", async () => {
+    let release;
+    mocks.nearest.mockImplementationOnce(() => new Promise((resolve) => {
+      release = () => resolve(ok({ label: "Nairobi Central, Nairobi" }));
+    }));
+    noPermissionApi();
+    store.setState({ location: gpsAt(CBD, JUST_NOW, null) });
+    const running = store.getState().syncDeviceIfStale();
+    // The list is slow, and meanwhile the person picks another area.
+    store.setState({ location: { ...LOCATION } });
+    release();
+    await running;
+
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+    expect(store.getState().location.label).toBe("Kitengela");
+  });
+
+  it("says nothing when the offline list does not know the point", async () => {
+    mocks.nearest.mockImplementation(() => ok({ label: null, source: "gazetteer" }));
+    noPermissionApi();
+    store.setState({ location: gpsAt(CBD, JUST_NOW, null) });
+
+    await store.getState().syncDeviceIfStale();
+
+    expect(mocks.setLocation).not.toHaveBeenCalled();
   });
 });
 

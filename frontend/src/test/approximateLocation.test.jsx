@@ -134,7 +134,10 @@ describe("the league", () => {
     const where = await screen.findByTestId("match-where");
     expect(where).toHaveTextContent("Exact location shared with you");
     const link = screen.getByRole("link", { name: "Directions" });
-    expect(link).toHaveAttribute("href", expect.stringContaining("to=-1.2867%2C36.8172"));
+    // Navigation is handed to the map the person already uses: Wasta found
+    // the job, Google Maps takes the worker there.
+    expect(link).toHaveAttribute("href", expect.stringContaining("https://www.google.com/maps/dir/"));
+    expect(link).toHaveAttribute("href", expect.stringContaining("destination=-1.2867,36.8172"));
   });
 
   it("offers no directions when even the worker only has an area", async () => {

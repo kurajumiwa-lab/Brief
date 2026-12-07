@@ -82,7 +82,9 @@ export default function AroundYouShelf({
 
       {!hasAnything && (
         <div className="mt-3 rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-          <p className="text-sm font-bold text-ink-1">Nothing is listed {placeLabel} yet</p>
+          <p className="text-sm font-bold text-ink-1">
+            Nothing is listed {region ? `in ${region.name}` : "near you"} yet
+          </p>
           <p className="mt-1 max-w-md text-2xs leading-relaxed text-ink-3">
             A shelf stays empty until someone nearby publishes something. You can
             be the first — a listing, a service, a round or a request all appear here.

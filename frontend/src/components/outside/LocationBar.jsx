@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Crosshair, MapPin, SlidersHorizontal, X } from "lucide-react";
+import { Crosshair, ExternalLink, Link2, MapPin, SlidersHorizontal, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
@@ -14,6 +14,7 @@ import {
   LAYERS, RADII, deviceFix, locationExplain, locationLabel, selectedArea, useOutsideStore,
 } from "@/stores/outsideStore";
 import { parsePin } from "@/lib/geoPin";
+import { googleMapsSearch } from "@/lib/mapsLinks";
 
 /**
  * THE LOCATION BAR — the one control that decides what "around you" means.
@@ -44,6 +45,9 @@ import { parsePin } from "@/lib/geoPin";
 
 const samePoint = (a, b) =>
   Boolean(a && b) && Math.abs(a.lat - b.lat) < 0.0005 && Math.abs(a.lng - b.lng) < 0.0005;
+
+/** Map links that hide the coordinates until someone opens them. */
+const SHORT_MAP_LINK = /(?:maps\.app\.goo\.gl|goo\.gl\/maps)/i;
 
 export default function LocationBar({ className, showRadius = true }) {
   const location = useOutsideStore((s) => s.location);
@@ -172,6 +176,12 @@ export default function LocationBar({ className, showRadius = true }) {
       announce(saved, "Pinned that map link.");
       return;
     }
+    if (SHORT_MAP_LINK.test(text)) {
+      // Asking the place search to geocode a short link would answer "we
+      // couldn't find that place", which is not the problem. Say what is.
+      toast.error("A shortened map link hides its coordinates. Open it, then copy the full link or the two numbers.");
+      return;
+    }
     setLocating(true);
     try {
       const { data } = await geoAPI.geocode(text);
@@ -191,29 +201,48 @@ export default function LocationBar({ className, showRadius = true }) {
     }
   };
 
+  // The point the results are looking from, for the hand-off to Google Maps.
+  const searchPoint = location?.lat != null && location?.lng != null
+    ? { lat: location.lat, lng: location.lng }
+    : null;
+  const mapsHref = googleMapsSearch(searchPoint);
+
+  /** The same hand-off, for pasting into a chat. */
+  const copyMapLink = async () => {
+    if (!mapsHref) return;
+    try {
+      await navigator.clipboard.writeText(mapsHref);
+      toast.success("Map link copied.");
+    } catch {
+      toast.error("Couldn't copy the link. Open the map and copy its address instead.");
+    }
+  };
+
   return (
     <section
       aria-label="Your location"
       data-testid="location-bar"
-      className={cn("soft-card rounded-card bg-surface-1 p-3 sm:p-4", className)}
+      // `min-w-0 max-w-full` is what stops a long hint or a nowrap button from
+      // making the panel — and the page around it — wider than the screen.
+      className={cn("soft-card w-full min-w-0 max-w-full rounded-card bg-surface-1 p-3 sm:p-4", className)}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
           <MapPin size={16} aria-hidden="true" />
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-ink-1" data-testid="location-label">
+          <p className="text-sm font-semibold leading-snug text-ink-1 break-words" data-testid="location-label">
             {locationLabel(location)}
           </p>
-          <p className="truncate text-2xs text-ink-4">{locationExplain(location)}</p>
+          <p className="mt-0.5 text-2xs leading-snug text-ink-4 break-words">{locationExplain(location)}</p>
         </div>
 
         <button
           type="button"
           onClick={() => setEditing((v) => !v)}
           aria-expanded={editing}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-2 px-3 text-xs font-semibold text-ink-2 transition-colors hover:bg-surface-2"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-edge-2 px-3 text-xs font-semibold text-ink-2 transition-colors hover:bg-surface-2"
         >
           <SlidersHorizontal size={14} aria-hidden="true" />
           {editing ? "Close" : "Options"}
@@ -221,7 +250,9 @@ export default function LocationBar({ className, showRadius = true }) {
       </div>
 
       {showRadius && (
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Discovery radius">
+        // Three equal columns rather than three pills that wrap: "how wide" is
+        // one choice out of three, and it should look like one.
+        <div className="mt-3 grid grid-cols-3 gap-1.5" role="group" aria-label="Discovery radius">
           {RADII.map((option) => {
             const active = Math.round(location?.radius_km ?? 15) === option.value;
             return (
@@ -233,14 +264,14 @@ export default function LocationBar({ className, showRadius = true }) {
                 onClick={() => setLocation({ search_radius_km: option.value })}
                 data-testid={`radius-${option.value}`}
                 className={cn(
-                  "inline-flex h-9 items-center rounded-full border px-3 text-2xs font-semibold transition-colors",
+                  "flex h-11 min-w-0 flex-col items-center justify-center rounded-xl border px-1 text-2xs font-semibold leading-tight transition-colors",
                   active
                     ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
                     : "border-edge-2 text-ink-3 hover:border-ink-4 hover:text-ink-1",
                 )}
               >
-                {option.label}
-                <span className="ml-1 tabular-nums opacity-70">{option.value} km</span>
+                <span className="truncate">{option.label}</span>
+                <span className="tabular-nums opacity-70">{option.value} km</span>
               </button>
             );
           })}
@@ -248,11 +279,13 @@ export default function LocationBar({ className, showRadius = true }) {
       )}
 
       {/* The place field and the device button are ALWAYS here. A person who
-          refuses the permission must not have to hunt for the alternative. */}
-      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-edge-1 pt-3">
+          refuses the permission must not have to hunt for the alternative.
+          On a phone the two actions share the row under the field; on a wider
+          screen they sit beside it. */}
+      <div className="mt-3 space-y-2 border-t border-edge-1 pt-3">
         <PlaceField
           label="Your area"
-          className="min-w-0 flex-1"
+          className="w-full min-w-0"
           value={label}
           onChange={setLabel}
           onPick={choosePlace}
@@ -261,18 +294,26 @@ export default function LocationBar({ className, showRadius = true }) {
           hint="A county, town, estate, street, landmark — or a Google/WhatsApp map link."
           testId="location-input"
         />
-        <Button onClick={saveTyped} loading={locating} disabled={locating}>
-          Save
-        </Button>
-        <Button variant="secondary" icon={Crosshair} onClick={useMyLocation} loading={locating}>
-          Use my location
-        </Button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button onClick={saveTyped} loading={locating} disabled={locating} className="w-full sm:w-auto">
+            Save
+          </Button>
+          <Button
+            variant="secondary"
+            icon={Crosshair}
+            onClick={useMyLocation}
+            loading={locating}
+            className="w-full sm:w-auto"
+          >
+            Use my location
+          </Button>
+        </div>
       </div>
 
       {/* Where the device says you are — and the one press that makes it the
           search. Until then it changes nothing about what you see. */}
       {device && (
-        <p className="mt-2 text-2xs text-ink-4" data-testid="device-fix">
+        <p className="mt-2 text-2xs leading-snug text-ink-4 break-words" data-testid="device-fix">
           Your device puts you {device.label ? `in ${device.label}` : "somewhere"}
           {device.accuracy_m ? ` (±${device.accuracy_m} m)` : ""}.{" "}
           {samePoint(device, selected) ? (
@@ -288,6 +329,31 @@ export default function LocationBar({ className, showRadius = true }) {
             </button>
           )}
         </p>
+      )}
+
+      {/* Wasta is not a navigation app. This is the whole hand-off: the point
+          the results are looking from, opened in the map the person already
+          uses. No embed, no key, nothing loaded until they tap it. */}
+      {mapsHref && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-ink-4">
+          <a
+            href={mapsHref}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="location-open-maps"
+            className="inline-flex items-center gap-1 font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-1"
+          >
+            Open this area in Google Maps <ExternalLink size={11} aria-hidden="true" />
+          </a>
+          <button
+            type="button"
+            onClick={copyMapLink}
+            data-testid="location-copy-maps"
+            className="inline-flex items-center gap-1 font-semibold text-ink-3 underline underline-offset-2 hover:text-ink-1"
+          >
+            <Link2 size={11} aria-hidden="true" /> Copy link
+          </button>
+        </div>
       )}
 
       {status === "denied" && (

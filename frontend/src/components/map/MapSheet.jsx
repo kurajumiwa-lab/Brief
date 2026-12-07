@@ -10,6 +10,7 @@ import Spinner from "@/components/ui/Spinner";
 import { mapAPI, marketsAPI, geoAPI, apiError } from "@/lib/api";
 import { num, relativeTime } from "@/lib/formatters";
 import { categoryLabel } from "@/lib/mapViewport";
+import { googleMapsDirections } from "@/lib/mapsLinks";
 import { toast } from "@/components/ui/Toast";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -69,7 +70,10 @@ export default function MapSheet({ item, onClose, onFocus }) {
   // The server moves a pin it will not publish exactly. The sheet has to say
   // so: a number and a dot on a map read as "this is the door".
   const approximate = Boolean(detail?.approximate ?? item.approximate);
-  const directions = `https://www.openstreetmap.org/directions?to=${item.lat}%2C${item.lng}`;
+  // Navigation is Google Maps' job, not ours: Wasta found the place, the map
+  // the person already uses takes them there. `null` when the pin has no
+  // point, so the button is not rendered rather than opening nowhere.
+  const directions = googleMapsDirections(item);
 
   const claim = async () => {
     setBusy(true);
@@ -249,9 +253,11 @@ export default function MapSheet({ item, onClose, onFocus }) {
                   </Button>
                 </>
               )}
-              <Button size="sm" variant="outline" onClick={() => window.open(directions, "_blank", "noreferrer")} icon={Navigation}>
-                Directions
-              </Button>
+              {directions && (
+                <Button size="sm" variant="outline" onClick={() => window.open(directions, "_blank", "noreferrer")} icon={Navigation}>
+                  Directions
+                </Button>
+              )}
             </>
           )}
           {kind === "vendors" && (
