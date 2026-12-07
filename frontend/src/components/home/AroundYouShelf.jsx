@@ -6,8 +6,10 @@ import NearbyShelf from "@/components/home/NearbyShelf";
 import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import HappeningShelf from "@/components/home/HappeningShelf";
 import CommunityShelf from "@/components/home/CommunityShelf";
+import StatusCarousel from "@/components/status/StatusCarousel";
 import { photoUrl } from "@/lib/photos";
-import { regionPath } from "@/config/regions";
+import { REGION_SCOPE_RADIUS_KM, regionAnchor, regionPath } from "@/config/regions";
+import { useOutsideStore } from "@/stores/outsideStore";
 
 /**
  * SHELF 04 — AROUND YOU.
@@ -40,6 +42,16 @@ export default function AroundYouShelf({
   const moreHref = region ? regionPath(region) : "/regions";
   const placeLabel = region ? region.name : "near you";
 
+  // The status row looks from where this shelf looks from: the person's own
+  // point when there is one, else the region's hub.
+  const location = useOutsideStore((s) => s.location);
+  const statusScope = location?.lat != null && location?.lng != null
+    ? { lat: location.lat, lng: location.lng, radius_km: location.radius_km ?? 15 }
+    : (() => {
+      const hub = region ? regionAnchor(region) : null;
+      return hub ? { lat: hub.lat, lng: hub.lng, radius_km: REGION_SCOPE_RADIUS_KM } : null;
+    })();
+
   return (
     <section aria-labelledby="around-you-heading" data-testid="around-you">
       <ShelfHeader
@@ -50,6 +62,11 @@ export default function AroundYouShelf({
         to={moreHref}
         linkLabel="See all"
       />
+
+      {/* What the shops nearby are saying today, before anything else in the
+          shelf: an offer with a clock on it is the most time-critical thing
+          on the page. */}
+      <StatusCarousel scope={statusScope} className="mt-3" />
 
       {/* The one featured image. The review is explicit that a single strong
           photograph beats several small competing thumbnails, and that images

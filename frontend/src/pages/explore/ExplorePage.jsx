@@ -8,6 +8,7 @@ import ResultDeck from "@/components/discover/ResultDeck";
 import ListingCard from "@/components/listings/ListingCard";
 import BusinessDirectory from "@/components/business/BusinessDirectory";
 import BusinessHero from "@/components/business/BusinessHero";
+import StatusCarousel from "@/components/status/StatusCarousel";
 import Chip from "@/components/ui/Chip";
 import { SpotDealModal } from "@/components/spotted/SpottedDealUI";
 import { outsideAPI, serviceProviderAPI, spottedDealAPI } from "@/lib/api";
@@ -219,6 +220,19 @@ export default function ExplorePage({ demo = null }) {
       : null),
     [anchor],
   );
+
+  // The status row looks from where the results look from: the corridor that
+  // was chosen, else the person's own point, else the corridor this screen
+  // shows by default — so a stranger with no location still sees the shops
+  // around the market they are browsing.
+  const statusScope = useMemo(() => {
+    if (feedScope) return feedScope;
+    if (location?.lat != null && location?.lng != null) {
+      return { lat: location.lat, lng: location.lng, radius_km: location.radius_km ?? 15 };
+    }
+    const hub = regionAnchor(region);
+    return hub ? { lat: hub.lat, lng: hub.lng, radius_km: REGION_SCOPE_RADIUS_KM } : null;
+  }, [feedScope, location?.lat, location?.lng, location?.radius_km, region]);
 
   // Reload whenever the URL state changes — which is also what makes the back
   // button restore the previous results — and whenever the person's own
@@ -668,6 +682,11 @@ export default function ExplorePage({ demo = null }) {
           </div>
         )}
       </header>
+
+      {/* ── 1b · what the shops are saying today ─────────────────────────
+          First thing on the screen, above the search: a lunch price at 12.30
+          is worth more to a buyer than anything further down the page. */}
+      {!demo && <StatusCarousel scope={statusScope} className="mb-1" />}
 
       {/* ── 2 · the one search, and the one filter door ──────────────────── */}
       <div

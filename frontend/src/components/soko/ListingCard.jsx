@@ -1,3 +1,4 @@
+import RatingBadge from "@/components/reviews/RatingBadge";
 import { Link } from "react-router-dom";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -37,6 +38,16 @@ export default function ListingCard({ listing }) {
         <p className="text-sm font-bold text-ink-1">{priceText(listing)}</p>
         {facts.length > 0 && <p className="ds-meta">{facts.join(" · ")}</p>}
         {listing.owner?.name && <p className="ds-meta mt-auto pt-1">{listing.owner.name}</p>}
+        {/* Five stars from its customers is what puts a shop at the top of the
+            list; the badge says so where the buyer is looking. */}
+        {listing.owner?.rating_count > 0 && (
+          <RatingBadge
+            avg={listing.owner.rating_avg}
+            count={listing.owner.rating_count}
+            fiveStar={listing.owner.five_star}
+            className="mt-1"
+          />
+        )}
       </Card>
     </Link>
   );

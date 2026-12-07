@@ -73,6 +73,16 @@ const ITEMS = [
 const mocks = vi.hoisted(() => ({ feed: vi.fn(), providers: vi.fn(), spotted: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({
+  // The status row and the shop reviews read through these. A quiet answer is
+  // an empty row and no reviews, which is what these specs are about.
+  statusesAPI: {
+    feed: vi.fn(() => Promise.resolve({ data: { groups: [] } })),
+    shop: vi.fn(() => Promise.resolve({ data: { statuses: [] } })),
+  },
+  shopReviewsAPI: {
+    read: vi.fn(() => Promise.resolve({ data: null })),
+    byHandle: vi.fn(() => Promise.resolve({ data: null })),
+  },
   outsideAPI: {
     shelves: vi.fn(() => ok({ shelves: [], scopes: {}, content_types: [], create_path: "/create", location: LOCATION })),
     feed: mocks.feed,

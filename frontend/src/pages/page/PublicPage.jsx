@@ -4,6 +4,8 @@ import { ArrowDown, Globe, MapPin, MessageCircle, MessageSquare, Phone } from "l
 import BusinessBadges from "@/components/business/BusinessBadges";
 import { distanceLabel } from "@/components/business/BusinessCard";
 import FollowButton from "@/components/business/FollowButton";
+import ShopReviews from "@/components/reviews/ShopReviews";
+import ShopStatuses from "@/components/status/ShopStatuses";
 import PresetContent from "@/components/page/PresetContent";
 import PaymentTag from "@/components/page/PaymentTag";
 import Card from "@/components/ui/Card";
@@ -260,6 +262,11 @@ export function PageView({ card, trustCard = null, preview = false, onBack }) {
             </div>
           </header>
 
+          {/* What the shop is saying today, and what it pinned. A pinned
+              status stays after it ends, and an out-of-stock stamp stays with
+              it, so a buyer who saw the offer learns why it is gone. */}
+          <ShopStatuses handle={card.handle} />
+
           <div id="business-details" className="space-y-5">
             <PresetContent card={card} />
 
@@ -312,6 +319,8 @@ export function PageView({ card, trustCard = null, preview = false, onBack }) {
                 )}
               </section>
             )}
+
+            <ShopReviews handle={card.handle} shopId={card.operator_id} />
 
             {sections.hours !== false && (
               <section className="space-y-2 border-t border-edge-1 pt-5">

@@ -37,6 +37,7 @@ from app.config import settings
 from app.models.notification import Notification, NotificationType
 from app.models.stock import StockItem
 from app.models.vendor import Vendor
+from app.modules.shop_reviews.service import five_star
 from app.modules.commercial.models import (
     ALL_KINDS, CHANNELS, CLEARANCE_MAX_DAYS, COUNTRY_CURRENCY, DISTRIBUTION_STATUSES,
     ENQUIRY_STATUSES, MARKET_COUNTRY_NAMES, MARKET_COUNTRIES, PRICE_UNITS, REFERENCE_ALPHABET,
@@ -196,9 +197,13 @@ async def _owners(db: AsyncSession, owner_ids: Iterable[UUID]) -> dict[UUID, dic
     if not ids:
         return {}
     rows = (await db.execute(
-        select(Vendor.id, Vendor.business_name, Vendor.vendor_handle).where(Vendor.id.in_(ids))
+        select(Vendor.id, Vendor.business_name, Vendor.vendor_handle, Vendor.rating_avg, Vendor.rating_count)
+        .where(Vendor.id.in_(ids))
     )).all()
-    return {row.id: {"id": str(row.id), "name": row.business_name, "handle": row.vendor_handle}
+    return {row.id: {"id": str(row.id), "name": row.business_name, "handle": row.vendor_handle,
+                     "rating_avg": None if row.rating_avg is None else float(row.rating_avg),
+                     "rating_count": int(row.rating_count or 0),
+                     "five_star": five_star(row.rating_avg, row.rating_count)}
             for row in rows}
 
 
@@ -334,6 +339,12 @@ async def browse(db: AsyncSession, viewer: Optional[Vendor], *, engine: Optional
 
     origin = {"lat": lat, "lng": lng} if lat is not None and lng is not None else None
     now = _now()
+    # A shop whose customers gave it five stars goes first. That is the whole
+    # reward for a review: position, never a fee.
+    rated = {row.id: (row.rating_avg, row.rating_count) for row in (await db.execute(
+        select(Vendor.id, Vendor.rating_avg, Vendor.rating_count)
+        .where(Vendor.id.in_({listing.owner_vendor_id for listing in rows}))
+    )).all()} if rows else {}
     cards: list[tuple[tuple, CommercialListing, dict]] = []
     for listing in rows:
         card = listing_out(listing, None, viewer, origin=origin)
@@ -343,7 +354,9 @@ async def browse(db: AsyncSession, viewer: Optional[Vendor], *, engine: Optional
             # number that is reported.
             if distance is None or distance > radius_km:
                 continue
+        rating = rated.get(listing.owner_vendor_id)
         sort_key = (
+            0 if rating is not None and five_star(rating[0], rating[1]) else 1,
             0 if is_sponsored(listing, now) else 1,
             card.get("distance_km") if origin is not None and card.get("distance_km") is not None else 1e9,
             -(listing.created_at.timestamp() if listing.created_at else 0),

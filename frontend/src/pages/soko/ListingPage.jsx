@@ -1,3 +1,4 @@
+import RatingBadge from "@/components/reviews/RatingBadge";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, Pause, Pencil, Phone, Play, Tag, XCircle } from "lucide-react";
@@ -160,7 +161,27 @@ export default function ListingPage() {
         <dl className="grid gap-2 sm:grid-cols-2">
           <div>
             <dt className="ds-eyebrow">Listed by</dt>
-            <dd className="text-sm text-ink-1">{listing.owner?.name || "A member"}</dd>
+            <dd className="text-sm text-ink-1">
+              {listing.owner?.name || "A member"}
+              {/* What customers said about the shop. Five stars is what puts a
+                  shop at the top of the list; the link goes to the reviews. */}
+              {listing.owner?.rating_count > 0 && (
+                <RatingBadge
+                  avg={listing.owner.rating_avg}
+                  count={listing.owner.rating_count}
+                  fiveStar={listing.owner.five_star}
+                  className="ml-2"
+                />
+              )}
+              {listing.owner?.handle && (
+                <Link
+                  to={`/page/${listing.owner.handle}`}
+                  className="mt-0.5 block text-2xs font-bold text-brand-700 underline underline-offset-2 dark:text-brand-300"
+                >
+                  Read the shop’s reviews
+                </Link>
+              )}
+            </dd>
           </div>
           <div>
             <dt className="ds-eyebrow">Ends</dt>

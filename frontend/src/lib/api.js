@@ -9,6 +9,11 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// A customer with no account is identified by a key that lives on this device
+// only; the server stores a hash of it. Used by the till-code review and by
+// the reach counts on a shop status.
+const customerHeaders = () => ({ headers: { "X-Customer-Key": getCustomerKey() } });
+
 // Bearer token on every request (store is read lazily to keep the import cycle inert)
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
@@ -1016,23 +1021,59 @@ export const socialAPI = {
 
 // ── Business statuses (v3.7) ──────────────────────────────────────────────
 /**
- * Businesses follow businesses. A status (text, photo or video) is seen only by
- * the businesses that follow its author, and expires after 24 hours. Following
- * a business sends it a notification; a status post does not.
+ * A shop's daily broadcast: an offer, a reminder, a pinned price, merch.
+ *
+ * Reading is open — the row and a shop's own statuses need no account, and a
+ * customer with no account is counted by the device key the till-code review
+ * already uses. Everything that writes needs a member, except the two reach
+ * calls a customer makes (`seen`, `tapped`), which carry that key instead.
+ *
+ * A status ends when the seller asked it to (24 hours, 3 days, 7 days) unless
+ * it is pinned to the shop's page. A price is stated in the shop's own
+ * currency and is never converted.
  */
 export const statusesAPI = {
-  feed: () => api.get("/statuses/feed"),
+  /** Followed shops first, then the shops near the point given. */
+  feed: (params) => api.get("/statuses/feed", { params: noEmpty(params) }),
+  /** What a shop's page shows: what is live, and what it has pinned. */
+  shop: (handle) => api.get(`/statuses/shop/${encodeURIComponent(handle)}`),
   mine: () => api.get("/statuses/mine"),
   radar: () => api.get("/statuses/radar"),
   suggestions: () => api.get("/statuses/suggestions"),
   following: () => api.get("/statuses/following"),
   post: (data) => api.post("/statuses", data),
   remove: (id) => api.delete(`/statuses/${id}`),
+  /** Pin a status to the shop's page, or take the pin off. */
+  pin: (id, pinned) => api.post(`/statuses/${id}/pin`, { pinned }),
+  /** Stamp a status out of stock, or say it is back. The stamp is never a delete. */
+  stock: (id, inStock) => api.post(`/statuses/${id}/stock`, { in_stock: inStock }),
   view: (id) => api.post(`/statuses/${id}/view`),
+  tap: (id) => api.post(`/statuses/${id}/tap`),
+  /** A customer with no account viewed it. Counted by device, never by name. */
+  seen: (id) => api.post(`/statuses/${id}/seen`, null, customerHeaders()),
+  tapped: (id) => api.post(`/statuses/${id}/tapped`, null, customerHeaders()),
   viewers: (id) => api.get(`/statuses/${id}/viewers`),
   followState: (vendorId) => api.get(`/statuses/follow/${vendorId}`),
   follow: (vendorId) => api.post(`/statuses/follow/${vendorId}`),
   unfollow: (vendorId) => api.delete(`/statuses/follow/${vendorId}`),
+};
+
+// ── Reviews of a shop ─────────────────────────────────────────────────────
+/**
+ * Any member may review any shop except their own, and anyone may read the
+ * reviews. A shop whose published reviews average five stars is listed first
+ * in Explore and Soko: position, never a fee.
+ *
+ * The till-code customer review of a checked shop stays where it is, on
+ * MarketTrust (`trustAPI`); it is counted in the same rating and is shown
+ * here beside the member reviews.
+ */
+export const shopReviewsAPI = {
+  read: (shopId) => api.get(`/shop-reviews/${shopId}`),
+  byHandle: (handle) => api.get(`/shop-reviews/by-handle/${encodeURIComponent(handle)}`),
+  write: (shopId, data) => api.post(`/shop-reviews/${shopId}`, data),
+  edit: (shopId, data) => api.put(`/shop-reviews/${shopId}`, data),
+  remove: (shopId) => api.delete(`/shop-reviews/${shopId}`),
 };
 
 // ── Caesar the guide ───────────────────────────────────────────────────────
@@ -1107,8 +1148,6 @@ export default api;
 // ── MarketTrust: shops, till codes, reviews, points (Kenya · Ethiopia · Uganda) ──
 // Points are rewards, not money. Public reads and customer reviews need no login.
 // Customer calls carry a device key instead (see lib/customerKey.js).
-
-const customerHeaders = () => ({ headers: { "X-Customer-Key": getCustomerKey() } });
 
 export const trustAPI = {
   branches: (params) => api.get("/trust/public/branches", { params: noEmpty(params) }),

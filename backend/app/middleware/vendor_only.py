@@ -95,7 +95,15 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         # because a share arrives in WhatsApp. `/listings/mine`
                         # sits under the same prefix and still depends on
                         # get_current_vendor, so it answers 401 without a token.
-                        "/api/commercial/listings", "/api/commercial/s/", "/api/commercial/t/")
+                        "/api/commercial/listings", "/api/commercial/s/", "/api/commercial/t/",
+                        # A shop's status row and a shop's own statuses: the
+                        # thing a person sees before they have an account. The
+                        # member routes under the same prefix (`/mine`, the
+                        # writes) depend on get_current_vendor and answer 401.
+                        "/api/statuses/feed", "/api/statuses/shop/",
+                        # What customers said about a shop. Reading it needs no
+                        # account; writing one is a POST and needs a member.
+                        "/api/shop-reviews/")
 
 OFFICE_OPEN_POST = ("/api/office/links/accept",)
 
@@ -114,6 +122,19 @@ def editions_counter(request: Request) -> bool:
             and request.url.path.endswith(("/open", "/tap")))
 
 
+def status_counter(request: Request) -> bool:
+    """A customer with no account opened a status, or tapped it.
+
+    These two POSTs are counters, not writes a person owns: they carry no
+    content, change nothing but a number, and have to work for someone who has
+    no account. The route checks the device key itself. Every other POST under
+    `/api/statuses` — posting, pinning, following — stays behind the gate.
+    """
+    return (request.method == "POST"
+            and request.url.path.startswith("/api/statuses/")
+            and request.url.path.endswith(("/seen", "/tapped")))
+
+
 class VendorOnlyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
@@ -121,6 +142,7 @@ class VendorOnlyMiddleware(BaseHTTPMiddleware):
         office_link = request.method == "POST" and (path in OFFICE_OPEN_POST or (path.startswith("/api/spotted-deals/") and path.endswith("/opt-out")))
         if path.startswith("/api/") and not path.startswith(OPEN_PREFIXES) and not public_read \
                 and not office_link and not editions_counter(request) \
+                and not status_counter(request) \
                 and request.method != "OPTIONS":
             auth = request.headers.get("authorization", "")
             # WebSocket upgrades authenticate with ?token= inside the handler.

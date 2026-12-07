@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import Enum as PyEnum
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Column, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Table, Text,
+    Boolean, CheckConstraint, Column, DateTime, Enum, Float, ForeignKey, Index, Integer, Numeric, String, Table, Text,
     text as sa_text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -90,6 +90,12 @@ class Vendor(Base):
     town = Column(String(100))
     estate = Column(String(120))
     country = Column(String(2), nullable=False, default="KE", server_default="KE")
+    # WHAT CUSTOMERS SAY, kept as two numbers so a listing can be ordered by
+    # them without an aggregate join. `rating_avg` is the mean of every
+    # published review of this shop (member reviews and till-code customer
+    # reviews); NULL means nobody has reviewed it, which is not a zero.
+    rating_avg = Column(Numeric(3, 2), nullable=True)
+    rating_count = Column(Integer, nullable=False, default=0, server_default="0")
     # How far they serve, from their own pin. Shown on their cards; it never
     # widens the radius a customer chose.
     service_radius_km = Column(Float)

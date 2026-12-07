@@ -151,7 +151,10 @@ from app.modules.social_trust.models import (  # noqa: F401
     SocialBioCheck, StockInHandProof, SellerDeliveryReport,
 )
 from app.modules.blueprints.models import BlueprintStart, BlueprintStepDone  # noqa: F401
-from app.modules.statuses.models import BusinessFollow, BusinessStatus, StatusView  # noqa: F401
+from app.modules.statuses.models import (  # noqa: F401
+    BusinessFollow, BusinessStatus, StatusTouch, StatusView,
+)
+from app.modules.shop_reviews.models import ShopReview  # noqa: F401
 from app.modules.trust.models import (  # noqa: F401
     TrustBranch, BranchVerification, TransactionToken, BusinessReview, AuditEvent, PointsEntry,
     ReviewIdentity, ReviewFlag, ReviewModeration,

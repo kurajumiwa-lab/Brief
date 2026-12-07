@@ -112,6 +112,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({
+  // The status row and the shop reviews read through these. A quiet answer is
+  // an empty row and no reviews, which is what these specs are about.
+  statusesAPI: {
+    feed: vi.fn(() => Promise.resolve({ data: { groups: [] } })),
+    shop: vi.fn(() => Promise.resolve({ data: { statuses: [] } })),
+  },
+  shopReviewsAPI: {
+    read: vi.fn(() => Promise.resolve({ data: null })),
+    byHandle: vi.fn(() => Promise.resolve({ data: null })),
+  },
   // Sections of the consolidated Inbox that this spec does not exercise.
   eventAPI: { paymentQueue: vi.fn(() => ok([])), confirmPayment: vi.fn(() => ok({})) },
   spottedDealAPI: { jury: vi.fn(() => ok([])), mine: vi.fn(() => ok([])), dispute: vi.fn(() => ok({})) },

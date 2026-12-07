@@ -3,7 +3,7 @@
 What these prove:
 - a business follows another business (never itself), and unfollowing is easy and repeatable;
 - a follow notifies the followed business once, through the one notification system;
-- a status reaches only the businesses that follow its author, and never its author's rivals;
+- a status reaches the businesses that follow its author first, and a stranger may read it;
 - a status expires after 24 hours and a deleted status never comes back;
 - views are recorded once per viewer, and only the author can see who viewed;
 - media must be a file Brief stored, and video stays off until switched on;
@@ -215,7 +215,9 @@ async def test_post_rejects_foreign_media_and_video_by_default(client, monkeypat
 async def test_status_requires_a_signed_in_business(client):
     r = await client.post("/api/statuses", json={"kind": "text", "body": "hi"})
     assert r.status_code in (401, 403)
-    assert (await client.get("/api/statuses/feed")).status_code in (401, 403)
+    assert (await client.get("/api/statuses/mine")).status_code in (401, 403)
+    # Reading is open to everyone: a stranger sees the row, with no follows.
+    assert (await client.get("/api/statuses/feed")).status_code == 200
 
 
 async def test_statuses_do_not_create_notifications(client):
@@ -313,11 +315,13 @@ async def test_author_views_do_not_count(client):
     assert r.json()["new"] is False
 
 
-async def test_non_follower_cannot_record_a_view(client):
+async def test_a_stranger_may_open_a_status_they_do_not_follow(client):
+    """A status is public. A follow decides what is shown first, never what exists."""
     author, stranger = await _biz(client, "nfA"), await _biz(client, "nfS")
-    sid = await _post(client, author, "Private")
+    sid = await _post(client, author, "Lunch plate, 12.30")
     r = await client.post(f"/api/statuses/{sid}/view", headers=stranger["headers"])
-    assert r.status_code == 404
+    assert r.status_code == 200, r.text
+    assert r.json()["new"] is True
 
 
 async def test_my_statuses_show_view_counts(client):
