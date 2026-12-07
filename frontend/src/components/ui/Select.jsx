@@ -27,7 +27,7 @@ const Select = forwardRef(function Select(
         >
           {placeholder !== undefined && <option value="">{placeholder}</option>}
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled || undefined}>
               {o.label}
             </option>
           ))}

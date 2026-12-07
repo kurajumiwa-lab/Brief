@@ -97,6 +97,8 @@ def _package_out(package: RateCardPackage) -> dict:
         "name": package.name,
         "description": package.description,
         "price_kes": package.price_kes,
+        "price_currency": getattr(package, "price_currency", None) or "KES",
+        "service_type": getattr(package, "service_type", None) or "other",
         "price_unit": package.price_unit,
         "inclusions": package.inclusions or [],
         "add_ons": package.add_ons or [],
@@ -253,6 +255,8 @@ async def replace_packages(db: AsyncSession, vendor: Vendor, data: PackagesIn) -
         package.name = item.name.strip()
         package.description = item.description.strip()
         package.price_kes = item.price_kes
+        package.price_currency = item.price_currency
+        package.service_type = item.service_type
         package.price_unit = item.price_unit
         if package.id in seen:
             raise HTTPException(422, "Duplicate package id")

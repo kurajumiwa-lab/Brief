@@ -21,7 +21,7 @@ from app.database import Base
 CAMPAIGN_STATUSES = ("active", "paused", "ended")
 REFERRAL_STATUSES = ("pending", "qualified", "rejected")
 BOUNTY_STATUSES = ("not_due", "due", "paid")
-REFERRAL_COUNTRY_CODES = ("KE", "UG", "ET")
+REFERRAL_COUNTRY_CODES = ("KE", "UG", "ET", "TZ")
 
 
 def _in(column: str, values) -> str:

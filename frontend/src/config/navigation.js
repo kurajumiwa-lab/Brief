@@ -70,6 +70,11 @@ export const SALES_TOOLS = [
     action: "Find referral offers", description: "Publish an offer or get a referral code to share with a buyer.",
     editor: { action: "Publish a referral offer", to: "/grabhub?tab=publish" },
   },
+  {
+    label: "Soko", icon: Store, to: "/soko",
+    action: "Trade on Soko", description: "Clearance stock, adverts and artist rate cards in one list.",
+    editor: { action: "List something on Soko", to: "/soko/new" },
+  },
 ];
 
 /** Kept as an alias for older imports. There is only one tab shape now. */
@@ -346,6 +351,7 @@ export const SETTINGS_GROUPS = [
       { to: "/tasks", label: "Tasks", icon: ListChecks },
       { to: "/referrals", label: "Referral network", icon: Users },
       { to: "/grabhub", label: "GrabHub · paid referrals", icon: Store },
+      { to: "/soko", label: "Soko · commercial network", icon: Store },
       { to: "/referral-index", label: "Referrals", icon: Users },
       // The affiliate programme is a different promise from a referral: anyone
       // can join, and the money is a share of Wasta's own fee, recorded here so

@@ -725,6 +725,12 @@ app.include_router(grabhub_router, prefix="/api/grabhub", tags=["GrabHub merchan
 # co-buy, a seller, a service, a group — so the facts are never typed twice.
 from app.modules.editions.router import router as editions_router  # noqa: E402
 app.include_router(editions_router, prefix="/api/editions", tags=["Wasta Editions"])
+
+# Soko — the commercial network: clearance, adverts and artist rate cards in
+# one listing table. The open list and shared links are public reads; every
+# write depends on get_current_vendor at the route.
+from app.modules.commercial.router import router as commercial_router  # noqa: E402
+app.include_router(commercial_router, prefix="/api/commercial", tags=["Soko (commercial network)"])
 from app.modules.chatgpt.router import router as chatgpt_connections  # noqa: E402
 app.include_router(chatgpt_connections, prefix="/api/chatgpt", tags=["ChatGPT connection"])
 from app.modules.social_connections.router import router as tiktok_links  # noqa: E402

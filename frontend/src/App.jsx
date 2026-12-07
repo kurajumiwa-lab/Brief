@@ -112,6 +112,18 @@ const NoticeBoardPage = lazy(() => import("@/pages/noticeboard/NoticeBoardPage")
 const EditionsPage = lazy(() => import("@/pages/editions/EditionsPage"));
 const EditionViewerPage = lazy(() => import("@/pages/editions/EditionViewerPage"));
 const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerPage"));
+// Soko, the commercial network. The list, one listing and a shared link are
+// public, because a share arrives in WhatsApp and has to open for whoever
+// receives it. The desk — listing, answering, licensing — is a member's.
+const SokoPage = lazy(() => import("@/pages/soko/SokoPage"));
+const SokoListingPage = lazy(() => import("@/pages/soko/ListingPage"));
+const SokoShareLanding = lazy(() => import("@/pages/soko/ShareLandingPage"));
+const SokoTrackedLanding = lazy(() => import("@/pages/soko/TrackedLandingPage"));
+const SokoMyListings = lazy(() => import("@/pages/soko/MyListingsPage"));
+const SokoNewListing = lazy(() => import("@/pages/soko/NewListingPage"));
+const SokoEnquiries = lazy(() => import("@/pages/soko/EnquiriesPage"));
+const SokoLicences = lazy(() => import("@/pages/soko/LicencesPage"));
+const SokoMarketRead = lazy(() => import("@/pages/soko/MarketReadPage"));
 
 // Every page is lazy. The home screen downloads only what it renders —
 // Leaflet (map), chat, analytics, ops and the rest split into chunks fetched
@@ -373,6 +385,12 @@ function AppRoutes() {
           follow its button without an account. */}
       <Route path="/editions" element={<EditionsPage />} />
       <Route path="/editions/:slug" element={<EditionViewerPage />} />
+      {/* Soko: the open list, one listing, and the two link landings. A
+          stranger reads; a member acts; the server enforces both. */}
+      <Route path="/soko" element={<SokoPage />} />
+      <Route path="/l/:reference" element={<SokoListingPage />} />
+      <Route path="/s/:code" element={<SokoShareLanding />} />
+      <Route path="/t/:code" element={<SokoTrackedLanding />} />
       {/* Jobs are readable before sign-in; applying needs an account and is
           free. Nothing on either page takes money from the applicant. */}
       <Route path="/jobs" element={<JobsBoardPage />} />
@@ -430,6 +448,12 @@ function AppRoutes() {
           <Route path="/receipts" element={<ReceiptLedgerPage />} />
           <Route path="/receipt-rewards" element={<ReceiptRewardsPage />} />
           <Route path="/grabhub" element={<GrabHubPage />} />
+          {/* Soko's desk. The public list is at /soko, outside the shell. */}
+          <Route path="/soko/mine" element={<SokoMyListings />} />
+          <Route path="/soko/new" element={<SokoNewListing />} />
+          <Route path="/soko/enquiries" element={<SokoEnquiries />} />
+          <Route path="/soko/licences" element={<SokoLicences />} />
+          <Route path="/soko/market" element={<SokoMarketRead />} />
           <Route path="/referrals" element={<ReferralsPage />} />
           {/* Affiliates: everyone may join, earning a slice of Wasta's own fee. */}
           <Route path="/affiliate" element={<AffiliatesPage />} />

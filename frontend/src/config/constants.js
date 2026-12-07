@@ -232,6 +232,13 @@ export const NOTIFICATION_ROUTES = {
   parasitism_milestone: "/analytics",
   patron_promotion: "/you/rank",
 
+  // ── Soko, the commercial network ─────────────────────────────────────
+  // The payload carries a precise `to` (the listing), but the type table is
+  // consulted first and lands where the work is done: the question and its
+  // answer on the enquiries page, a licence on the licences page.
+  listing_enquiry: "/soko/enquiries",
+  licence_update: "/soko/licences",
+
   // ── Governance and office ────────────────────────────────────────────
   governance_update: "/governance",
   system: "/",

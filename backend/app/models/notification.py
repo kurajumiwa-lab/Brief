@@ -78,6 +78,9 @@ class NotificationType(str, PyEnum):
     TRADE_PROOF_REQUEST = "trade_proof_request"      # A buyer scanned your shop's receipt; confirm it
     TRADE_PROOF_CONFIRMED = "trade_proof_confirmed"  # The shop confirmed a receipt you scanned
     TRADE_PROOF_DISPUTED = "trade_proof_disputed"    # The shop says a receipt is not theirs
+    # Soko, the commercial network (0099)
+    LISTING_ENQUIRY = "listing_enquiry"      # Someone asked about your listing, or answered you
+    LICENCE_UPDATE = "licence_update"        # A rate-card licence was proposed, accepted, ended or paid
     SYSTEM = "system"                        # Platform announcements
 
 

@@ -26,7 +26,9 @@ export function BusinessTools() {
         <p className="ds-eyebrow">Creators &amp; sales</p>
         <h2 id="business-tools" className="ds-title mt-0.5">Business tools</h2>
       </div>
-      <ul className="grid gap-2 min-[360px]:grid-cols-3">
+      {/* Two by two on a phone, one row of four from `sm` up. A fourth tool
+          in a three-column grid would leave one tile alone on its own row. */}
+      <ul className="grid gap-2 min-[360px]:grid-cols-2 sm:grid-cols-4">
         {SALES_TOOLS.map(({ to, label, action, icon }) => (
           <li key={to} className="min-w-0">
             <Link to={to} className="ds-card ds-card-interactive ds-focus group flex h-full min-h-11 items-center gap-3 p-3 min-[360px]:flex-col min-[360px]:items-stretch min-[360px]:gap-2 sm:p-4">

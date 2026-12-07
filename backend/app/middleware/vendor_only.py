@@ -89,7 +89,13 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         # people share in WhatsApp. Every write under this
                         # prefix — create, edit, publish, upload — still
                         # depends on get_current_vendor and answers 401.
-                        "/api/editions")
+                        "/api/editions",
+                        # Soko, the commercial network: the open list, an active
+                        # listing and a shared link are readable by a stranger,
+                        # because a share arrives in WhatsApp. `/listings/mine`
+                        # sits under the same prefix and still depends on
+                        # get_current_vendor, so it answers 401 without a token.
+                        "/api/commercial/listings", "/api/commercial/s/", "/api/commercial/t/")
 
 OFFICE_OPEN_POST = ("/api/office/links/accept",)
 

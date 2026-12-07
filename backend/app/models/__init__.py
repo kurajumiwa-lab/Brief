@@ -69,6 +69,10 @@ from app.modules.ledger.models import (
     LocalActivity, ActivityResponse, ActivityBooking, ActivityFeedback,
     ActivityLedgerEvent, ActivityWatch, SavedRelationship,
 )
+from app.modules.commercial.models import (  # noqa: F401
+    CampaignLicence, CommercialDistribution, CommercialEnquiry, CommercialEvent,
+    CommercialListing, CommercialReport,
+)
 
 __all__ = [
     "MediaObject",

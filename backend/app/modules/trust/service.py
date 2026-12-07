@@ -46,6 +46,7 @@ COUNTRIES = {
     "KE": {"name": "Kenya", "currency": "KES"},
     "ET": {"name": "Ethiopia", "currency": "ETB"},
     "UG": {"name": "Uganda", "currency": "UGX"},
+    "TZ": {"name": "Tanzania", "currency": "TZS"},
 }
 
 TOKEN_TTL = timedelta(hours=2)
@@ -99,7 +100,7 @@ def new_token() -> str:
 def require_country(code: str) -> str:
     code = (code or "").upper()
     if code not in COUNTRY_CODES:
-        raise TrustError("Brief works in Kenya, Ethiopia and Uganda only.", status=422)
+        raise TrustError("Brief works in Kenya, Ethiopia, Uganda and Tanzania only.", status=422)
     return code
 
 
@@ -172,7 +173,7 @@ async def my_branches(db: AsyncSession, owner: Vendor) -> list[TrustBranch]:
 #: Pick-up is always available. A rider the buyer already knows is the only other option for now.
 DELIVERY_OPTIONS = ("pickup", "known_rider")
 #: Dialling prefix used to read a local number such as 0712 345 678 for each country.
-PHONE_PREFIX = {"KE": "254", "ET": "251", "UG": "256"}
+PHONE_PREFIX = {"KE": "254", "ET": "251", "UG": "256", "TZ": "255"}
 
 
 def normalise_phone(raw: str, country: str) -> str:

@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.database import Base
 
-COUNTRY_CODES = ("KE", "ET", "UG")
+COUNTRY_CODES = ("KE", "ET", "UG", "TZ")
 
 
 def _in(column: str, values) -> str:
