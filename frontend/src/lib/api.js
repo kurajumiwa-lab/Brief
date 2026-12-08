@@ -126,11 +126,17 @@ const noEmpty = (o = {}) =>
 // ── Auth ───────────────────────────────────────────────────────────────────
 export const authAPI = {
   register: (data) => api.post("/auth/register", data),
-  login: (identifier, password) => {
+  // `config` is the caller's clock for this request: sign-in is asked twice
+  // when the first attempt times out (`@/lib/coldStart`), and each attempt is
+  // given its own timeout.
+  login: (identifier, password, config) => {
     const form = new URLSearchParams();
     form.append("username", identifier);
     form.append("password", password);
-    return api.post("/auth/login", form, { headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+    return api.post("/auth/login", form, {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      ...config,
+    });
   },
   refresh: (refreshToken) => api.post("/auth/refresh", { refresh_token: refreshToken }),
   changePassword: (data) => api.post("/auth/change-password", data), // { current_password, new_password }
@@ -138,7 +144,9 @@ export const authAPI = {
 
 // ── Vendors ────────────────────────────────────────────────────────────────
 export const vendorAPI = {
-  me: () => api.get("/vendors/me"),
+  // `config` is the caller's clock for this request — the session check is
+  // asked twice when the first attempt times out (`@/lib/coldStart`).
+  me: (config) => api.get("/vendors/me", config),
   update: (data) => api.put("/vendors/me", data),
   profile: () => api.get("/vendors/me/profile"),
   updateProfile: (data) => api.put("/vendors/me/profile", data),
