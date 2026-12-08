@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { BRAND } from "@/config/brand";
+import { COLD_START_LABEL } from "@/lib/coldStart";
 import { cn } from "@/lib/utils";
 
 /**
@@ -51,6 +52,16 @@ export const SPLASH_SETTLE_MS = 700;
 
 /** The lift away from the screen. */
 export const SPLASH_EXIT_MS = 260;
+
+/**
+ * The line for a server that accepted the session check and did not answer.
+ *
+ * The screen waits for the application, and a server that has been asleep can
+ * take longer than the request was first given. When that happens the request
+ * is asked again — and the person is told, because a loading screen that has
+ * stopped saying anything new reads as a phone that has frozen.
+ */
+export const SPLASH_SLOW_LABEL = COLD_START_LABEL;
 
 /** The highest number the screen may show before the application is ready. */
 export const SPLASH_MAX_BEFORE_READY = 99;
@@ -123,6 +134,10 @@ export default function BootSplash({
   onDone,
   ready = false,
   milestone = FIRST_KEY,
+  // The application is waiting on a second attempt at a request that timed
+  // out. It is not a milestone — nothing new has been reached — so it replaces
+  // the line rather than adding a stage.
+  slow = false,
   progress = null,
   enabled = !DISABLED,
   minDurationMs = SPLASH_MIN_MS,
@@ -437,6 +452,9 @@ export default function BootSplash({
 
   const stage = STAGE_BY_KEY.get(lineKey) || SPLASH_STAGES[0];
   const reached = SPLASH_STAGES.findIndex((item) => item.key === lineKey);
+  // Only while the application is still waiting. Once it is ready the screen
+  // is on its way out and the milestone it earned is the line to show.
+  const waitingOnServer = slow && !ready;
 
   // A caller that can measure its own progress passes a number. One that
   // cannot gets an indeterminate bar, which says so by moving rather than by
@@ -456,6 +474,7 @@ export default function BootSplash({
       className={cn("wasta-splash", className)}
       data-testid="boot-splash"
       data-phase={phase}
+      data-slow={waitingOnServer ? "true" : "false"}
     >
       <div className="wasta-splash__body">
         {/* The mark: the W, drawn as a network, resting on a shelf. */}
@@ -568,7 +587,7 @@ export default function BootSplash({
               role="status"
               aria-live="polite"
             >
-              {stage.label}
+              {waitingOnServer ? SPLASH_SLOW_LABEL : stage.label}
             </p>
             {determinate && (
               <span

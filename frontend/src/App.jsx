@@ -189,20 +189,45 @@ const PublicProductPage = lazy(() => import("@/pages/catalogue/PublicProductPage
 // seller contacts behind the partner tier.
 const MarketDataPage = lazy(() => import("@/pages/market/MarketDataPage"));
 
-/** Signed in, but the profile call failed. Saying so — with the server's own
-    words — beats the old silent bounce to /auth, which was indistinguishable
-    from a wrong password and sent people round the login loop. */
-function SessionProblem() {
+/** Signed in, but the profile call failed. Saying so — in words that name the
+    kind of failure — beats the old silent bounce to /auth, which was
+    indistinguishable from a wrong password and sent people round the login
+    loop. The server's own words are still here, but behind a disclosure: they
+    are a fault report, not a headline. */
+export function SessionProblem() {
   const authError = useAuthStore((s) => s.authError);
+  const authFailure = useAuthStore((s) => s.authFailure);
+  const slow = useAuthStore((s) => s.slow);
   const fetchVendor = useAuthStore((s) => s.fetchVendor);
   const logout = useAuthStore((s) => s.logout);
   return (
     <div className="min-h-screen grid place-items-center p-6 bg-surface-0">
-      <div className="w-full max-w-md rounded-2xl border border-edge-1 bg-surface-0 shadow-sm p-6 space-y-4 animate-fade-in">
-        <h1 className="text-lg font-extrabold tracking-tight text-ink-1">Almost in</h1>
-        <p className="text-sm text-ink-3 leading-relaxed">{authError}</p>
+      <div
+        data-testid="session-problem"
+        className="w-full max-w-md rounded-2xl border border-edge-1 bg-surface-0 shadow-sm p-6 space-y-4 animate-fade-in"
+      >
+        <div role="alert" className="space-y-2">
+          <h1 className="text-lg font-extrabold tracking-tight text-ink-1">
+            {authFailure?.title || "Almost in"}
+          </h1>
+          <p className="text-sm text-ink-3 leading-relaxed">
+            {authFailure?.description || authError}
+          </p>
+          {authFailure?.technical && (
+            <details className="text-left">
+              <summary className="cursor-pointer text-micro font-semibold text-ink-3 hover:text-ink-2">
+                What the server said
+              </summary>
+              <p className="mt-1.5 rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-micro leading-relaxed text-ink-3 break-words">
+                {authFailure.technical}
+              </p>
+            </details>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => fetchVendor()}>Try again</Button>
+          <Button onClick={() => fetchVendor()} loading={slow}>
+            {slow ? "Trying again…" : "Try again"}
+          </Button>
           <Button variant="ghost" onClick={logout}>Sign out</Button>
         </div>
       </div>
@@ -268,6 +293,9 @@ export default function App() {
   const ready = useAuthStore((s) => s.ready);
   const vendor = useAuthStore((s) => s.vendor);
   const fetchVendor = useAuthStore((s) => s.fetchVendor);
+  // The session check timed out once and is being asked again. The opening
+  // screen says so rather than holding its last line while nothing happens.
+  const slow = useAuthStore((s) => s.slow);
   const [splashDone, setSplashDone] = useState(false);
   const appRef = useRef(null);
 
@@ -316,6 +344,7 @@ export default function App() {
           onDone={() => setSplashDone(true)}
           ready={ready}
           milestone={milestone}
+          slow={slow}
           showReplay={import.meta.env.DEV}
         />
       )}

@@ -92,7 +92,10 @@ export function describeFailure(err, { subject = "that page" } = {}) {
 
   const status = err?.response?.status || 0;
   const data = err?.response?.data;
-  const technical = apiDetail(err) || err?.message || null;
+  // The server's own words, kept whole: what it said, the error behind it and
+  // the hint it left for whoever runs the deployment. A fault report needs all
+  // three; a headline needs none of them.
+  const technical = serverWords(data) || apiDetail(err) || err?.message || null;
 
   // ── no response at all ────────────────────────────────────────────────
   if (!status) {
@@ -199,6 +202,106 @@ export function describeFailure(err, { subject = "that page" } = {}) {
     title: `Wasta answered ${status}`,
     description: `Couldn't load ${subject}. Nothing was changed — retrying is safe.`,
     technical,
+    retryable: true,
+  };
+}
+
+/**
+ * The server's own words about a 5xx, in one line: what it said, the error
+ * behind it, and the hint it left for whoever runs the deployment. That is what
+ * a fault report needs and a customer does not, so it sits behind a disclosure
+ * rather than in a headline.
+ */
+function serverWords(data) {
+  const parts = [data?.detail, data?.error, data?.hint].filter(
+    (part) => typeof part === "string" && part.trim()
+  );
+  return parts.length ? parts.join(" — ") : null;
+}
+
+/**
+ * WHY SIGNING IN FAILED — in words that do not blame the person trying.
+ *
+ * `describeFailure` is written for a screen that failed to load, and its 401
+ * ("Your session ended") is the wrong sentence for a sign-in that was refused:
+ * nobody was signed in to begin with. So the sign-in form has its own, on the
+ * same rule — a 5xx is never described in the server's words — with one
+ * promise added: a fault on the server's side never reads as a problem with
+ * the account.
+ *
+ * @param {any} err  an axios error (or anything thrown)
+ * @param {"login"|"register"} mode
+ * @returns {{kind,status,title,description,technical,retryable}}
+ */
+export function describeAuthFailure(err, mode = "login") {
+  const status = err?.response?.status || 0;
+  const data = err?.response?.data;
+  const refused = mode === "register" ? "Couldn't create the account" : "Couldn't sign in";
+  const attempt = mode === "register" ? "sign-up" : "sign-in";
+
+  // The server explaining a rule to the person holding the phone: a wrong
+  // password, a locked account, a field that needs fixing. Those are its own
+  // words to keep.
+  if (status >= 400 && status < 500) {
+    const kind =
+      status === 401 ? FAILURE_KIND.AUTH
+      : status === 403 ? FAILURE_KIND.FORBIDDEN
+      : status === 429 ? FAILURE_KIND.RATE_LIMITED
+      : FAILURE_KIND.INVALID;
+    return {
+      kind,
+      status,
+      title: refused,
+      description: apiDetail(err) || "The server rejected those details.",
+      technical: null,
+      // Asking again cannot fix a wrong password. A lockout lifts by itself.
+      retryable: status === 429,
+    };
+  }
+
+  // ── no response at all ────────────────────────────────────────────────
+  if (!status) {
+    if (err?.isTimeout || err?.code === "ECONNABORTED") {
+      return {
+        kind: FAILURE_KIND.TIMEOUT,
+        status: 0,
+        title: "The server didn't answer in time",
+        description:
+          "It may be starting up. Nothing is wrong with your account — try again in a moment.",
+        technical: err?.message || null,
+        retryable: true,
+      };
+    }
+    return {
+      kind: FAILURE_KIND.OFFLINE,
+      status: 0,
+      title: "You're not connected",
+      description:
+        "Wasta couldn't reach the network. Check your connection and try again — nothing is wrong with your account.",
+      technical: err?.message || null,
+      retryable: true,
+    };
+  }
+
+  // ── reachable, but broken server-side ─────────────────────────────────
+  if (isSchemaFailure(status, data)) {
+    return {
+      kind: FAILURE_KIND.SCHEMA,
+      status,
+      title: "The server's database is missing part of its schema",
+      description:
+        "This is a deployment fault, not a problem with your account. Whoever runs the site needs to apply the database migrations; then this will work.",
+      technical: serverWords(data) || apiDetail(err),
+      retryable: true,
+    };
+  }
+
+  return {
+    kind: FAILURE_KIND.SERVER,
+    status,
+    title: "Wasta's server hit a problem",
+    description: `The server answered ${status} and could not complete the ${attempt}. Nothing is wrong with your account, and nothing was changed — try again in a moment.`,
+    technical: serverWords(data) || apiDetail(err) || err?.message || null,
     retryable: true,
   };
 }

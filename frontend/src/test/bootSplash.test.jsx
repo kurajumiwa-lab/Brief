@@ -22,6 +22,7 @@ import BootSplash, {
   SPLASH_SETTLE_MS,
   SPLASH_EXIT_MS,
   SPLASH_MAX_BEFORE_READY,
+  SPLASH_SLOW_LABEL,
   SPLASH_STAGES,
 } from "@/components/system/BootSplash";
 
@@ -75,6 +76,28 @@ describe("BootSplash", () => {
     act(() => vi.advanceTimersByTime(30000));
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByTestId("boot-splash")).toHaveAttribute("data-phase", "loading");
+  });
+
+  it("says the server is starting up while a timed-out request is asked again", () => {
+    const { rerender } = render(
+      <BootSplash enabled onDone={() => {}} ready={false} milestone="network" />
+    );
+    act(() => vi.advanceTimersByTime(SPLASH_STAGE_MIN_MS + 100));
+    expect(screen.getByTestId("boot-splash-status")).toHaveTextContent("Discovering your network…");
+    expect(screen.getByTestId("boot-splash")).toHaveAttribute("data-slow", "false");
+
+    // The application reports that the session check timed out once and is
+    // being asked again. Nothing new has been reached, so the line changes
+    // rather than a stage being added.
+    rerender(<BootSplash enabled onDone={() => {}} ready={false} milestone="network" slow />);
+    expect(screen.getByTestId("boot-splash-status")).toHaveTextContent(SPLASH_SLOW_LABEL);
+    expect(screen.getByTestId("boot-splash")).toHaveAttribute("data-slow", "true");
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+
+    // Once the application is ready, the milestone it earned is the line again.
+    rerender(<BootSplash enabled onDone={() => {}} ready slow />);
+    expect(screen.getByTestId("boot-splash-status")).not.toHaveTextContent(SPLASH_SLOW_LABEL);
+    expect(screen.getByTestId("boot-splash")).toHaveAttribute("data-slow", "false");
   });
 
   it("leaves when the application is ready", () => {

@@ -10,7 +10,8 @@ import { LogoMark } from "@/components/layout/Logo";
 import { BRAND } from "@/config/brand";
 import { useAuthStore } from "@/stores/authStore";
 import { claimStoredAffiliateCode } from "@/lib/affiliateCode";
-import { apiError } from "@/lib/api";
+import { COLD_START_LABEL } from "@/lib/coldStart";
+import { describeAuthFailure } from "@/lib/failure";
 import { SALES_TOOLS } from "@/config/navigation";
 import { slugify, cn } from "@/lib/utils";
 
@@ -48,7 +49,11 @@ export default function AuthPage() {
   const mode = params.get("mode") === "register" ? "register" : "login";
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, register, loading, token, endedReason, lastIdentifier } = useAuthStore();
+  const { login, register, loading, slow, token, endedReason, lastIdentifier } = useAuthStore();
+  // Why the last attempt failed, in words that stay on the form until the next
+  // one. A toast is gone in four seconds, and "why can't I get in" is not a
+  // four-second question.
+  const [failure, setFailure] = useState(null);
   const [form, setForm] = useState({
     // Start from whoever signed in last on this device. People do not forget
     // their password so much as which of their identities they used.
@@ -80,6 +85,7 @@ export default function AuthPage() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setFailure(null);
     try {
       if (mode === "login") {
         await login(form.identifier.trim(), form.password);
@@ -120,13 +126,16 @@ export default function AuthPage() {
       }
     } catch (err) {
       justJoined.current = false;
-      toast.error(apiError(err, mode === "login" ? "Couldn't sign in" : "Couldn't register"));
+      setFailure(describeAuthFailure(err, mode));
     }
   };
 
-  const switchMode = (m) => setParams(m === "register" ? { mode: "register" } : {}, {
-    replace: true, state: from === "/" ? undefined : { from },
-  });
+  const switchMode = (m) => {
+    setFailure(null);
+    setParams(m === "register" ? { mode: "register" } : {}, {
+      replace: true, state: from === "/" ? undefined : { from },
+    });
+  };
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[1.05fr_1fr] bg-surface-0">
@@ -215,6 +224,27 @@ export default function AuthPage() {
               </p>
             )}
 
+            {failure && (
+              <div
+                role="alert"
+                data-testid="auth-failure"
+                className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 dark:border-red-800 dark:bg-red-500/10"
+              >
+                <p className="text-xs font-bold text-ink-1">{failure.title}</p>
+                <p className="mt-0.5 text-2xs leading-relaxed text-ink-2">{failure.description}</p>
+                {failure.technical && (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer text-micro font-semibold text-ink-3 hover:text-ink-2">
+                      What the server said
+                    </summary>
+                    <p className="mt-1 rounded-lg bg-surface-0 px-2.5 py-2 font-mono text-micro leading-relaxed text-ink-3 break-words">
+                      {failure.technical}
+                    </p>
+                  </details>
+                )}
+              </div>
+            )}
+
             {destination && <p className="mb-1 text-xs font-semibold text-brand-700 dark:text-brand-300">Continue to {destination}</p>}
             <h2 className="text-xl font-bold text-ink-1 tracking-tight">
               {mode === "login"
@@ -275,6 +305,11 @@ export default function AuthPage() {
               <Button type="submit" size="lg" fullWidth loading={loading} iconRight={ArrowRight}>
                 {mode === "login" ? "Sign in to your network" : "Create my free account"}
               </Button>
+              {slow && (
+                <p role="status" className="text-center text-2xs text-ink-3">
+                  {COLD_START_LABEL}
+                </p>
+              )}
             </form>
 
           </div>
