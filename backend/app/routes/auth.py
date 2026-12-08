@@ -77,6 +77,10 @@ class VendorRegister(BaseModel):
     town: Optional[str] = Field(default=None, max_length=100)
     estate: Optional[str] = Field(default=None, max_length=120)
     service_radius_km: Optional[float] = Field(default=None, ge=0.5, le=200)
+    # The market the account trades in: Kenya, Uganda or Tanzania. "Kenya" and
+    # "ke" are the same answer as "KE"; anything else is refused rather than
+    # quietly filed under Kenya.
+    country: Optional[str] = Field(default=None, max_length=40)
 
     @field_validator("business_categories")
     @classmethod
@@ -179,6 +183,11 @@ async def register_vendor(data: VendorRegister, db: AsyncSession = Depends(get_d
     email = data.email.lower()
     validate_password(data.password)
 
+    from app.modules.commercial.models import normalise_market_country
+    country = normalise_market_country(data.country) if data.country else "KE"
+    if country is None:
+        raise HTTPException(422, "country must be Kenya, Uganda or Tanzania")
+
     from app.services.profile_handles import lock_namespace, RESERVED
     from app.models.vendor import ProfileHandleRedirect
     from app.models.business_page import BusinessPage
@@ -210,6 +219,7 @@ async def register_vendor(data: VendorRegister, db: AsyncSession = Depends(get_d
         town=(data.town or "").strip() or None,
         estate=(data.estate or "").strip() or None,
         service_radius_km=data.service_radius_km,
+        country=country,
         current_role=VendorRole.BOTH,
     )
     db.add(vendor)

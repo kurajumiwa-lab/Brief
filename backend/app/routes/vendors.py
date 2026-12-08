@@ -68,6 +68,7 @@ class VendorOut(BaseModel):
     county: Optional[str] = None
     town: Optional[str] = None
     estate: Optional[str] = None
+    country: str = "KE"
     service_radius_km: Optional[float] = None
     allow_direct_calls: bool = False
     network_score: float
@@ -130,6 +131,7 @@ class VendorUpdate(BaseModel):
     county: Optional[str] = Field(None, max_length=100)
     town: Optional[str] = Field(None, max_length=100)
     estate: Optional[str] = Field(None, max_length=120)
+    country: Optional[str] = Field(None, max_length=40)
     # 0 clears it: "I have not said how far I serve".
     service_radius_km: Optional[float] = Field(None, ge=0, le=200)
     phone: Optional[str] = None
@@ -201,6 +203,7 @@ def vendor_out(v: Vendor, connected: bool = False) -> VendorOut:
         county=v.county,
         town=v.town,
         estate=v.estate,
+        country=getattr(v, "country", None) or "KE",
         service_radius_km=v.service_radius_km,
         allow_direct_calls=bool(v.allow_direct_calls),
         network_score=v.network_score,
@@ -245,6 +248,12 @@ async def update_profile(
     for field in ("county", "town", "estate"):
         if field in payload:
             payload[field] = payload[field].strip() or None
+    if "country" in sent:
+        from app.modules.commercial.models import normalise_market_country
+        country = normalise_market_country(sent["country"])
+        if country is None:
+            raise HTTPException(422, "country must be Kenya, Uganda or Tanzania")
+        payload["country"] = country
     if payload.get("service_radius_km") == 0:
         payload["service_radius_km"] = None
     elif payload.get("service_radius_km") is not None and payload["service_radius_km"] < 0.5:

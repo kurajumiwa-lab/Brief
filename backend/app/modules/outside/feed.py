@@ -52,6 +52,7 @@ from app.modules.outside.models import (
     OutsideDiscoveryPref, OutsidePost, OutsideReaction,
 )
 from app.modules.outside.ranking import haversine_km
+from app.modules.shop_reviews.service import five_star
 from app.modules.trade.models import BusinessRequest
 
 # Tool categories that are a rental of a thing rather than a service performed.
@@ -102,6 +103,14 @@ def _page_query(query, created, ident, pair, limit, deadline=None):
                             and_(deadline == after_deadline, older))
         query = query.where(condition)
     return query.order_by(None).order_by(deadline.asc().nullslast(), created.desc(), ident.desc()).limit(limit)
+
+
+#: The kinds a five-star shop is listed first in.
+PRIORITY_KINDS = ("listing", "service", "rental")
+
+
+def _owner_id(item) -> str:
+    return str((item.get("meta") or {}).get("owner_id") or (item.get("owner") or {}).get("id") or "")
 
 
 def urgency_key(item):
@@ -173,6 +182,10 @@ def _owner(vendor) -> Optional[dict]:
             or getattr(vendor, "email_verified_at", None)
         ),
         "page_live": bool(vendor.vendor_handle and vendor.business_name),
+        # WHAT CUSTOMERS SAID. A card shows it; a five-star shop is listed first.
+        "rating_avg": None if getattr(vendor, "rating_avg", None) is None else float(vendor.rating_avg),
+        "rating_count": int(getattr(vendor, "rating_count", 0) or 0),
+        "five_star": five_star(getattr(vendor, "rating_avg", None), getattr(vendor, "rating_count", 0)),
         # WHEN THE ACCOUNT JOINED. A card may say "On Wasta since …" from this
         # and from nothing else — a missing value means the card says nothing
         # rather than guessing from a first listing.
@@ -963,6 +976,22 @@ async def build_feed(db, viewer, *, kinds=DEFAULT_KINDS, lat=None, lng=None,
     ranked.sort(key=lambda r: urgency_key(r.item))
     page = ranked[:limit]
 
+    # A shop whose customers gave it five stars is listed first. Only the
+    # things that are for sale — a listing, a service, a rental — move; a
+    # community post or an event keeps the order it had.
+    #
+    # The page is chosen first and reordered second, and the cursor is taken
+    # from the page before the reorder: what a page contains never changes, so
+    # paging can neither repeat a row nor skip one because of a review.
+    five_star_ids = set()
+    page_owners = {_owner_id(r.item) for r in page} - {""}
+    if page_owners:
+        for owner_id, avg, count in (await db.execute(
+            select(Vendor.id, Vendor.rating_avg, Vendor.rating_count).where(Vendor.id.in_(page_owners))
+        )).all():
+            if five_star(avg, count):
+                five_star_ids.add(str(owner_id))
+
     reactions = await viewer_reactions(db, viewer, [(r.item["kind"], r.item["id"]) for r in page])
     payload = []
     for r in page:
@@ -981,6 +1010,11 @@ async def build_feed(db, viewer, *, kinds=DEFAULT_KINDS, lat=None, lng=None,
     # hourly snapshot, never a stored property of the listing.
     from app.modules.price_index import service as price_index_service
     await price_index_service.decorate_items(db, payload)
+
+    # Five-star shops first, then everything else in the order it had.
+    payload.sort(key=lambda entry: (
+        0 if entry["kind"] in PRIORITY_KINDS and _owner_id(entry) in five_star_ids else 1,
+    ))
 
     next_cursor = None
     if len(ranked) > limit:

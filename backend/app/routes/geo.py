@@ -3,6 +3,7 @@
     POST /api/geo/geocode                    place name → lat/lng (Nominatim)
     POST /api/geo/places                     place name → candidates to choose from
     POST /api/geo/reverse                    lat/lng → a readable name and its parts
+    GET  /api/geo/nearest?lat&lng            lat/lng → the offline name, no network
     GET  /api/geo/nearby?lat&lng&radius_km   vendors / rentals / events /
                                              public places with real distances
     GET  /api/geo/zones                      market zones with location +
@@ -150,6 +151,32 @@ async def reverse_geocode(req: ReverseRequest, vendor: Vendor = Depends(get_curr
         raise HTTPException(503, str(exc))
     except GeoError as exc:
         raise HTTPException(404, str(exc))
+
+
+@router.get("/nearest")
+async def nearest_place(
+    lat: float = Query(...),
+    lng: float = Query(...),
+    vendor: Vendor = Depends(get_current_vendor),
+):
+    """The offline name of a point, and nothing else.
+
+    `reverse` asks OpenStreetMap first and falls back to the gazetteer only
+    after the network has failed, so on a poor connection a device fix can sit
+    unnamed for as long as the geocoder takes to give up — which is exactly
+    when a person most needs a name. This route never leaves the process: it
+    answers in milliseconds from the bundled list, and `label: null` is an
+    honest answer for a point the list does not know.
+
+    The caller uses it for the first name and lets `reverse` refine it.
+    """
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        raise HTTPException(422, "latitude and longitude must be real coordinates")
+    answer = geo_data.offline_reverse(lat, lng)
+    if answer is None:
+        return {"label": None, "county": None, "town": None, "estate": None,
+                "street": None, "country": None, "source": "gazetteer", "distance_km": None}
+    return answer
 
 
 @router.get("/zones")

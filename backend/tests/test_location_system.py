@@ -334,6 +334,50 @@ async def test_the_offline_name_is_the_town_not_the_hamlet_next_door():
     assert geo_data.offline_reverse(None, None) is None
 
 
+async def test_the_nearest_name_never_leaves_the_process(client, member, monkeypatch):
+    """`/geo/nearest` is what a device fix asks for first. It must answer with
+    the bundled list even when every geocoder on the internet is gone, because
+    a fix that arrives unnamed on a bad connection is the exact failure this
+    route exists to remove."""
+    async def explode(*args, **kwargs):
+        raise AssertionError("the nearest route must not use the network")
+
+    monkeypatch.setattr(geo_data, "_reverse_payload", explode)
+    monkeypatch.setattr(geo_data, "_fetch_nominatim", explode)
+    monkeypatch.setattr(httpx, "AsyncClient", explode)
+
+    r = await client.get("/api/geo/nearest",
+                         params={"lat": KISUMU[0], "lng": KISUMU[1]}, headers=member)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "gazetteer"
+    assert body["town"] == "Kisumu" and body["county"] == "Kisumu"
+    assert "Kisumu" in body["label"]
+    assert body["street"] is None
+    assert body["distance_km"] is not None
+
+
+async def test_the_nearest_name_is_an_honest_null_for_a_point_it_does_not_know(client, member):
+    r = await client.get("/api/geo/nearest", params={"lat": -10.0, "lng": 60.0}, headers=member)
+    assert r.status_code == 200, r.text
+    assert r.json()["label"] is None
+    assert r.json()["source"] == "gazetteer"
+
+
+async def test_the_nearest_name_needs_a_real_point_and_a_signed_in_member(client, member):
+    bad = await client.get("/api/geo/nearest", params={"lat": 91, "lng": 36}, headers=member)
+    assert bad.status_code == 422
+    missing = await client.get("/api/geo/nearest", params={"lat": KISUMU[0]})
+    assert missing.status_code in (401, 422)
+
+
+async def test_the_nearest_route_answers_the_same_as_the_offline_helper(client, member):
+    for point in (KISUMU, CBD, KITENGELA):
+        r = await client.get("/api/geo/nearest", params={"lat": point[0], "lng": point[1]},
+                             headers=member)
+        assert r.json() == geo_data.offline_reverse(*point)
+
+
 async def test_an_unreachable_geocoder_never_reaches_the_person_as_a_500(client, member, monkeypatch):
     """The real failure is a connection error, not a tidy exception. Both
     geocoding endpoints have to survive it."""

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.modules.event_desk.models import EVENT_VENDOR_CATEGORIES, PAYERS, RATE_UNITS
+from app.modules.event_desk.models import EVENT_VENDOR_CATEGORIES, PAYERS, RATE_UNITS, SERVICE_TYPES
 
 
 class ProofLinkIn(BaseModel):
@@ -80,6 +80,10 @@ class PackageIn(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     description: str = Field(default="", max_length=1000)
     price_kes: int = Field(strict=True, ge=0, le=100_000_000)
+    # The amount is still `price_kes` for every existing caller; what it is
+    # counted in is its own field, because a card in Kampala is not in KES.
+    price_currency: str = Field(default="KES", max_length=3)
+    service_type: str = Field(default="other", max_length=40)
     add_ons: List[AddOnIn] = Field(default_factory=list, max_length=8)
     price_unit: str = Field(default="per_event", max_length=24)
     inclusions: List[str] = Field(default_factory=list, max_length=20)
@@ -92,6 +96,22 @@ class PackageIn(BaseModel):
         if value not in RATE_UNITS:
             raise ValueError(f"price_unit must be one of {', '.join(RATE_UNITS)}")
         return value
+
+    @field_validator("price_currency")
+    @classmethod
+    def known_currency(cls, value: str) -> str:
+        currency = (value or "").strip().upper()
+        if currency not in ("KES", "UGX", "TZS"):
+            raise ValueError("price_currency must be KES, UGX or TZS")
+        return currency
+
+    @field_validator("service_type")
+    @classmethod
+    def known_service_type(cls, value: str) -> str:
+        service = (value or "").strip().lower().replace(" ", "_")
+        if service not in SERVICE_TYPES:
+            raise ValueError(f"service_type must be one of {', '.join(SERVICE_TYPES)}")
+        return service
 
     @field_validator("inclusions")
     @classmethod

@@ -14,7 +14,7 @@ Entry shape:
     "service_key": {
         "title": "What the customer sees",
         "points_cost": 40,              # whole points, must be > 0
-        "countries": ["KE", "ET", "UG"] # any of these three
+        "countries": ["KE", "ET", "UG", "TZ"] # any of these four
     }
 """
 

@@ -22,23 +22,41 @@ import { cn } from "@/lib/utils";
  *   · PERMISSION IS ASKED FOR, NOT ASSUMED. The device is asked only when
  *     the person presses "Use my location" — or the refresh control. A
  *     refusal is a route, not a dead end: the typed area is right there.
+ *     (A permission already granted is a different thing: nothing is asked,
+ *     so a fix from weeks ago is quietly brought up to date — see
+ *     `syncDeviceIfStale` in the store.)
  *   · THE RADIUS IS THE PERSON'S. Three named widths, one line, no jargon.
  *   · REFRESH. One control asks the device again and asks the feed again.
  *
  * The panel is the existing `LocationBar`, unchanged in behaviour, so the
  * street screen and this one can never disagree about where the person is.
+ *
+ * THE PANEL DOES NOT PUSH THE PAGE SIDEWAYS. It used to be an ordinary block
+ * inside the masthead row, and because that row is `shrink-0` the panel's
+ * content set the row's width: on a phone the Save button sat off the right
+ * edge of the screen and the whole page could be scrolled sideways to reach
+ * it. A panel is an overlay now — it opens under the pill, it is as wide as
+ * the screen allows and no wider, and it scrolls inside itself.
  */
 export default function LocationIndicator({ className, children = null, tone = "default" }) {
   const location = useOutsideStore((s) => s.location);
   const locationStatus = useOutsideStore((s) => s.locationStatus);
   const loadLocation = useOutsideStore((s) => s.loadLocation);
   const refreshNearby = useOutsideStore((s) => s.refreshNearby);
+  const syncNote = useOutsideStore((s) => s.syncNote);
+  const clearSyncNote = useOutsideStore((s) => s.clearSyncNote);
   const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (!location) loadLocation();
   }, [location, loadLocation]);
+
+  // The "we moved you" line is about the moment it happened, so it is gone
+  // the next time the panel is opened.
+  useEffect(() => {
+    if (open) clearSyncNote();
+  }, [open, clearSyncNote]);
 
   const label = locationLabel(location);
   const unavailable = !location || location.source === "unset";
@@ -51,8 +69,8 @@ export default function LocationIndicator({ className, children = null, tone = "
   };
 
   return (
-    <div data-testid="location-indicator" className={cn("min-w-0", className)}>
-      <div className="flex items-center gap-1.5">
+    <div data-testid="location-indicator" className={cn("relative min-w-0", className)}>
+      <div className="flex min-w-0 items-center gap-1.5">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -73,7 +91,7 @@ export default function LocationIndicator({ className, children = null, tone = "
             aria-hidden="true"
             className={cn("shrink-0", tone === "inverse" ? "text-brand-100" : unavailable ? "text-ink-4" : "text-brand-600 dark:text-brand-300")}
           />
-          <span className="truncate" data-testid="location-indicator-label">
+          <span className="min-w-0 truncate" data-testid="location-indicator-label">
             {label}
           </span>
           <ChevronDown
@@ -104,20 +122,34 @@ export default function LocationIndicator({ className, children = null, tone = "
         <div
           id="location-indicator-panel"
           data-testid="location-indicator-panel"
-          className="mt-2 space-y-2"
+          // `100vw` minus the page gutter, and never wider than a readable
+          // panel. `max-h` plus `overflow-y-auto` keeps a small phone usable
+          // when the keyboard is up.
+          // Left-anchored on a phone (the pill sits at the left edge), right-
+          // anchored once the masthead puts the pill on the right.
+          className="absolute left-0 top-full z-40 mt-2 max-h-[75vh] w-[min(calc(100vw-1.5rem),26rem)] overflow-y-auto rounded-2xl border border-edge-1 bg-surface-1 p-2 shadow-lg sm:left-auto sm:right-0"
         >
+          {syncNote && (
+            <p
+              role="status"
+              data-testid="location-sync-note"
+              className="mb-2 rounded-xl bg-brand-50 px-3 py-2 text-2xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+            >
+              Updated to {syncNote.label} — you had moved.
+            </p>
+          )}
           {unavailable && (
             <p
               role="status"
               data-testid="location-indicator-unavailable"
-              className="rounded-xl border border-dashed border-edge-2 bg-surface-1 px-3 py-2 text-2xs text-ink-3"
+              className="mb-2 rounded-xl border border-dashed border-edge-2 bg-surface-1 px-3 py-2 text-2xs text-ink-3"
             >
               We don&apos;t know where you are yet. Turn on your location, or type the area
               you want to look around.
             </p>
           )}
 
-          <LocationBar showRadius className="border-edge-1" />
+          <LocationBar showRadius />
 
           {children}
         </div>

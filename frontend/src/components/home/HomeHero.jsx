@@ -69,7 +69,11 @@ export default function HomeHero({
           </h1>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        {/* `min-w-0 max-w-full`, not `shrink-0`: with a long area name this row
+            used to be wider than a phone, which made the whole page wider than
+            the screen and pushed half of it out of view. The pill shortens its
+            label instead. */}
+        <div className="flex min-w-0 max-w-full items-center gap-1">
           {/* The location control stays honest: no area is named until the
               person chooses one or the device provides it. */}
           <LocationIndicator className="min-w-0" />

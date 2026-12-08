@@ -23,6 +23,11 @@ from app.database import Base
 
 
 RATE_UNITS = ("per_event", "per_day", "per_person", "per_hour", "per_item", "custom", "per_package")
+#: What a package is for. An artist's rate card is not one thing: a
+#: performance, a shoot, a set and an appearance are priced differently.
+SERVICE_TYPES = (
+    "performance", "shoot", "set", "appearance", "voiceover", "design", "writing", "other",
+)
 REQUEST_STATUSES = ("open", "closed", "awarded", "cancelled")
 QUOTE_STATUSES = ("submitted", "shortlisted", "accepted", "declined", "withdrawn")
 PAYERS = ("organizer", "vendor", "split", "undecided")
@@ -71,6 +76,11 @@ class RateCardPackage(Base):
     name = Column(String(160), nullable=False)
     description = Column(Text, nullable=False, default="")
     price_kes = Column(Integer, nullable=False)
+    # The column name says KES; the currency is its own fact, because a rate
+    # card in Kampala or Dar es Salaam is not priced in Kenyan shillings.
+    price_currency = Column(String(3), nullable=False, default="KES", server_default="KES")
+    # What the package is for — a performance, a shoot, a set, an appearance.
+    service_type = Column(String(40), nullable=False, default="other", server_default="other")
     price_unit = Column(String(24), nullable=False, default="per_event")
     inclusions = Column(JSONB, nullable=False, default=list)
     add_ons = Column(JSONB, nullable=False, default=list, server_default="[]")

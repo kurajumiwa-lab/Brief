@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { geoAPI, outsideAPI } from "@/lib/api";
 import { describeFailure } from "@/lib/failure";
+import { parseApiDate, relativeTime } from "@/lib/formatters";
+import { metresBetween } from "@/lib/mapsLinks";
 
 /**
  * THE OUTSIDE STORE — where you are, where you are looking, what is around
@@ -50,6 +52,18 @@ const keyOf = (item) => `${item.kind}:${item.id}`;
 
 /** How long a device fix waits for a readable name before it is saved without one. */
 const GPS_NAME_TIMEOUT_MS = 3000;
+
+/**
+ * A device fix older than this is history, not "where you are". Ten minutes is
+ * long enough that a tab left open in a pocket does not re-ask on every
+ * glance, and short enough that someone who has driven across town is not
+ * shown the town they left.
+ */
+const STALE_FIX_MS = 10 * 60 * 1000;
+
+/** How far the device must have moved before "around me" is re-centred on it. */
+const MOVED_METRES = 300;
+
 
 /**
  * What the chip shows while a save is still in flight.
@@ -104,12 +118,145 @@ export const useOutsideStore = create((set, get) => ({
     try {
       const { data } = await outsideAPI.location();
       set({ location: data, locationStatus: "ready" });
+      // A point recorded weeks ago is not where anyone is. If the person has
+      // already granted the permission, there is no prompt to show and no
+      // reason to keep showing them the town they left.
+      get().syncDeviceIfStale();
       return data;
     } catch {
       set({ locationStatus: "error" });
       return null;
     }
   },
+
+  /**
+   * Bring a stale device fix up to date WITHOUT asking anyone anything.
+   *
+   * The rule the rest of this store keeps — permission is asked for, never
+   * assumed — is about the prompt. A browser that already has the permission
+   * shows no prompt, so refreshing from it costs nothing and removes the worst
+   * failure this screen has: a person standing in Ruiru being told what is
+   * around them in Kisumu, where their phone last was.
+   *
+   * It only moves the search when the search was already "around me" (source
+   * `gps`) and the device has really moved. Someone deliberately looking
+   * around another town keeps looking around that town.
+   *
+   * Outcomes: `fresh` (nothing to do), `not_granted` (we do not ask),
+   * `unavailable` (no permissions API, or the device would not say),
+   * or `{ ok: true, moved }` when the fix was recorded — `moved` saying
+   * whether the search followed it.
+   */
+  syncDeviceIfStale: async () => {
+    // idle → running → done. One check per page load, wherever the location
+    // is first read, so two screens asking at once cannot double-ask.
+    if (get().deviceSync !== "idle") return { ok: false, reason: "already_checked" };
+    const location = get().location;
+    if (!location) return { ok: false, reason: "unknown" };
+    // Whatever happens to the fix, the point the feed is looking around gets
+    // its name if the offline list knows it. This needs no permission.
+    await get().nameUnnamedDeviceSearch();
+    if (typeof navigator === "undefined" || !navigator.geolocation
+        || typeof navigator.permissions?.query !== "function") {
+      return { ok: false, reason: "unavailable" };
+    }
+    const fix = deviceFix(location);
+    const fixedAt = parseApiDate(fix?.at);
+    const age = fixedAt ? Date.now() - fixedAt.getTime() : Infinity;
+    if (age < STALE_FIX_MS) {
+      set({ deviceSync: "done" });
+      return { ok: false, reason: "fresh" };
+    }
+
+    set({ deviceSync: "running" });
+    let state = "prompt";
+    try {
+      state = (await navigator.permissions.query({ name: "geolocation" })).state;
+    } catch {
+      set({ deviceSync: "idle" });
+      return { ok: false, reason: "unavailable" };
+    }
+    if (state !== "granted") {
+      // `prompt` means asking would show a dialog. We do not ask.
+      set({ deviceSync: "done" });
+      return { ok: false, reason: "not_granted" };
+    }
+
+    // A silent failure must not turn the bar into an error message about a
+    // permission the person has already given.
+    const statusBefore = get().locationStatus;
+    const result = await get().requestGps();
+    if (!result.ok) {
+      set({ locationStatus: statusBefore, deviceSync: "done" });
+      return result;
+    }
+    const selected = selectedArea(location);
+    const searchingFromDevice = location.source === "gps";
+    const drift = selected ? metresBetween(selected, result.device) : Infinity;
+    if (!searchingFromDevice || drift < MOVED_METRES) {
+      set({ deviceSync: "done" });
+      return { ok: true, moved: false, device: result.device };
+    }
+    const saved = await get().selectArea({
+      latitude: result.device.lat,
+      longitude: result.device.lng,
+      label: result.device.label,
+      source: "gps",
+    });
+    if (!saved) {
+      set({ deviceSync: "done" });
+      return { ok: false, reason: "save_failed" };
+    }
+    set({
+      deviceSync: "done",
+      syncNote: { label: saved.label || "your current location", at: Date.now() },
+    });
+    return { ok: true, moved: true, location: saved, device: result.device };
+  },
+
+  /**
+   * Give an unnamed "around me" point its name.
+   *
+   * A fix that arrived before anything could name it leaves the screen saying
+   * "Your current location" — true, but a wasted answer when the bundled
+   * gazetteer knows the point as "Ruiru, Kiambu". This asks the list and
+   * nothing else: no permission prompt, no public geocoder, no street lookup.
+   *
+   * Only a `gps` search is named, and only while it has no name: a point
+   * someone chose keeps the words they chose, and a name that arrives after
+   * the point has moved is dropped rather than applied to the wrong place.
+   */
+  nameUnnamedDeviceSearch: async () => {
+    const before = get().location;
+    if (!before || before.source !== "gps" || before.label) return false;
+    const point = selectedArea(before);
+    if (!point) return false;
+    let label = null;
+    try {
+      const { data } = await geoAPI.nearest(point.lat, point.lng);
+      label = data?.label || null;
+    } catch {
+      return false;
+    }
+    if (!label) return false;
+    const still = get().location;
+    if (!still || still.source !== "gps" || still.label
+        || still.selected_latitude !== before.selected_latitude
+        || still.selected_longitude !== before.selected_longitude) {
+      return false;
+    }
+    const statusBefore = get().locationStatus;
+    const saved = await get().setLocation({ selected_label: label });
+    // A name is a nicety. Its failure must not turn the bar into an error.
+    if (!saved) set({ locationStatus: statusBefore });
+    return Boolean(saved);
+  },
+
+  /** idle | running | done — see `syncDeviceIfStale`. */
+  deviceSync: "idle",
+  /** The one-line "we moved you" notice the location panel can show. */
+  syncNote: null,
+  clearSyncNote: () => set({ syncNote: null }),
 
   /**
    * Ask the device where the person is — once, on request — and record it as
@@ -159,17 +306,24 @@ export const useOutsideStore = create((set, get) => ({
       label: null,
     };
     // Name the fix, best effort. A point with no name is still a point, so a
-    // geocoder that cannot be reached costs the name and nothing else — and
-    // the wait is capped, because a public geocoder must never hold up the
-    // one thing the person asked for.
+    // geocoder that cannot be reached costs the name and nothing else.
+    //
+    // The bundled gazetteer is asked FIRST because it answers from inside the
+    // app: "Ruiru, Kiambu" in milliseconds, on any connection. The street-level
+    // geocoder is then given a capped moment to improve on it, because a public
+    // service must never hold up the one thing the person asked for.
+    try {
+      const { data } = await geoAPI.nearest(latitude, longitude);
+      device.label = data?.label || null;
+    } catch { /* the street-level answer may still name it */ }
     const controller = typeof AbortController === "undefined" ? null : new AbortController();
     const giveUp = controller ? setTimeout(() => controller.abort(), GPS_NAME_TIMEOUT_MS) : null;
     try {
       const { data } = await geoAPI.reverse(
         latitude, longitude, controller ? { signal: controller.signal } : undefined,
       );
-      device.label = data?.label || null;
-    } catch { /* "Your current location" is an honest name too */ }
+      if (data?.label) device.label = data.label;
+    } catch { /* the offline name, or "Your current location", is honest too */ }
     finally { if (giveUp) clearTimeout(giveUp); }
 
     const saved = await get().setLocation({
@@ -445,12 +599,16 @@ export const useOutsideStore = create((set, get) => ({
  * "Location unavailable", which is a fact about the device rather than a
  * failure to answer.
  */
-export function locationLabel(location) {
+export function locationLabel(location, now = Date.now()) {
   if (!location) return "Location unavailable";
   if (location.label) return location.label;
   const hasPoint = location.lat != null && location.lng != null;
   switch (location.source) {
     case "gps":
+      // A fix from last month is not "current". The words are the claim.
+      return hasPoint
+        ? (locationStale(location, now) ? "Your last known location" : "Your current location")
+        : "Location unavailable";
     case "request":
       return hasPoint ? "Your current location" : "Location unavailable";
     case "manual":
@@ -502,10 +660,33 @@ export function hasUsableLocation(location) {
   return location.lat != null && location.lng != null;
 }
 
+/** Minutes since the device fix was recorded, or null when there is none. */
+export function deviceFixAgeMinutes(location, now = Date.now()) {
+  const at = parseApiDate(deviceFix(location)?.at);
+  return at ? Math.max(0, Math.round((now - at.getTime()) / 60_000)) : null;
+}
+
+/**
+ * True when a `gps` search point is old enough that calling it "where you
+ * are" would be a claim rather than a fact. Half an hour: by then a person
+ * has plausibly gone somewhere else, and the fix is no longer evidence.
+ */
+export function locationStale(location, now = Date.now()) {
+  if (!location || location.source !== "gps") return false;
+  const minutes = deviceFixAgeMinutes(location, now);
+  return minutes === null || minutes > 30;
+}
+
 /** A sentence that explains why the app thinks you are here. */
-export function locationExplain(location) {
+export function locationExplain(location, now = Date.now()) {
   switch (location?.source) {
-    case "gps": return "Using your device location.";
+    case "gps": {
+      if (!locationStale(location, now)) return "Using your device location.";
+      const ago = relativeTime(deviceFix(location)?.at);
+      return ago
+        ? `From your device ${ago} — update it to see what is around you now.`
+        : "From your device a while ago — update it to see what is around you now.";
+    }
     case "manual": return "Using the area you chose.";
     case "vendor_profile": return "Using your business address. Change it any time.";
     case "market_zone": return "Using your nearest market as a starting point.";

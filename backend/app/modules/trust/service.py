@@ -46,6 +46,7 @@ COUNTRIES = {
     "KE": {"name": "Kenya", "currency": "KES"},
     "ET": {"name": "Ethiopia", "currency": "ETB"},
     "UG": {"name": "Uganda", "currency": "UGX"},
+    "TZ": {"name": "Tanzania", "currency": "TZS"},
 }
 
 TOKEN_TTL = timedelta(hours=2)
@@ -99,7 +100,7 @@ def new_token() -> str:
 def require_country(code: str) -> str:
     code = (code or "").upper()
     if code not in COUNTRY_CODES:
-        raise TrustError("Brief works in Kenya, Ethiopia and Uganda only.", status=422)
+        raise TrustError("Brief works in Kenya, Ethiopia, Uganda and Tanzania only.", status=422)
     return code
 
 
@@ -172,7 +173,7 @@ async def my_branches(db: AsyncSession, owner: Vendor) -> list[TrustBranch]:
 #: Pick-up is always available. A rider the buyer already knows is the only other option for now.
 DELIVERY_OPTIONS = ("pickup", "known_rider")
 #: Dialling prefix used to read a local number such as 0712 345 678 for each country.
-PHONE_PREFIX = {"KE": "254", "ET": "251", "UG": "256"}
+PHONE_PREFIX = {"KE": "254", "ET": "251", "UG": "256", "TZ": "255"}
 
 
 def normalise_phone(raw: str, country: str) -> str:
@@ -359,6 +360,13 @@ async def submit_review(db: AsyncSession, reviewer: Vendor, branch_id: uuid.UUID
         BusinessReview.is_current.is_(True)))
     if existing.first() is not None:
         raise TrustError("You have already rated this branch.", status=409)
+    # One member, one opinion about a shop. The cheap review of the shop itself
+    # and this branch review are the same voice, so the second is refused.
+    from app.modules.shop_reviews.models import ShopReview
+    already = await db.execute(select(ShopReview.id).where(
+        ShopReview.shop_vendor_id == branch.vendor_id, ShopReview.reviewer_vendor_id == reviewer.id))
+    if already.first() is not None:
+        raise TrustError("You already reviewed this shop. Edit that review instead.", status=409)
 
     token_id, tier, weight = None, TIER_UNVERIFIED, WEIGHT_UNVERIFIED
     if token:
@@ -384,6 +392,7 @@ async def submit_review(db: AsyncSession, reviewer: Vendor, branch_id: uuid.UUID
     ))
     await audit(db, reviewer, "review_published", "business_review", review.id, branch.country_code,
                 {"rating": rating, "tier": tier})
+    await _refresh_shop_rating(db, branch.vendor_id)
     return review
 
 
@@ -481,6 +490,7 @@ async def customer_review(db: AsyncSession, identity: ReviewIdentity, branch_id:
         db.add(ReviewFlag(review_id=review.id, reason_key=reason, detail=FLAG_TEXT[reason], created_at=now()))
     await audit(db, None, "review_held" if reasons else "review_published", "business_review", review.id,
                 branch.country_code, {"tier": TIER_CONFIRMED, "overall": overall, "flags": reasons})
+    await _refresh_shop_rating(db, branch.vendor_id)
     return review, reasons
 
 
@@ -552,10 +562,17 @@ async def moderate_review(db: AsyncSession, staff: Vendor, review_id: uuid.UUID,
                             reason=reason.strip(), created_at=now()))
     await audit(db, staff, f"review_{action}ed", "business_review", review.id, branch.country_code,
                 {"reason_len": len(reason.strip())})
+    await _refresh_shop_rating(db, branch.vendor_id)
     return review
 
 
 # ── reputation ────────────────────────────────────────────────────────────────
+
+
+async def _refresh_shop_rating(db: AsyncSession, vendor_id) -> None:
+    """A branch review is a review of the shop, so the shop's rating moves too."""
+    from app.modules.shop_reviews import service as shop_reviews
+    await shop_reviews.refresh_rating(db, vendor_id)
 
 def reputation(reviews: list) -> dict:
     """Confidence-adjusted score from the spec, computed from the reviews given.

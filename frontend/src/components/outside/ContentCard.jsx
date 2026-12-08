@@ -1,3 +1,4 @@
+import RatingBadge from "@/components/reviews/RatingBadge";
 import { Link } from "react-router-dom";
 import {
   Bookmark, CalendarDays, Heart, HeartHandshake, MapPin, MessageSquare, Sparkles,
@@ -170,8 +171,10 @@ export default function ContentCard({ item, onReact, compact = false, className 
         {/* Attribution — content identity, so a recommendation shows its source
             and never implies a provider is verified when they are not. */}
         {item.owner?.name && (
-          <p className="text-2xs text-ink-4">
-            {item.owner.handle ? `@${item.owner.handle}` : item.owner.name}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-ink-4">
+            <span>{item.owner.handle ? `@${item.owner.handle}` : item.owner.name}</span>
+            {/* What customers said about the shop, when anyone has. */}
+            <RatingBadge avg={item.owner.rating_avg} count={item.owner.rating_count} fiveStar={item.owner.five_star} />
           </p>
         )}
 

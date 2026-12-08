@@ -54,10 +54,14 @@ export default function GlossaryButton() {
         aria-expanded={open}
         aria-controls="glossary-panel"
         onClick={() => setOpen((v) => !v)}
-        className="ds-focus inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-micro font-bold text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink-1"
+        aria-label="How Wasta works"
+        title="How Wasta works"
+        className="ds-focus inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-micro font-bold text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink-1"
       >
         <Info size={13} aria-hidden="true" />
-        How Wasta works
+        {/* The words are the first thing to go on a narrow phone: the location
+            pill beside it needs the room more than this does. */}
+        <span className="hidden sm:inline">How Wasta works</span>
       </button>
 
       {open && (

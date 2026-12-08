@@ -1,4 +1,4 @@
-"""v3.8 — MarketTrust core for Kenya, Ethiopia and Uganda.
+"""v3.8 — MarketTrust core for Kenya, Ethiopia, Uganda and Tanzania.
 
 What these prove:
 - a branch is public only after staff verification; staff cannot verify their own business;
@@ -32,14 +32,16 @@ pytestmark = pytest.mark.asyncio
 
 # ---------- the rules themselves (no database) -------------------------------------------
 
-def test_three_countries_only():
-    assert set(svc.COUNTRIES) == {"KE", "ET", "UG"}
+def test_four_countries_only():
+    assert set(svc.COUNTRIES) == {"KE", "ET", "UG", "TZ"}
+    assert svc.COUNTRIES["TZ"]["currency"] == "TZS"
     assert svc.COUNTRIES["ET"]["currency"] == "ETB"
     assert svc.COUNTRIES["UG"]["currency"] == "UGX"
     assert svc.COUNTRIES["KE"]["currency"] == "KES"
     assert svc.require_country("et") == "ET"
+    assert svc.require_country("tz") == "TZ"
     with pytest.raises(svc.TrustError):
-        svc.require_country("TZ")
+        svc.require_country("RW")
 
 
 def test_token_normalisation_and_shape():
@@ -147,15 +149,15 @@ async def test_branch_is_pending_until_staff_approve(client, ops):
     assert (await client.get(f"/api/trust/public/branches/{bid}")).status_code == 200
 
 
-async def test_each_of_the_three_countries_accepts_branches(client):
+async def test_each_of_the_four_countries_accepts_branches(client):
     _, owner, _ = await _business(client, "ctry")
-    for code in ("KE", "ET", "UG"):
+    for code in ("KE", "ET", "UG", "TZ"):
         bid = await _branch(client, owner, country=code, name=f"Shop {code} {uuid.uuid4().hex[:4]}")
         assert bid
     r = await client.post("/api/trust/branches", headers=owner, json={
-        "country": "TZ", "branch_name": "Dar shop", "address_text": "Somewhere in Dar"})
+        "country": "RW", "branch_name": "Kigali shop", "address_text": "Somewhere in Kigali"})
     assert r.status_code == 422
-    assert "Kenya, Ethiopia and Uganda" in r.json()["detail"]
+    assert "Kenya, Ethiopia, Uganda and Tanzania" in r.json()["detail"]
 
 
 async def test_duplicate_branch_name_for_one_business_is_refused(client):

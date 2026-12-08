@@ -1,3 +1,4 @@
+import RatingBadge from "@/components/reviews/RatingBadge";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, Heart, MapPin, Share2, TrendingDown } from "lucide-react";
@@ -329,6 +330,14 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
             it never competes with the price. */}
         {item.owner?.handle && (
           <span className="mt-1 block truncate font-mono text-micro text-ink-4">/p/{item.owner.handle}</span>
+        )}
+        {item.owner?.rating_count > 0 && (
+          <RatingBadge
+            avg={item.owner.rating_avg}
+            count={item.owner.rating_count}
+            fiveStar={item.owner.five_star}
+            className="mt-1"
+          />
         )}
 
         {/* ONE ACTION. It goes to the record the card is about — the listing

@@ -19,6 +19,12 @@ vi.mock("@/lib/api", () => ({
     followState: (...args) => api.followState(...args),
     follow: (...args) => api.follow(...args),
     unfollow: (...args) => api.unfollow(...args),
+    // A shop with nothing posted shows no status section at all.
+    shop: vi.fn(() => Promise.resolve({ data: { statuses: [] } })),
+  },
+  shopReviewsAPI: {
+    read: vi.fn(() => Promise.resolve({ data: null })),
+    byHandle: vi.fn(() => Promise.resolve({ data: null })),
   },
   apiError: (_error, fallback) => fallback,
 }));

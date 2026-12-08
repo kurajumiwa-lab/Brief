@@ -16,6 +16,7 @@ import { toast } from "@/components/ui/Toast";
 import { squadAPI, fileAPI, geoAPI, apiError } from "@/lib/api";
 import { num, relativeTime } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { googleMapsDirections } from "@/lib/mapsLinks";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SQUAD — Hustle League.
@@ -264,7 +265,7 @@ function Matches({ me, onChanged }) {
                 {c.approximate ? "Approximate area" : "Exact location shared with you"}
                 {!c.approximate && (
                   <a
-                    href={`https://www.openstreetmap.org/directions?to=${c.geo_lat}%2C${c.geo_lng}`}
+                    href={googleMapsDirections({ lat: c.geo_lat, lng: c.geo_lng })}
                     target="_blank"
                     rel="noreferrer"
                     className="font-semibold text-brand-600 underline underline-offset-2 dark:text-brand-400"
