@@ -1,6 +1,7 @@
 @import "./styles/tokens.css";
 @import "./styles/design-system.css";
 @import "./styles/boot-splash.css";
+@import "./styles/windows.css";
 
 @tailwind base;
 @tailwind components;

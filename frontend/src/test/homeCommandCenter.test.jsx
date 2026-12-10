@@ -10,7 +10,7 @@ vi.mock("@/lib/receiptsApi", () => ({
 }));
 
 import { marketOpportunitiesAPI } from "@/lib/api";
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import { rankFor } from "@/config/identity";
 import { REGION_BY_SLUG } from "@/config/regions";
 
@@ -46,7 +46,7 @@ function renderHome(overrides = {}) {
   });
   return render(
     <MemoryRouter>
-      <TodayView
+      <DesktopHome
         name="Ogallo"
         firstName="Ogallo"
         rank={rank}
@@ -61,18 +61,18 @@ function renderHome(overrides = {}) {
   );
 }
 
-describe("Home as a command centre", () => {
+describe("The desktop as a command centre", () => {
   it("keeps Home usable when an upstream returns HTML instead of the market feed", async () => {
     const list = vi.spyOn(marketOpportunitiesAPI, "list").mockResolvedValue({ data: "<!doctype html>" });
     try {
       renderHome();
-      // A broken upstream must not empty the page: the six shelves and the
-      // person's own records all still render.
+      // A broken upstream must not empty the page: the desktop and the
+      // person's own identity all still render.
       expect(screen.getByTestId("home-hero")).toBeInTheDocument();
-      expect(screen.getByTestId("discovery-band")).toBeInTheDocument();
+      expect(screen.getByTestId("wasta-desktop")).toBeInTheDocument();
       expect(screen.getByTestId("identity-strip")).toBeInTheDocument();
-      // Selling tools are no longer on Home at all — they live in the business
-      // workspace, so an upstream failure cannot strand them here.
+      // Selling tools are not on Home at all — they live behind the My
+      // Business window, so an upstream failure cannot strand them here.
       expect(screen.queryByRole("navigation", { name: "Business tools" })).not.toBeInTheDocument();
     } finally {
       list.mockRestore();
@@ -126,10 +126,15 @@ describe("Home as a command centre", () => {
 
   it("keeps the receipt scanner one tap away and names the wallet", () => {
     renderHome();
-    const card = screen.getByTestId("receipt-card");
-    expect(within(card).getByTestId("receipt-vouchers-ready")).toHaveTextContent("0");
-    fireEvent.click(within(card).getByTestId("receipt-card-scan"));
-    expect(screen.getByTestId("receipt-scanner")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: /wallet & shops/i })).toBeInTheDocument();
+    // One tap from the desktop to the receipt ledger, where the scanner
+    // lives — and the same window names the wallet it fills.
+    const scan = screen.getByTestId("quick-scan");
+    expect(scan).toHaveAttribute("href", "/receipts");
+    expect(scan).toHaveTextContent(/scan receipt/i);
+    fireEvent.click(scan);
+    // The wallet is a folder of the Rewards & Wallet window.
+    const rewards = screen.getByTestId("window-rewards-and-wallet");
+    expect(rewards).toHaveAttribute("href", "/apps/rewards-and-wallet");
+    expect(screen.getByTestId("live-rewards").closest("a")).toHaveAttribute("href", "/receipts#voucher-wallet");
   });
 });

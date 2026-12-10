@@ -37,6 +37,7 @@ export default function AroundYouShelf({
   happening = [],
   community = [],
   region = null,
+  eyebrow = "Shelf 04 · Local discovery",
 }) {
   const hasAnything = nearby.length || deals.length || happening.length || community.length;
   const moreHref = region ? regionPath(region) : "/regions";
@@ -56,7 +57,7 @@ export default function AroundYouShelf({
     <section aria-labelledby="around-you-heading" data-testid="around-you">
       <ShelfHeader
         id="around-you-heading"
-        eyebrow="Shelf 04 · Local discovery"
+        eyebrow={eyebrow}
         title="Around you"
         sentence={`Goods, services, people and events ${region ? `in and around ${region.hub}` : "near you"}.`}
         to={moreHref}
