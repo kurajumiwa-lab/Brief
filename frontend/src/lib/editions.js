@@ -49,7 +49,7 @@ export const PUBLICATIONS = [
   { key: "enterprise", name: "The Enterprise Journal", blurb: "Business, trade and markets.",
     photo: "commerce-goods" },
   { key: "ideas", name: "The African Essay", blurb: "Ideas, literature and opinion.",
-    photo: "people-youth" },
+    photo: "people-street" },
   { key: "experiences", name: "The Human Story", blurb: "Personal experiences and professions.",
     photo: "work-technician" },
   { key: "neighbourhoods", name: "The Local Ledger", blurb: "Neighbourhoods, traders and local news.",

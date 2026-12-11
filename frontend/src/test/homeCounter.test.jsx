@@ -8,7 +8,7 @@
  * My Business window, and that is where this spec keeps them.
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import DesktopHome from "@/components/desktop/DesktopHome";
 import AppWindowPage from "@/pages/desktop/AppWindowPage";
@@ -107,7 +107,9 @@ describe("the counters are gone from Home and the next step moved with them", ()
     expect(screen.queryByTestId("live-activity")).not.toBeInTheDocument();
     expect(screen.queryByText("Get verified")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /next step/i })).not.toBeInTheDocument();
-    // The progress that IS personal stays, as a compact summary.
+    // The progress that IS personal stays, as a compact summary on the
+    // reader's own cover.
+    fireEvent.click(screen.getByTestId("bookmark-you"));
     expect(screen.getByTestId("feed-you")).toHaveTextContent(/level 2 of 5/i);
   });
 

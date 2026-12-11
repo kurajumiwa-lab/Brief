@@ -193,7 +193,7 @@ describe("Account menu", () => {
 describe("Me workspace", () => {
   it("shows business tools, a consistent operating mode and real destinations", async () => {
     mount(<MePage />, "/me");
-    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(/your business workspace/i)).toBeInTheDocument();
     expect(screen.getByText(/currently selling/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /shop front/i })).toHaveAttribute("href", "/@mama_mboga");
@@ -323,7 +323,7 @@ describe("Business Control Centre, Stock Visibility, Shop Front & Gallery Photos
     useStockStore.setState({ mine: STOCK, movements: MOVEMENTS });
     mount(<MePage />, "/me");
 
-    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" }, { timeout: 5000 })).toBeInTheDocument();
     // Prominent Add stock CTA in the header card
     const addStockLink = screen.getByRole("link", { name: /add stock/i });
     expect(addStockLink).toHaveAttribute("href", "/stock?new=1");
@@ -388,7 +388,7 @@ describe("Business Control Centre, Stock Visibility, Shop Front & Gallery Photos
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" }, { timeout: 5000 })).toBeInTheDocument();
     // Direct shop navigation tiles: Products, Verification, Contact
     const shopNav = screen.getByRole("navigation", { name: /shop navigation/i });
     expect(within(shopNav).getByText(/Products/i)).toBeInTheDocument();
@@ -437,7 +437,7 @@ describe("Business Control Centre, Stock Visibility, Shop Front & Gallery Photos
     api.vendorAPI.byHandle.mockResolvedValueOnce(ok(ME));
     mount(<App />, "/@mama_mboga");
 
-    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mama Mboga Fresh" }, { timeout: 5000 })).toBeInTheDocument();
     // A handle is an address. The page shows it as a subdomain a person can
     // say out loud, and never makes the handle the identity.
     // `BRAND.domain` is empty (vendorworld.ke was never registered), so

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -153,8 +153,9 @@ describe("The desktop opens on discovery", () => {
 
   it("keeps community talk in the feed's one community block", () => {
     renderHome();
-    // The neighbourhood conversation has one home now: block 03 of the
-    // feed — one shelf, named and labelled, rows unchanged.
+    // The neighbourhood conversation has one home: the Community cover's
+    // stage — one shelf, rows unchanged, and the meet-nearby layer folded in.
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     const block = screen.getByTestId("feed-community");
     const shelf = within(block).getByTestId("community-shelf");
     expect(shelf).toHaveAttribute("aria-label", "Around the neighbourhood");
@@ -164,13 +165,14 @@ describe("The desktop opens on discovery", () => {
     expect(within(rows[0]).getByText("Notice")).toBeInTheDocument();
     expect(within(rows[0]).getByText("3 replies")).toBeInTheDocument();
 
-    // And the meet-nearby layer is folded into that same block — one action,
+    // And the meet-nearby layer is folded into that same stage — one action,
     // not a banner floating on its own.
     expect(within(block).getByTestId("meet-nearby")).toBeInTheDocument();
   });
 
   it("does not ship an empty community rail", () => {
     renderHome({ community: [] });
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     expect(screen.queryByTestId("community-shelf")).not.toBeInTheDocument();
   });
 
@@ -191,20 +193,60 @@ describe("The desktop opens on discovery", () => {
     const quick = screen.getByTestId("quick-access");
     const desktop = screen.getByTestId("wasta-desktop");
     const feed = screen.getByTestId("discover-feed");
-    const nearby = screen.getByTestId("feed-nearby");
-    const community = screen.getByTestId("feed-community");
 
     const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
     expect(after(hero, quick)).toBeTruthy();
     expect(after(quick, desktop)).toBeTruthy();
     expect(after(desktop, feed)).toBeTruthy();
-    expect(after(nearby, community)).toBeTruthy();
 
-    // The person's own records sit at the END of the feed, not above the
-    // marketplace — the neighbourhood first, yourself last.
-    const records = screen.getByTestId("identity-strip");
+    // The strip reads in the order the neighbourhood moves: its own cover
+    // first, the person's own cover last.
+    const strip = screen.getByRole("tablist", { name: "Discovery bookmarks" });
+    const covers = within(strip).getAllByRole("tab");
+    expect(covers[0]).toHaveAccessibleName("Near you");
+    expect(covers[covers.length - 1]).toHaveAccessibleName("You");
+    expect(after(screen.getByTestId("bookmark-community"), screen.getByTestId("bookmark-you"))).toBeTruthy();
+
+    // Picking "You" opens the person's own records — at the end of the
+    // journey, not above the neighbourhood.
+    fireEvent.click(screen.getByTestId("bookmark-you"));
     const you = screen.getByTestId("feed-you");
-    expect(after(community, you)).toBeTruthy();
-    expect(within(you).getByTestId("identity-strip")).toBe(records);
+    expect(within(you).getByTestId("identity-strip")).toBeInTheDocument();
+    expect(after(feed.querySelector("[role='tablist']"), you)).toBeTruthy();
+  });
+
+  it("carries no essay layer: no section header, no numbered blocks, no blurbs", () => {
+    renderHome();
+    // The review stroked these out — they must not come back.
+    expect(screen.queryByText(/Discover what's happening/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not another dashboard/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Around your neighbourhood/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Relevant goods, services and activities/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Opportunities around you/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Openings the neighbourhood is offering/i)).not.toBeInTheDocument();
+    // What remains is covers and labels: the strip speaks two words at most.
+    for (const cover of within(screen.getByRole("tablist")).getAllByRole("tab")) {
+      expect(cover.textContent.trim().length).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it("puts the options above the taste when a cover is picked", () => {
+    renderHome({ taskData: { days: [{ available: 2 }] } });
+    // Near you: the sub-shelf doors come before any browsing content.
+    const stage = screen.getByTestId("feed-nearby");
+    const goods = within(stage).getByRole("link", { name: "Goods" });
+    const shelf = within(stage).getByTestId("nearby-shelf");
+    expect(goods.compareDocumentPosition(shelf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Work: the two options are the stage, no scroll to reach them.
+    fireEvent.click(screen.getByTestId("bookmark-work"));
+    const work = screen.getByTestId("feed-opportunities");
+    const rows = within(work).getAllByTestId(/^feed-row-/);
+    expect(rows[0]).toHaveTextContent("Local work and tasks");
+    expect(rows[1]).toHaveTextContent("Business opportunities");
+    // And a real count is shown only when it is real.
+    expect(within(rows[0]).getByText(/2\s*open now/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("bookmark-stories"));
+    expect(within(screen.getByTestId("feed-stories")).queryByText(/0 new/)).not.toBeInTheDocument();
   });
 });
