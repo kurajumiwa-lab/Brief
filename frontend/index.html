@@ -47,6 +47,68 @@
       body {
         background-color: #0d2b24 !important;
       }
+      /* THE PRE-BOOT SCREEN. Painted from the HTML alone — no fonts, no
+         images, no requests — so a slow mobile connection shows Wasta
+         opening instead of a blank screen while the bundle downloads.
+         React empties #root when it mounts and the cold-start screen takes
+         over from there. */
+      .wasta-preboot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: #0d2b24;
+        color: #dce8e2;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .wasta-preboot-mark {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: #143c32;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .wasta-preboot-name {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .wasta-preboot-note {
+        margin: 0;
+        font-size: 12px;
+        color: #9db8ac;
+      }
+      .wasta-preboot-bar {
+        width: 120px;
+        height: 3px;
+        border-radius: 999px;
+        background: #1d4a3d;
+        overflow: hidden;
+        position: relative;
+      }
+      .wasta-preboot-bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 40%;
+        border-radius: 999px;
+        background: #e8b64c;
+        animation: wasta-preboot-slide 1.1s ease-in-out infinite;
+      }
+      @keyframes wasta-preboot-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(350%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wasta-preboot-bar::after { animation: none; width: 100%; opacity: 0.5; }
+      }
     </style>
     <!--
       Two families, not four. The seven-segment and Orbitron faces were dropped
@@ -67,7 +129,28 @@
     </noscript>
   </head>
   <body class="bg-surface-0 text-ink-2 antialiased">
-    <div id="root"></div>
+    <!--
+      Pre-boot screen: visible the moment the HTML lands, before any
+      JavaScript. The app replaces this the moment it mounts.
+    -->
+    <div id="root">
+      <div class="wasta-preboot" role="status" aria-live="polite">
+        <div class="wasta-preboot-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e8b64c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+          </svg>
+        </div>
+        <p class="wasta-preboot-name">Wasta</p>
+        <p class="wasta-preboot-note">Opening the shelf…</p>
+        <div class="wasta-preboot-bar" aria-hidden="true"></div>
+      </div>
+    </div>
+    <noscript>
+      <p style="position: fixed; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0d2b24; color: #dce8e2; font-family: system-ui, sans-serif; text-align: center;">
+        Wasta needs JavaScript to run. Please turn it on for this site and open the page again.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
