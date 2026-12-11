@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Monitor, Smartphone } from "lucide-react";
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import YouView from "@/components/you/YouView";
 import PortfolioView from "@/components/you/PortfolioView";
 import RegionsView from "@/components/regions/RegionsView";
@@ -250,7 +250,7 @@ export default function PreviewPage() {
 
       <div className={cn("mx-auto px-4 py-6", frame === "phone" ? "max-w-md" : "max-w-3xl")}>
         {screen === "today" && (
-          <TodayView
+          <DesktopHome
             name={DEMO_VENDOR.business_name}
             firstName={DEMO_VENDOR.business_name}
             rank={rank}

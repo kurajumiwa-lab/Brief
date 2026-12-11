@@ -11,7 +11,7 @@
  *   3. one receipt earns once, and a typed receipt is a record, not points;
  *   4. the merchant network is built from money actually spent.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import {
@@ -251,21 +251,22 @@ describe("the ledger screen", () => {
   });
 });
 
-describe("the home-feed card", () => {
-  it("puts the scanner in the feed and opens it from there", async () => {
-    const { default: TodayView } = await import("@/components/home/TodayView");
+describe("the home quick action", () => {
+  it("keeps the scanner one tap away from the desktop", async () => {
+    const { default: DesktopHome } = await import("@/components/desktop/DesktopHome");
     const { rankFor } = await import("@/config/identity");
     const rank = rankFor({ vendor: { business_name: "Ogallo", vendor_handle: "ogallo" }, identity: {} });
 
     render(
       <MemoryRouter>
-        <TodayView name="Ogallo" rank={rank} region={null} />
+        <DesktopHome name="Ogallo" rank={rank} region={null} />
       </MemoryRouter>,
     );
 
-    const card = await screen.findByTestId("receipt-card");
-    expect(within(card).getByRole("heading", { name: /receipt rewards/i })).toBeInTheDocument();
-    fireEvent.click(within(card).getByTestId("receipt-card-scan"));
-    expect(await screen.findByTestId("receipt-scanner")).toBeInTheDocument();
+    // The desktop's quick-access row is the shortest path to a scan: one tap
+    // from Home, landing on the receipt ledger where the scanner lives.
+    const scan = await screen.findByTestId("quick-scan");
+    expect(scan).toHaveAttribute("href", "/receipts");
+    expect(scan).toHaveTextContent(/scan receipt/i);
   });
 });

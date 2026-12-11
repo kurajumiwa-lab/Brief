@@ -9,9 +9,10 @@ vi.mock("@/lib/receiptsApi", () => ({
   },
 }));
 
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import { useOutsideStore } from "@/stores/outsideStore";
 import { REGION_BY_SLUG } from "@/config/regions";
+import { windowBySlug } from "@/config/windows";
 
 const region = REGION_BY_SLUG.nyanza;
 
@@ -53,7 +54,7 @@ beforeEach(() => {
 function renderHome(overrides = {}) {
   return render(
     <MemoryRouter>
-      <TodayView
+      <DesktopHome
         name="Amina"
         firstName="Amina"
         region={region}
@@ -66,7 +67,7 @@ function renderHome(overrides = {}) {
   );
 }
 
-describe("Home opens on discovery", () => {
+describe("The desktop opens on discovery", () => {
   it("leads with the greeting and keeps inbox shortcuts in the global header", () => {
     renderHome({ attention: { chats: 1, notifications: 2, waiting: 0 } });
     expect(screen.getByRole("heading", { name: /Amina/ })).toBeInTheDocument();
@@ -112,22 +113,28 @@ describe("Home opens on discovery", () => {
     expect(fields[0]).toHaveAttribute("aria-label", "Search everything");
   });
 
-  it("offers the five marketplace categories as doors, not as a list of types", () => {
+  it("opens the marketplace categories through the one Marketplace window", () => {
     renderHome();
-    const band = within(screen.getByTestId("discovery-band"));
+    // The five category doors exist — in the Marketplace window, not as a
+    // second set of chips on Home. One map, one place.
+    const market = windowBySlug("marketplace");
     const doors = [
-      ["/regions", "All"],
+      ["/regions", "All categories"],
       ["/regions?kind=listing", "Goods"],
       ["/regions?kind=service", "Services"],
       ["/regions?kind=rental", "Rentals"],
-      ["/regions?kind=event", "Events"],
+      ["/events", "Events"],
     ];
-    for (const [href, label] of doors) {
-      const link = band.getByRole("link", { name: new RegExp(`^${label}`, "i") });
-      expect(link.getAttribute("href")).toBe(href);
+    for (const [href, title] of doors) {
+      const folder = market.shelves.find((shelf) => shelf.title === title);
+      expect(folder, `Marketplace is missing ${title}`).toBeTruthy();
+      expect(folder.to).toBe(href);
     }
-    // Two columns on a phone: a single column of five tiles is a scroll.
-    expect(band.getByTestId("explore-categories").className).toMatch(/grid-cols-2/);
+    // And Home carries the window once, as a tile, with no category chips
+    // competing with it.
+    expect(screen.getAllByTestId("window-marketplace")).toHaveLength(1);
+    expect(screen.queryByTestId("discovery-band")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("explore-categories")).not.toBeInTheDocument();
   });
 
   it("shows the nearby listings on the standard card", () => {
@@ -146,10 +153,9 @@ describe("Home opens on discovery", () => {
 
   it("keeps community activity inside one local shelf, not a fifth section", () => {
     renderHome();
-    // The third review merged nearby trade, deals, rounds and community into
-    // ONE "Around you" shelf: four headings in a row is four sections
-    // competing. Community keeps its own rows and its own label, under the
-    // shelf's single heading.
+    // Nearby trade, deals, rounds and community live in ONE "Around you"
+    // shelf: four headings in a row is four sections competing. Community
+    // keeps its own rows and its own label, under the shelf's one heading.
     const shelf = screen.getByTestId("around-you");
     expect(within(shelf).getByRole("heading", { name: /^Around you$/i, level: 2 })).toBeInTheDocument();
     expect(within(shelf).getByRole("heading", { name: /From the neighbourhood/i, level: 3 })).toBeInTheDocument();
@@ -168,24 +174,32 @@ describe("Home opens on discovery", () => {
   it("carries no promotional banner and no second map door", () => {
     renderHome();
     // A marketplace page must not open with a marketing plate competing with
-    // the listings, and the map lives next to the results it maps.
+    // the listings, and the map lives in the Around You window, beside the
+    // places it maps — not as a second door on Home.
     expect(screen.queryByText(/See what is trading in the city today/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("map-discovery")).not.toBeInTheDocument();
+    const aroundYou = windowBySlug("around-you");
+    expect(aroundYou.shelves.some((shelf) => shelf.to === "/map")).toBe(true);
   });
 
-  it("orders the page: hero, categories, nearby, then activity, then the records", () => {
+  it("orders the page: hero, quick access, windows, live activity, nearby, then the records", () => {
     renderHome();
     const hero = screen.getByTestId("location-indicator");
-    const band = screen.getByTestId("discovery-band");
+    const quick = screen.getByTestId("quick-access");
+    const desktop = screen.getByTestId("wasta-desktop");
+    const live = screen.getByTestId("live-activity");
     const nearby = screen.getByTestId("nearby-shelf");
     const community = screen.getByTestId("community-shelf");
 
-    expect(hero.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(band.compareDocumentPosition(nearby) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(nearby.compareDocumentPosition(community) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after(hero, quick)).toBeTruthy();
+    expect(after(quick, desktop)).toBeTruthy();
+    expect(after(desktop, live)).toBeTruthy();
+    expect(after(live, nearby)).toBeTruthy();
+    expect(after(nearby, community)).toBeTruthy();
 
     // The person's own records sit BELOW the marketplace, not above it.
     const records = screen.getByTestId("identity-strip");
-    expect(community.compareDocumentPosition(records) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(after(community, records)).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import TradePassModal from "@/components/inbox/TradePassModal";
 import { useAuthStore } from "@/stores/authStore";
 import { useIdentityStore } from "@/stores/identityStore";
@@ -221,7 +221,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <TodayView
+      <DesktopHome
       identity={identity}
       name={name}
       firstName={firstName}

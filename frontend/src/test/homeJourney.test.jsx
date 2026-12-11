@@ -1,30 +1,24 @@
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import WorkspaceView from "@/components/workspace/WorkspaceView";
 import { GLOSSARY } from "@/components/home/GlossaryButton";
+import { WINDOWS, QUICK_ACTIONS } from "@/config/windows";
 import { rankFor } from "@/config/identity";
 
 /**
- * THE THIRD HOME REVIEW, ASSERTED.
+ * THE DIGITAL DESKTOP, ASSERTED.
  *
- * "Don't make Wasta smaller. Make it more organised." The structure is the
- * product decision here, so the structure is what is tested: the six shelves,
- * in order, once each, with one category navigation and one "See all" shape.
+ * "Don't make Wasta smaller. Make it more organised" — and the desktop review
+ * after it: "the eight windows should feel like opening applications on a
+ * computer, not browsing eight ordinary website cards." Structure is the
+ * product decision here, so structure is what is tested: the desktop, in
+ * order, with the windows as the one map and every control a real link.
  */
 
-vi.mock("@/components/receipts/ReceiptScanCard", () => ({
-  default: () => <div data-testid="receipt-card" />,
-}));
 vi.mock("@/components/home/WeekBand", () => ({
   default: () => <div data-testid="week-band" />,
-}));
-vi.mock("@/components/home/CounterShelf", () => ({
-  default: () => <div data-testid="counter-shelf" />,
-}));
-vi.mock("@/components/home/MarketBriefing", () => ({
-  default: () => <div data-testid="market-briefing" />,
 }));
 vi.mock("@/components/home/IdentityStrip", () => ({
   default: () => <div data-testid="identity-strip" />,
@@ -57,7 +51,7 @@ function renderHome(overrides = {}) {
   });
   return render(
     <MemoryRouter>
-      <TodayView
+      <DesktopHome
         accountId={7}
         name="Amina"
         firstName="Amina"
@@ -76,35 +70,52 @@ function renderHome(overrides = {}) {
 
 const order = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
 
-describe("Home is six shelves in one journey", () => {
-  it("runs search → categories → around you → meet nearby → editions", () => {
+describe("Home is a digital desktop, not a scroll of shelves", () => {
+  it("runs greeting → quick access → the desktop → live activity → around you → meet nearby", () => {
     renderHome();
     const hero = screen.getByTestId("home-hero");
-    const categories = screen.getByTestId("discovery-band");
+    const quick = screen.getByTestId("quick-access");
+    const desktop = screen.getByTestId("wasta-desktop");
+    const live = screen.getByTestId("live-activity");
     const around = screen.getByTestId("around-you");
     const meet = screen.getByTestId("meet-nearby");
-    const editions = screen.getByTestId("wasta-editions");
 
-    expect(order(hero, categories)).toBeTruthy();
-    expect(order(categories, around)).toBeTruthy();
+    expect(order(hero, quick)).toBeTruthy();
+    expect(order(quick, desktop)).toBeTruthy();
+    expect(order(desktop, live)).toBeTruthy();
+    expect(order(live, around)).toBeTruthy();
     expect(order(around, meet)).toBeTruthy();
-    expect(order(meet, editions)).toBeTruthy();
   });
 
-  it("keeps ONE category navigation: no chips above the grid of the same words", () => {
+  it("puts the eight windows on the desktop exactly once each, as application icons", () => {
     renderHome();
-    const categories = screen.getByTestId("discovery-band");
-    const labels = ["Goods", "Services", "Rentals", "Events"];
-    for (const label of labels) {
-      expect(within(categories).getAllByRole("link", { name: new RegExp(`^${label}\\b`) })).toHaveLength(1);
-      // ...and nowhere else on Home.
-      expect(within(screen.getByTestId("home-hero")).queryByText(label)).not.toBeInTheDocument();
+    const desktop = screen.getByTestId("wasta-desktop");
+    for (const win of WINDOWS) {
+      const tile = within(desktop).getByTestId(`window-${win.slug}`);
+      // A window opens the application, not some intermediate browse page.
+      expect(tile).toHaveAttribute("href", `/apps/${win.slug}`);
+      expect(within(tile).getByText(win.title)).toBeInTheDocument();
+      // The icon is the window's own gradient badge — an image a person can
+      // recognise before they read the label.
+      expect(tile.querySelector("svg")).toBeTruthy();
+    }
+    expect(within(desktop).getAllByTestId(/^window-/)).toHaveLength(8);
+  });
+
+  it("keeps ONE map: the windows on the desktop are the only navigation of their kind", () => {
+    renderHome();
+    // No category chips, no second grid, no marketing deck: the eight windows
+    // answer "where do I go?" and nothing else on Home competes with them.
+    expect(screen.queryByTestId("discovery-band")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Marketing decks" })).not.toBeInTheDocument();
+    for (const win of WINDOWS) {
+      expect(screen.getAllByTestId(`window-${win.slug}`)).toHaveLength(1);
     }
   });
 
   it("names every shelf with the same heading shape: title left, See all right", () => {
     renderHome();
-    for (const id of ["discovery-heading", "around-you-heading"]) {
+    for (const id of ["desktop-heading", "around-you-heading"]) {
       const heading = document.getElementById(id);
       expect(heading.tagName).toBe("H2");
     }
@@ -149,6 +160,29 @@ describe("Home is six shelves in one journey", () => {
     expect(within(meet).getByText("Meetups")).toBeInTheDocument();
     // Privacy is explained, in a sentence, not a second paragraph.
     expect(within(meet).getByText(/approximate area until you both agree/i)).toBeInTheDocument();
+  });
+
+  it("offers quick access as six real links, one row, no menus", () => {
+    renderHome();
+    const quick = screen.getByTestId("quick-access");
+    const links = within(quick).getAllByRole("link");
+    expect(links).toHaveLength(6);
+    QUICK_ACTIONS.forEach((action, index) => {
+      expect(links[index]).toHaveAttribute("href", action.to);
+      expect(within(links[index]).getByText(action.label)).toBeInTheDocument();
+    });
+  });
+
+  it("shows live activity as honest counts linking to the rooms that own them", () => {
+    renderHome();
+    const live = screen.getByTestId("live-activity");
+    // Real data in, real numbers out — nothing invented.
+    expect(within(live).getByTestId("live-nearby")).toHaveTextContent("1");
+    expect(within(live).getByTestId("live-nearby")).toHaveTextContent("Maize flour 2kg");
+    expect(within(live).getByTestId("live-nearby").closest("a")).toHaveAttribute("href", "/nearby");
+    expect(within(live).getByTestId("live-chats").closest("a")).toHaveAttribute("href", "/inbox");
+    expect(within(live).getByTestId("live-work").closest("a")).toHaveAttribute("href", "/tasks");
+    expect(within(live).getByTestId("live-deals").closest("a")).toHaveAttribute("href", "/offers");
   });
 
   it("keeps the glossary behind an info control, never as a section", () => {
@@ -202,5 +236,15 @@ describe("The business workspace is a separate room", () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId("workspace-money-note")).toHaveTextContent(/holds no money/i);
+  });
+
+  it("keeps the management destinations reachable through the My Business window", () => {
+    // The window registry is the map; the tools the old Home carried must be
+    // behind the window that answers "how is my business doing?".
+    const business = WINDOWS.find((win) => win.slug === "my-business");
+    const targets = business.shelves.map((shelf) => shelf.to);
+    for (const to of ["/workspace", "/stock", "/orders", "/orders/records", "/payments"]) {
+      expect(targets, `My Business is missing ${to}`).toContain(to);
+    }
   });
 });

@@ -9,7 +9,7 @@ vi.mock("@/lib/receiptsApi", () => ({
   },
 }));
 
-import TodayView from "@/components/home/TodayView";
+import DesktopHome from "@/components/desktop/DesktopHome";
 import NearbyShelf from "@/components/home/NearbyShelf";
 import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import { rankFor } from "@/config/identity";
@@ -105,7 +105,7 @@ describe("Home step 7 — featured deals", () => {
   });
 });
 
-describe("Home steps 6, 7 and 8 in sequence", () => {
+describe("The desktop home puts nearby trade, deals and rounds in one journey", () => {
   function renderHome() {
     const rank = rankFor({
       vendor: { business_name: "Ogallo", vendor_handle: "ogallo", movements_completed: 1 },
@@ -113,7 +113,7 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
     });
     return render(
       <MemoryRouter>
-        <TodayView
+        <DesktopHome
           name="Ogallo"
           firstName="Ogallo"
           rank={rank}
@@ -131,16 +131,18 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
     );
   }
 
-  it("moves selling and management tools off Home and into the workspace", () => {
+  it("moves selling and management tools off the tiles and into the windows", () => {
     renderHome();
-    // The third review separates discovery from management: a shopper should
-    // not walk past the stockroom. None of the three may sit on Home...
-    expect(screen.queryByRole("navigation", { name: "Quick actions" })).not.toBeInTheDocument();
+    // Discovery is the desktop; management is behind the My Business window.
+    // None of the old management blocks may sit on Home...
     expect(screen.queryByRole("navigation", { name: "Business tools" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Marketing decks" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Today’s briefing" })).not.toBeInTheDocument();
-    // ...but editorial discovery is still on Home, as shelf 06.
-    expect(screen.getByTestId("wasta-editions")).toBeInTheDocument();
+    // ...and the window that carries them is one tap away.
+    const business = screen.getByTestId("window-my-business");
+    expect(business).toHaveAttribute("href", "/apps/my-business");
+    // Editorial discovery has its own window now, not a shelf.
+    expect(screen.getByTestId("window-wasta-editions")).toHaveAttribute("href", "/apps/wasta-editions");
   });
 
   it("puts nearby trade, then deals, then dated rounds in that order", () => {
@@ -149,7 +151,7 @@ describe("Home steps 6, 7 and 8 in sequence", () => {
     const dealsRail = screen.getByTestId("deals-shelf");
     const happening = screen.getByTestId("happening-shelf");
 
-    // The brief numbers these 6, 7, 8. Document order is the promise.
+    // Document order is the promise, and the desktop keeps it.
     expect(nearby.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(dealsRail.compareDocumentPosition(happening) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

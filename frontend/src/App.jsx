@@ -64,6 +64,7 @@ function InboxPageMail() {
 }
 
 const TodayPage = lazy(() => import("@/pages/home/TodayPage"));
+const AppWindowPage = lazy(() => import("@/pages/desktop/AppWindowPage"));
 // Public storefront rendering and the owner editor are substantial, unrelated
 // route surfaces. Keep them out of the initial app entry and load on navigation.
 const PublicPage = lazy(() => import("@/pages/page/PublicPage"));
@@ -463,6 +464,10 @@ function AppRoutes() {
           {/* ── The five destinations ─────────────────────────────────── */}
           <Route path="/" element={<TodayPage />} />
           <Route path="/home" element={<TodayPage />} />
+          {/* The digital desktop: every major area is a window at /apps/:slug.
+              /apps alone is not a place, so it returns to the desktop. */}
+          <Route path="/apps" element={<Navigate to="/" replace />} />
+          <Route path="/apps/:slug" element={<AppWindowPage />} />
           <Route path="/regions" element={<RegionsPage />} />
           <Route path="/market-opportunities" element={<MarketOpportunitiesPage />} />
           <Route path="/connections/chatgpt" element={<ChatGPTConsent />} />

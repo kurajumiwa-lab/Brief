@@ -7,6 +7,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { useVendorStore } from "@/stores/vendorStore";
 import { LogoMark } from "./Logo";
+import { WindowsGrid } from "@/components/desktop/WindowsNav";
 import { SECTION_GROUPS, isDrawerActive } from "@/config/navigation";
 import { reachability, REACHABILITY } from "@/lib/reachability";
 import { VENDOR_ROLES } from "@/config/constants";
@@ -304,6 +305,10 @@ export function SidebarContent({ onNavigate }) {
       <IdentityCard onNavigate={onNavigate} />
 
       <nav id="secondary-sections" className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Workspace">
+        {/* The digital desktop, one tap from anywhere: the same eight windows
+            Home shows, in the same order, from the same registry. */}
+        <WindowsGrid onNavigate={onNavigate} />
+
         {SECTION_GROUPS.map((group) => (
           <section key={group.title}>
             <h2 className="px-3 pb-1 pt-4 text-micro font-bold uppercase tracking-[0.12em] text-ink-4">
