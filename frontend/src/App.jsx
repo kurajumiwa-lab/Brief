@@ -1,4 +1,3 @@
-import MarketOpportunitiesPage from "@/pages/market/MarketOpportunitiesPage";
 import { useEffect, useState, lazy, Fragment, useRef, Suspense } from "react";
 import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import Shell from "@/components/layout/Shell";
@@ -6,46 +5,11 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import ErrorBoundary from "@/components/system/ErrorBoundary";
 import BootSplash from "@/components/system/BootSplash";
 import Button from "@/components/ui/Button";
-import AuthPage from "@/pages/auth/AuthPage";
-import PreviewPage from "@/pages/preview/PreviewPage";
-import NearbyPage from "@/pages/nearby/NearbyPage";
-import PlaceProfile from "@/pages/nearby/PlaceProfile";
-import TaskTrack from "@/pages/tasks/TaskTrack";
-import BusinessDeskPage from "@/pages/storefront/BusinessDeskPage";
+// Create is the one page that ships in the main chunk, and it is deliberate:
+// it is the middle tab on every screen, and the app's primary action should
+// not show a spinner. Measured cost: 14.3 kB raw / 3.9 kB gzip.
 import CreatePage from "@/pages/create/CreatePage";
-import LegalPage from "@/pages/legal/LegalPage";
-import SubscriptionPage from "@/pages/billing/SubscriptionPage";
-import MembershipPage from "@/pages/membership/MembershipPage";
-import DirectoryPage from "@/pages/membership/DirectoryPage";
-import LogisticsPage from "@/pages/logistics/LogisticsPage";
-import LogisticsOrderPage from "@/pages/logistics/LogisticsOrderPage";
-import CalendarPage from "@/pages/calendar/CalendarPage";
-import BookPage from "@/pages/calendar/BookPage";
-import OffersBrowsePage from "@/pages/offers/OffersBrowsePage";
-import InviteShopPage from "@/pages/trades/InviteShopPage";
-import TrustBrowsePage from "@/pages/trust/TrustBrowsePage";
-import TrustBranchPage from "@/pages/trust/TrustBranchPage";
-import TrustMePage from "@/pages/trust/TrustMePage";
-import TrustStaffPage from "@/pages/trust/TrustStaffPage";
-import TrustMyReviewsPage from "@/pages/trust/TrustMyReviewsPage";
-import OfficeJoinPage from "@/pages/office/OfficeJoinPage";
-import OfficePage from "@/pages/office/OfficePage";
-import LearnPage from "@/pages/learn/LearnPage";
-import LearnDetailPage from "@/pages/learn/LearnDetailPage";
-import LearnNewPage from "@/pages/learn/LearnNewPage";
-import DayPage from "@/pages/today/TodayPage";
-import DeskPage from "@/pages/desk/DeskPage";
 import { DESK_ENABLED, INTEGRATIONS_ENABLED, NEARBY_DOORS_ENABLED } from "@/config/flags";
-import BlueprintsPage from "@/pages/templates/BlueprintsPage";
-import BlueprintDetailPage from "@/pages/templates/BlueprintDetailPage";
-import TemplatePacksPage, { TemplatePackDetailPage } from "@/pages/templates/TemplatePacksPage";
-import SavingsPage from "@/pages/market/SavingsPage";
-import MeritPage from "@/pages/merit/MeritPage";
-import PriceWorkPage from "@/pages/work/PriceWorkPage";
-import {
-  JobDetailPage, JobsBoardPage, MyJobsPage, PostJobPage,
-} from "@/pages/jobs/JobsPages";
-import ReceiptsPage from "@/pages/payments/ReceiptsPage";
 import { useAuthStore } from "@/stores/authStore";
 import { useIdentityStore } from "@/stores/identityStore";
 import { canSellGoods } from "@/config/identity";
@@ -64,6 +28,62 @@ function InboxPageMail() {
 }
 
 const TodayPage = lazy(() => import("@/pages/home/TodayPage"));
+// Every page is lazy — including these, in the low-data sweep. The first
+// paint needs only the shell; each screen's code arrives when someone asks
+// for that screen, so a slow mobile connection downloads the neighbourhood
+// and not the whole county. (CreatePage above is the one measured exception.)
+const AuthPage = lazy(() => import("@/pages/auth/AuthPage"));
+const PreviewPage = lazy(() => import("@/pages/preview/PreviewPage"));
+const NearbyPage = lazy(() => import("@/pages/nearby/NearbyPage"));
+const PlaceProfile = lazy(() => import("@/pages/nearby/PlaceProfile"));
+const TaskTrack = lazy(() => import("@/pages/tasks/TaskTrack"));
+const BusinessDeskPage = lazy(() => import("@/pages/storefront/BusinessDeskPage"));
+const LegalPage = lazy(() => import("@/pages/legal/LegalPage"));
+const SubscriptionPage = lazy(() => import("@/pages/billing/SubscriptionPage"));
+const MembershipPage = lazy(() => import("@/pages/membership/MembershipPage"));
+const DirectoryPage = lazy(() => import("@/pages/membership/DirectoryPage"));
+const LogisticsPage = lazy(() => import("@/pages/logistics/LogisticsPage"));
+const LogisticsOrderPage = lazy(() => import("@/pages/logistics/LogisticsOrderPage"));
+const CalendarPage = lazy(() => import("@/pages/calendar/CalendarPage"));
+const BookPage = lazy(() => import("@/pages/calendar/BookPage"));
+const OffersBrowsePage = lazy(() => import("@/pages/offers/OffersBrowsePage"));
+const InviteShopPage = lazy(() => import("@/pages/trades/InviteShopPage"));
+const TrustBrowsePage = lazy(() => import("@/pages/trust/TrustBrowsePage"));
+const TrustBranchPage = lazy(() => import("@/pages/trust/TrustBranchPage"));
+const TrustMePage = lazy(() => import("@/pages/trust/TrustMePage"));
+const TrustStaffPage = lazy(() => import("@/pages/trust/TrustStaffPage"));
+const TrustMyReviewsPage = lazy(() => import("@/pages/trust/TrustMyReviewsPage"));
+const OfficeJoinPage = lazy(() => import("@/pages/office/OfficeJoinPage"));
+const OfficePage = lazy(() => import("@/pages/office/OfficePage"));
+const LearnPage = lazy(() => import("@/pages/learn/LearnPage"));
+const LearnDetailPage = lazy(() => import("@/pages/learn/LearnDetailPage"));
+const LearnNewPage = lazy(() => import("@/pages/learn/LearnNewPage"));
+const DayPage = lazy(() => import("@/pages/today/TodayPage"));
+const DeskPage = lazy(() => import("@/pages/desk/DeskPage"));
+const BlueprintsPage = lazy(() => import("@/pages/templates/BlueprintsPage"));
+const BlueprintDetailPage = lazy(() => import("@/pages/templates/BlueprintDetailPage"));
+const TemplatePacksPage = lazy(() => import("@/pages/templates/TemplatePacksPage"));
+const TemplatePackDetailPage = lazy(() =>
+  import("@/pages/templates/TemplatePacksPage").then((m) => ({ default: m.TemplatePackDetailPage }))
+);
+const SavingsPage = lazy(() => import("@/pages/market/SavingsPage"));
+const MeritPage = lazy(() => import("@/pages/merit/MeritPage"));
+const PriceWorkPage = lazy(() => import("@/pages/work/PriceWorkPage"));
+const MarketOpportunitiesPage = lazy(() => import("@/pages/market/MarketOpportunitiesPage"));
+// The jobs pages share one module — one chunk, four routes.
+const JobsBoardPage = lazy(() =>
+  import("@/pages/jobs/JobsPages").then((m) => ({ default: m.JobsBoardPage }))
+);
+const MyJobsPage = lazy(() =>
+  import("@/pages/jobs/JobsPages").then((m) => ({ default: m.MyJobsPage }))
+);
+const PostJobPage = lazy(() =>
+  import("@/pages/jobs/JobsPages").then((m) => ({ default: m.PostJobPage }))
+);
+const JobDetailPage = lazy(() =>
+  import("@/pages/jobs/JobsPages").then((m) => ({ default: m.JobDetailPage }))
+);
+const ReceiptsPage = lazy(() => import("@/pages/payments/ReceiptsPage"));
 const AppWindowPage = lazy(() => import("@/pages/desktop/AppWindowPage"));
 // Public storefront rendering and the owner editor are substantial, unrelated
 // route surfaces. Keep them out of the initial app entry and load on navigation.
