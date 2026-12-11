@@ -18,6 +18,7 @@ from app.modules.editions.models import (
     MAX_SLIDES,
     MEDIA_KINDS,
     MIN_SLIDES,
+    SECTIONS,
     SLIDE_KINDS,
 )
 
@@ -124,6 +125,9 @@ class EditionIn(Body):
     summary: str = Field(default="", max_length=400)
     cover_url: str | None = Field(default=None, max_length=500)
     cover_tone: Literal[COVER_TONES] = "forest"
+    # The editorial desk this story joins, when it joins one. Choosing one is
+    # how a story finds its readers under a publication identity.
+    section: Literal[SECTIONS] | None = None
     destination_url: str | None = Field(default=None, max_length=500)
     slides: list[SlideIn] = Field(min_length=MIN_SLIDES, max_length=MAX_SLIDES)
     publish: bool = False
@@ -152,6 +156,7 @@ class EditionPatch(Body):
     summary: str | None = Field(default=None, max_length=400)
     cover_url: str | None = Field(default=None, max_length=500)
     cover_tone: Literal[COVER_TONES] | None = None
+    section: Literal[SECTIONS] | None = None
     destination_url: str | None = Field(default=None, max_length=500)
     slides: list[SlideIn] | None = Field(default=None, min_length=MIN_SLIDES, max_length=MAX_SLIDES)
 

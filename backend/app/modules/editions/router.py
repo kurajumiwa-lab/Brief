@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.vendor import Vendor
 from app.modules.editions import service, subjects, templates
-from app.modules.editions.models import SUBJECT_KINDS
+from app.modules.editions.models import SECTIONS, SUBJECT_KINDS
 from app.modules.editions.schemas import AttachmentIn, EditionIn, EditionPatch
 from app.platform.security import oauth2_scheme_optional, vendor_id_from_token
 from app.routes.auth import get_current_vendor
@@ -75,15 +75,19 @@ async def discover(
     db: Db,
     who: Viewer,
     category: Annotated[str | None, Query(max_length=24)] = None,
+    section: Annotated[str | None, Query(max_length=24)] = None,
     q: Search = "",
     publisher: Annotated[str, Query(max_length=100)] = "",
     offset: Offset = 0,
     limit: Limit = 24,
 ):
-    """The public editorial feed: cover, publisher, category."""
+    """The public editorial feed: cover, publisher, category, section."""
     if category and category not in SUBJECT_KINDS:
         raise HTTPException(422, "Choose a category that exists")
-    return await service.feed(db, who, category=category, q=q.strip(), publisher=publisher,
+    if section and section not in SECTIONS:
+        raise HTTPException(422, "Choose a section that exists")
+    return await service.feed(db, who, category=category, section=section,
+                              q=q.strip(), publisher=publisher,
                               offset=offset, limit=limit)
 
 

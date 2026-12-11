@@ -153,7 +153,11 @@ describe("the edition viewer", () => {
     wrap(<EditionViewer edition={closed} />);
     for (let i = 0; i < 3; i++) fireEvent.click(next());
     expect(screen.getByRole("status")).toHaveTextContent("This event has closed.");
-    expect(screen.queryByRole("link")).toBeNull();
+    // No dead button: the only link left is the disclosure label, which
+    // always leads somewhere real — the editorial & sponsorship policy.
+    for (const link of screen.getAllByRole("link")) {
+      expect(link).toHaveAttribute("href", "/editions/policies");
+    }
   });
 
   it("opens a sponsor's destination in a new tab and leaves on Escape", () => {

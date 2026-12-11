@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pencil, Share2, X } from "lucide-react";
 import SlideView from "@/components/editions/SlideView";
-import { themeFor } from "@/lib/editions";
+import { disclosureFor, themeFor } from "@/lib/editions";
 
 /**
  * THE IMMERSIVE VIEWER.
@@ -118,7 +118,15 @@ export default function EditionViewer({ edition, onClose, onTap, onShare, editTo
       </div>
 
       <div className="z-20 flex items-center justify-between gap-2 px-3 py-2">
-        <p className={`truncate text-xs font-semibold ${theme.muted}`}>{edition.publisher?.name}</p>
+        <p className={`flex min-w-0 items-center gap-2 truncate text-xs font-semibold ${theme.muted}`}>
+          <span className="truncate">{edition.publisher?.name}</span>
+          <Link
+            to="/editions/policies"
+            className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold uppercase tracking-[0.1em] ${theme.chip}`}
+          >
+            {disclosureFor(edition).label}
+          </Link>
+        </p>
         <div className="flex items-center gap-1">
           {editTo && (
             <Link to={editTo} aria-label="Edit this edition" className={iconButton}>

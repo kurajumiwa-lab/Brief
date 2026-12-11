@@ -434,3 +434,43 @@ async def test_a_slide_can_carry_audio_and_video_and_nothing_else(client):
     assert (await client.post(ROOT, headers=author, json=media_slide("javascript:alert(1)", "audio"))).status_code == 422
     # A publisher may host a file on their own https site; that is their choice to make.
     assert (await client.post(ROOT, headers=author, json=media_slide("https://cdn.example/x.mp3", "audio"))).status_code == 201
+
+
+async def test_a_story_joins_an_editorial_desk_and_the_feed_reads_by_desk(client):
+    """The section is the desk a story publishes under — and it is a real
+    filter, the one the African Stories Network destination is built on."""
+    _, _, author = await _register(client, "desk_writer")
+    filed = await publish(client, author, deck(title="Traders at the border") |
+                          {"template": "story", "section": "enterprise"})
+    aside = await publish(client, author, deck(title="A poem for the rains") |
+                          {"template": "story", "section": "ideas"})
+
+    assert filed["section"] == "enterprise" and aside["section"] == "ideas"
+
+    desk = await feed_slugs(client, section="enterprise")
+    assert filed["slug"] in desk and aside["slug"] not in desk
+
+    # A story need not join a desk at all — and the unfiltered feed holds it.
+    loose = await publish(client, author, deck(title="No desk for this one") | {"template": "story"})
+    assert loose["section"] is None
+    assert loose["slug"] in await feed_slugs(client)
+
+
+async def test_the_desks_are_a_closed_list(client):
+    _, _, author = await _register(client, "desk_rules")
+    assert (await client.post(ROOT, headers=author,
+                              json=deck() | {"template": "story", "section": "sports"})).status_code == 422
+    assert (await client.get(ROOT, params={"section": "sports"})).status_code == 422
+
+
+async def test_a_desk_can_be_joined_changed_and_left(client):
+    _, _, author = await _register(client, "desk_moves")
+    edition = await publish(client, author, deck(title="Moving between desks") |
+                            {"template": "story", "section": "experiences"})
+
+    moved = await client.patch(f"{ROOT}/{edition['id']}", headers=author,
+                               json={"section": "neighbourhoods"})
+    assert moved.status_code == 200 and moved.json()["section"] == "neighbourhoods"
+
+    left = await client.patch(f"{ROOT}/{edition['id']}", headers=author, json={"section": None})
+    assert left.status_code == 200 and left.json()["section"] is None

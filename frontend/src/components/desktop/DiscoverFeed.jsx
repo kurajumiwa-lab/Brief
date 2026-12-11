@@ -249,7 +249,7 @@ export default function DiscoverFeed({
         n="04"
         testId="feed-stories"
         title="Stories and local highlights"
-        blurb="Interesting businesses, neighbourhood stories and useful discoveries."
+        blurb="Interesting businesses, neighbourhood stories and useful discoveries — from Wasta Editions, the African Stories Network."
         action={{ label: "Read more", to: "/editions" }}
       >
         <FeatureMedia

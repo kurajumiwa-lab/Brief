@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import EditionViewer from "@/components/editions/EditionViewer";
 import EditionCover from "@/components/editions/EditionCover";
@@ -13,8 +14,8 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/Toast";
 import { apiError, editionsAPI } from "@/lib/api";
 import {
-  blankSlide, blankSlides, CATEGORY_BY_KEY, categoryLabel, SLIDE_KINDS, slideIsEmpty,
-  themeFor, TONE_KEYS, wireSlides,
+  blankSlide, blankSlides, CATEGORY_BY_KEY, categoryLabel, PUBLICATIONS, SLIDE_KINDS,
+  slideIsEmpty, themeFor, TONE_KEYS, wireSlides,
 } from "@/lib/editions";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -69,6 +70,7 @@ export default function EditionComposerPage() {
   const [summary, setSummary] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
   const [tone, setTone] = useState("forest");
+  const [section, setSection] = useState("");
   const [slides, setSlides] = useState([]);
   const [step, setStep] = useState("template");
   const [error, setError] = useState("");
@@ -113,6 +115,7 @@ export default function EditionComposerPage() {
         setSummary(data.summary || "");
         setCoverUrl(data.cover_url || "");
         setTone(data.cover_tone || "forest");
+        setSection(data.section || "");
         setDestinationUrl(data.destination_url || "");
         setSubjectId(data.subject?.id || "");
         setSlides(hydrateSlides(data, mine.data || {}));
@@ -216,6 +219,7 @@ export default function EditionComposerPage() {
         summary,
         cover_url: coverUrl || null,
         cover_tone: tone,
+        section: section || null,
         destination_url: kind === "sponsored" ? destinationUrl.trim() : null,
         slides: wireSlides(slides),
       };
@@ -347,6 +351,8 @@ export default function EditionComposerPage() {
           onCover={(url) => setCoverUrl(url)}
           tone={tone}
           onTone={setTone}
+          section={section}
+          onSection={setSection}
           slides={slides}
           onSlide={updateSlide}
           onMove={moveSlide}
@@ -558,8 +564,8 @@ function AttachStep({ kind, options, subjectId, onSubject, destinationUrl, onDes
 }
 
 function WriteStep({
-  title, onTitle, summary, onSummary, coverUrl, onCover, tone, onTone, slides, onSlide,
-  onMove, onRemove, onAdd, uploading, onUpload, subject, destinationUrl, kind,
+  title, onTitle, summary, onSummary, coverUrl, onCover, tone, onTone, section, onSection,
+  slides, onSlide, onMove, onRemove, onAdd, uploading, onUpload, subject, destinationUrl, kind,
 }) {
   return (
     <section className="mt-6 space-y-6" aria-labelledby="write-heading">
@@ -584,6 +590,14 @@ function WriteStep({
           placeholder="Shown under the title on the cover, when the cover has no line of its own."
           rows={2}
           maxLength={400}
+        />
+        <Select
+          label="Publication desk"
+          hint="Where the story lands on the African Stories Network. Optional — pick one so its readers can find it."
+          value={section}
+          onChange={(event) => onSection(event.target.value)}
+          placeholder="No desk"
+          options={PUBLICATIONS.map((desk) => ({ value: desk.key, label: `${desk.name} — ${desk.blurb}` }))}
         />
         <div>
           <p className="mb-1.5 text-2xs font-semibold text-ink-2">Cover</p>

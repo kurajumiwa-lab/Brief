@@ -47,6 +47,12 @@ COVER_TONES = ("forest", "clay", "gold", "ink", "sage")
 SLIDE_KINDS = ("cover", "story", "list", "media", "quote", "action")
 MEDIA_KINDS = ("image", "audio", "video")
 
+#: The editorial sections the African Stories Network publishes under. The
+#: subject kind says what record an edition is ATTACHED to; the section says
+#: which desk it belongs to — the identity a reader follows and a publication
+#: grows from. Optional: an edition about a co-buy need not join a desk.
+SECTIONS = ("enterprise", "ideas", "experiences", "neighbourhoods")
+
 MAX_SLIDES = 12
 MIN_SLIDES = 2
 
@@ -62,6 +68,9 @@ class Edition(Base):
         CheckConstraint(f"subject_kind IN {SUBJECT_KINDS}", name="ck_editions_subject_kind"),
         CheckConstraint(f"status IN {STATUSES}", name="ck_editions_status"),
         CheckConstraint(f"cover_tone IN {COVER_TONES}", name="ck_editions_cover_tone"),
+        CheckConstraint(
+            f"section IS NULL OR section IN {SECTIONS}", name="ck_editions_section"
+        ),
         CheckConstraint("jsonb_typeof(slides) = 'array'", name="ck_editions_slides_array"),
         # Either the kind names a record, or it is one of the two that cannot.
         # This is what stops a "story" carrying somebody else's event id.
@@ -91,6 +100,8 @@ class Edition(Base):
     subject_kind = Column(String(24), nullable=False)
     subject_id = Column(UUID(as_uuid=True), nullable=True)
     template_key = Column(String(40), nullable=False)
+    # The editorial desk this story belongs to, when it belongs to one.
+    section = Column(String(24), nullable=True, index=True)
 
     title = Column(String(200), nullable=False)
     summary = Column(String(400), nullable=False, default="", server_default="")

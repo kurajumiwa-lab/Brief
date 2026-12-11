@@ -5,7 +5,7 @@ import {
   ShoppingBag, Receipt, BookCheck, BarChart3, MessagesSquare, Trees,
   Network, Ticket, Truck, Newspaper, PenLine, BookOpen, Globe, Wallet,
   ScanLine, PiggyBank, UserRound, Inbox, MessageCircle, Bell, Bookmark,
-  Award, Settings, LockKeyhole, CreditCard, Search,
+  Award, Settings, LockKeyhole, CreditCard, Search, ShieldCheck,
 } from "lucide-react";
 
 /**
@@ -387,26 +387,38 @@ export const WINDOWS = [
   {
     slug: "wasta-editions",
     title: "Wasta Editions",
-    tagline: "Stories, events and offers from the network.",
+    tagline: "The African Stories Network.",
     icon: Newspaper,
     // Paper and ink — the editorial voice, with gold featured moments.
     tint: "from-ink-2 to-ink-3",
     wash: "bg-surface-2",
     text: "text-ink-1",
     chip: "bg-surface-2 text-ink-1",
-    note: "Published by people on the network. Attach facts that already exist.",
+    note: "Stories, ideas and enterprise from independent voices. Free to read, free to publish — every paid placement labelled.",
     shelves: [
       {
-        title: "All editions",
-        blurb: "Everything published, in one reading feed.",
+        title: "The Stories Network",
+        blurb: "Editor's pick, the publications, and the latest.",
         icon: Newspaper,
         to: "/editions",
+      },
+      {
+        title: "All stories",
+        blurb: "Everything published, in one reading feed.",
+        icon: BookOpen,
+        to: "/editions/feed",
       },
       {
         title: "Publish an edition",
         blurb: "Pick a template, attach it, and publish.",
         icon: PenLine,
         to: "/editions/new",
+      },
+      {
+        title: "Editorial & sponsorship policy",
+        blurb: "The trust distinction, in plain words.",
+        icon: ShieldCheck,
+        to: "/editions/policies",
       },
       {
         title: "Templates",
