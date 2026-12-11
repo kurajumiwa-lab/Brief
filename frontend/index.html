@@ -102,6 +102,22 @@
         background: #e8b64c;
         animation: wasta-preboot-slide 1.1s ease-in-out infinite;
       }
+      .wasta-preboot-retry {
+        margin-top: 6px;
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 18px;
+        border-radius: 10px;
+        background: #1d4a3d;
+        color: #f2e7c9;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .wasta-preboot-retry[hidden] {
+        display: none;
+      }
       @keyframes wasta-preboot-slide {
         0% { transform: translateX(-100%); }
         100% { transform: translateX(350%); }
@@ -144,8 +160,28 @@
         <p class="wasta-preboot-name">Wasta</p>
         <p class="wasta-preboot-note">Opening the shelf…</p>
         <div class="wasta-preboot-bar" aria-hidden="true"></div>
+        <a class="wasta-preboot-retry" href="." hidden>Tap to try again</a>
       </div>
     </div>
+    <!--
+      THE WATCHDOG. If the app has not mounted after twenty seconds, the
+      connection is slow or something in the middle is holding the code back.
+      Say so in plain words and offer the one action that helps — rather than
+      leaving someone watching an opening screen forever. main.jsx clears
+      this the moment the app is up.
+    -->
+    <script>
+      window.__wastaBootWatchdog = setTimeout(function () {
+        var note = document.querySelector(".wasta-preboot-note");
+        var bar = document.querySelector(".wasta-preboot-bar");
+        var retry = document.querySelector(".wasta-preboot-retry");
+        if (note) {
+          note.innerHTML = "Still opening. This connection is slow, or your network is blocking Wasta.<br>Try again — or open Wasta on Wi-Fi for now.";
+        }
+        if (bar) bar.style.display = "none";
+        if (retry) retry.hidden = false;
+      }, 20000);
+    </script>
     <noscript>
       <p style="position: fixed; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0d2b24; color: #dce8e2; font-family: system-ui, sans-serif; text-align: center;">
         Wasta needs JavaScript to run. Please turn it on for this site and open the page again.

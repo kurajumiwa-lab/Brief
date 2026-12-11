@@ -8,6 +8,10 @@ import App from "./App";
 import { ToastProvider } from "@/components/ui/Toast";
 import "./index.css";
 
+// The pre-boot screen's watchdog: the app is up, so the "still opening"
+// message must never appear.
+clearTimeout(window.__wastaBootWatchdog);
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
