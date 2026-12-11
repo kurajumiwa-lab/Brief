@@ -1,3 +1,12 @@
+/**
+ * Where the counters moved when the home deck was reshaped.
+ *
+ * The old home kept a live-activity counter deck and a rank next-step card
+ * under the windows. Both are gone from Home — counters live as badges on the
+ * windows they belong to, and the next step lives inside the My Wasta window
+ * as a setup prompt. The books were never on Home at all: they open from the
+ * My Business window, and that is where this spec keeps them.
+ */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -8,6 +17,24 @@ import { windowBySlug } from "@/config/windows";
 vi.mock("@/stores/authStore", () => ({
   useAuthStore: (selector) => (selector ? selector({ vendor: { vendor_handle: "amina", business_name: "Amina" } }) : {}),
 }));
+
+vi.mock("@/stores/identityStore", () => {
+  const state = {
+    contact: { phone: "0712000111" },
+    affiliation: null,
+    licence: null,
+    load: () => Promise.resolve(),
+  };
+  return { useIdentityStore: (selector) => (selector ? selector(state) : state) };
+});
+
+vi.mock("@/stores/stockStore", () => {
+  const state = {
+    movements: [],
+    fetchMovements: () => Promise.resolve(),
+  };
+  return { useStockStore: (selector) => (selector ? selector(state) : state) };
+});
 
 vi.mock("@/components/onboarding/useSetupProgress", () => ({
   useSetupProgress: () => ({ loaded: true, steps: [{ done: false }] }),
@@ -61,14 +88,6 @@ describe("The books live in the My Business window", () => {
     expect(win.shelves.length).toBeGreaterThanOrEqual(7);
   });
 
-  it("keeps the next step above the live tiles on the desktop", () => {
-    const { container } = renderHome();
-    const html = container.innerHTML;
-    // The next step is still the first card a person meets after the desktop,
-    // above the live tiles it belongs with.
-    expect(html.indexOf("Get verified")).toBeLessThan(html.indexOf('data-testid="live-nearby"'));
-  });
-
   it("offers the books even for a business with no rank yet", () => {
     render(
       <MemoryRouter>
@@ -77,5 +96,29 @@ describe("The books live in the My Business window", () => {
     );
     // The window is on every desktop, for every account, at every rank.
     expect(screen.getByTestId("window-my-business")).toHaveAttribute("href", "/apps/my-business");
+  });
+});
+
+describe("the counters are gone from Home and the next step moved with them", () => {
+  it("keeps no counter deck and no next-step card on the desktop", () => {
+    renderHome();
+    // The live-activity rows and the rank card are not part of the lower home
+    // any more — the neighbourhood feed took their place.
+    expect(screen.queryByTestId("live-activity")).not.toBeInTheDocument();
+    expect(screen.queryByText("Get verified")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /next step/i })).not.toBeInTheDocument();
+    // The progress that IS personal stays, as a compact summary.
+    expect(screen.getByTestId("feed-you")).toHaveTextContent(/level 2 of 5/i);
+  });
+
+  it("carries the next step inside the My Wasta window as a setup prompt", () => {
+    renderWindow("my-wasta");
+    // The one next action the account needs — surfaced where the person's
+    // own setup lives, never as a permanent card under the navigation.
+    const prompt = screen.getByTestId("setup-prompt");
+    expect(prompt).toHaveTextContent(/next step/i);
+    const link = within(prompt).getByRole("link");
+    expect(link.getAttribute("href")).toBeTruthy();
+    expect(link.textContent.trim().length).toBeGreaterThan(0);
   });
 });

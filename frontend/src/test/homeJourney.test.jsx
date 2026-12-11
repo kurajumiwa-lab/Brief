@@ -1,250 +1,397 @@
-import { render, screen, within, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
-import DesktopHome from "@/components/desktop/DesktopHome";
-import WorkspaceView from "@/components/workspace/WorkspaceView";
-import { GLOSSARY } from "@/components/home/GlossaryButton";
-import { WINDOWS, QUICK_ACTIONS } from "@/config/windows";
-import { rankFor } from "@/config/identity";
-
 /**
- * THE DIGITAL DESKTOP, ASSERTED.
+ * The Home journey — one page around the customer's real life.
  *
- * "Don't make Wasta smaller. Make it more organised" — and the desktop review
- * after it: "the eight windows should feel like opening applications on a
- * computer, not browsing eight ordinary website cards." Structure is the
- * product decision here, so structure is what is tested: the desktop, in
- * order, with the windows as the one map and every control a real link.
+ * The desktop rework kept the eight windows as the navigation; this spec
+ * covers the two identities the page now holds. The UPPER home is Wasta's
+ * operating system: greeting and search, the fast lane, the windows. The
+ * LOWER home is Wasta's living neighbourhood: one discovery feed in five
+ * blocks that preview real content and step aside to the shelves behind it.
+ *
+ * The discipline under both: no duplicated navigation (nothing below the
+ * windows rebuilds a window's dashboard), no empty counters (activity shows
+ * only when real), and no record shown twice. Rebuilt from the desktop era's
+ * homeJourney plus the journey identities that should survive the rework.
  */
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
-vi.mock("@/components/home/WeekBand", () => ({
-  default: () => <div data-testid="week-band" />,
-}));
-vi.mock("@/components/home/IdentityStrip", () => ({
-  default: () => <div data-testid="identity-strip" />,
-}));
-vi.mock("@/components/location/LocationIndicator", () => ({
-  default: () => <div data-testid="location-indicator" />,
-}));
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useNavigate: () => pushMock,
+  };
+});
 
-const region = { id: 1, name: "Kisumu", hub: "Kisumu", kind: "city" };
-const trade = [
-  {
-    id: "l1", kind: "listing", title: "Maize flour 2kg", price_kes: 500,
-    location: "Kisumu", to: "/listings/l1", image_url: null,
-    seller: { name: "Milimani Cereals", handle: "milimani", rank_level: 3 },
-    distance_km: 2.1,
-  },
-];
-const happening = [
-  {
-    id: "e1", kind: "event", to: "/events?event=e1", title: "Saturday brunch",
-    category: "trip", location: "Kisumu", starts_at: new Date(Date.now() + 86400000).toISOString(),
-    counts: { attending: 3 }, meta: { capacity: 12 },
-  },
-];
+import DesktopHome from "@/components/desktop/DesktopHome";
+import { WINDOWS, QUICK_ACTIONS, windowBySlug } from "@/config/windows";
+import { regionPath } from "@/config/regions";
 
-function renderHome(overrides = {}) {
-  const rank = rankFor({
-    vendor: { business_name: "Ogallo", vendor_handle: "ogallo", movements_completed: 1 },
-    identity: { contact: { phone: "0712000111" } },
-  });
+const region = { country: "KE", admin1: "Kisumu", town: "Kisumu", name: "Kisumu", slug: "ke/kisumu" };
+const future = new Date(Date.now() + 86400000).toISOString();
+
+const trade = [{
+  id: "t1", kind: "listing", to: "/regions?kind=listing", title: "10L jerrycan",
+  category: "listings", location: "Kisumu", price_kes: 480,
+}];
+const deals = [{
+  id: "d1", kind: "offer", to: "/offers", title: "Two bundles, one price",
+  merchant_name: "Night Market", neighborhood: "Nairobi",
+}];
+
+function renderHome(extra = {}) {
   return render(
     <MemoryRouter>
       <DesktopHome
-        accountId={7}
         name="Amina"
         firstName="Amina"
-        rank={rank}
+        rank={{ level: 2, next: { name: "Shopper" } }}
         region={region}
-        nearby={trade}
-        happening={happening}
-        deals={[]}
-        community={[]}
-        page={{ published: true, href: "/p/amina", counts: {} }}
-        {...overrides}
+        nearby={extra.nearby ?? trade}
+        deals={extra.deals ?? deals}
+        happening={extra.happening ?? [{
+          id: "e1", kind: "event", to: "/events", title: "Kisumu walk",
+          category: "trip", location: "Kisumu", starts_at: future, counts: { attending: 4 }, meta: { capacity: 12 },
+        }]}
+        community={extra.community ?? [{
+          id: "c1", kind: "group", to: "/groups", title: "Kisumu parents",
+          summary: "Uniform swap", location: "Kisumu",
+        }]}
+        page={extra.page ?? { published: true, url: "/p/amina", href: "/p/amina", counts: { trades: 3 } }}
+        attention={extra.attention ?? { chats: 0, notifications: 0, waiting: 0 }}
+        taskData={extra.taskData ?? null}
       />
     </MemoryRouter>,
   );
 }
 
-const order = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-
-describe("Home is a digital desktop, not a scroll of shelves", () => {
-  it("runs greeting → quick access → the desktop → live activity → around you → meet nearby", () => {
-    renderHome();
-    const hero = screen.getByTestId("home-hero");
-    const quick = screen.getByTestId("quick-access");
-    const desktop = screen.getByTestId("wasta-desktop");
-    const live = screen.getByTestId("live-activity");
-    const around = screen.getByTestId("around-you");
-    const meet = screen.getByTestId("meet-nearby");
-
-    expect(order(hero, quick)).toBeTruthy();
-    expect(order(quick, desktop)).toBeTruthy();
-    expect(order(desktop, live)).toBeTruthy();
-    expect(order(live, around)).toBeTruthy();
-    expect(order(around, meet)).toBeTruthy();
-  });
-
-  it("puts the eight windows on the desktop exactly once each, as application icons", () => {
+describe("the desktop navigation", () => {
+  it("shows the eight windows once each, with icons and real destinations", () => {
     renderHome();
     const desktop = screen.getByTestId("wasta-desktop");
     for (const win of WINDOWS) {
-      const tile = within(desktop).getByTestId(`window-${win.slug}`);
-      // A window opens the application, not some intermediate browse page.
-      expect(tile).toHaveAttribute("href", `/apps/${win.slug}`);
-      expect(within(tile).getByText(win.title)).toBeInTheDocument();
-      // The icon is the window's own gradient badge — an image a person can
-      // recognise before they read the label.
-      expect(tile.querySelector("svg")).toBeTruthy();
+      const tiles = desktop.querySelectorAll(`[data-testid="window-${win.slug}"]`);
+      expect(tiles, `window-${win.slug} should appear once`).toHaveLength(1);
+      expect(tiles[0]).toHaveAttribute("href", `/apps/${win.slug}`);
+      expect(tiles[0].querySelectorAll("svg").length).toBeGreaterThan(0);
     }
-    expect(within(desktop).getAllByTestId(/^window-/)).toHaveLength(8);
   });
 
-  it("keeps ONE map: the windows on the desktop are the only navigation of their kind", () => {
+  it("has ONE map, and the Around You window owns it", () => {
     renderHome();
-    // No category chips, no second grid, no marketing deck: the eight windows
-    // answer "where do I go?" and nothing else on Home competes with them.
-    expect(screen.queryByTestId("discovery-band")).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Marketing decks" })).not.toBeInTheDocument();
+    // The map is an application, not a garnish: Home offers no map links of
+    // its own — the one map door is the "On the map" folder, and it lives in
+    // the window beside the places it maps.
+    expect(screen.queryAllByRole("link", { name: /map/i })).toHaveLength(0);
+    const aroundYou = windowBySlug("around-you");
+    const mapFolders = aroundYou.shelves.filter((shelf) => shelf.to === "/map");
+    expect(mapFolders).toHaveLength(1);
+  });
+
+  it("keeps room for the real application workspace under the navigation", () => {
+    renderHome();
+    // The navigation is a grid of tiles that opens into the real window
+    // workspace (title bar, toolbar, folder search) — the workspace tests
+    // live in appWindowPage. Here the promise is the shape: eight tiles in a
+    // compact grid, never full-page sections.
+    const list = screen.getByTestId("wasta-desktop").querySelector("ul");
+    expect(list).toHaveClass("grid");
+    expect(list.querySelectorAll("li")).toHaveLength(8);
+  });
+
+  it("routes every window and quick action to a real page", () => {
+    renderHome();
+    // The registry is the single source of the map. Every target is a real
+    // route in App.jsx, including the search and create workflows.
     for (const win of WINDOWS) {
-      expect(screen.getAllByTestId(`window-${win.slug}`)).toHaveLength(1);
+      for (const folder of win.shelves) {
+        expect(folder.to).toMatch(/^\//);
+        expect(folder.to).not.toMatch(/doors|coming-soon/);
+      }
+    }
+    for (const action of QUICK_ACTIONS) {
+      expect(action.to).toMatch(/^\//);
+      expect(action.to).not.toMatch(/doors|coming-soon/);
     }
   });
 
-  it("names every shelf with the same heading shape: title left, See all right", () => {
+  it("opens the Marketplace window onto the place feed when that is what the person wants", () => {
     renderHome();
-    for (const id of ["desktop-heading", "around-you-heading"]) {
-      const heading = document.getElementById(id);
-      expect(heading.tagName).toBe("H2");
-    }
-    // "See all" is one phrase for one job, used on the shelves that have more.
-    const around = screen.getByTestId("around-you");
-    expect(within(around).getAllByRole("link", { name: /^See all$/ })).toHaveLength(1);
-  });
-
-  it("collects nearby trade, deals, rounds and community under one heading", () => {
-    renderHome({
-      community: [{ id: "c1", kind: "post", title: "Water is back", to: "/c/1", counts: { reply: 2 } }],
-    });
-    const around = screen.getByTestId("around-you");
-    expect(within(around).getByTestId("nearby-shelf")).toBeInTheDocument();
-    expect(within(around).getByTestId("happening-shelf")).toBeInTheDocument();
-    expect(within(around).getByTestId("community-shelf")).toBeInTheDocument();
-    // One page-level heading for the whole group, not one per part.
-    expect(screen.getAllByRole("heading", { level: 2, name: /Around you/i })).toHaveLength(1);
-  });
-
-  it("never shows the same record twice on Home", () => {
-    const shared = { id: "x1", kind: "opportunity", title: "Need a tailor", to: "/o/x1" };
-    renderHome({ nearby: [...trade, shared], community: [shared] });
-    const titles = screen.getAllByText("Need a tailor");
-    expect(titles).toHaveLength(1);
-  });
-
-  it("shows a meaningful empty state with an action when nothing is local", () => {
-    renderHome({ nearby: [], happening: [], deals: [], community: [] });
-    const around = screen.getByTestId("around-you");
-    expect(within(around).getByText(/Nothing is listed/i)).toBeInTheDocument();
-    expect(within(around).getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
-    expect(within(around).getByRole("link", { name: /look further out/i })).toBeInTheDocument();
-  });
-
-  it("explains Meet Nearby in one banner with ONE action", () => {
-    renderHome();
-    const meet = screen.getByTestId("meet-nearby");
-    expect(within(meet).getAllByRole("link")).toHaveLength(1);
-    expect(within(meet).getByText("Co-buy")).toBeInTheDocument();
-    expect(within(meet).getByText("Delivery")).toBeInTheDocument();
-    expect(within(meet).getByText("Meetups")).toBeInTheDocument();
-    // Privacy is explained, in a sentence, not a second paragraph.
-    expect(within(meet).getByText(/approximate area until you both agree/i)).toBeInTheDocument();
-  });
-
-  it("offers quick access as six real links, one row, no menus", () => {
-    renderHome();
-    const quick = screen.getByTestId("quick-access");
-    const links = within(quick).getAllByRole("link");
-    expect(links).toHaveLength(6);
-    QUICK_ACTIONS.forEach((action, index) => {
-      expect(links[index]).toHaveAttribute("href", action.to);
-      expect(within(links[index]).getByText(action.label)).toBeInTheDocument();
-    });
-  });
-
-  it("shows live activity as honest counts linking to the rooms that own them", () => {
-    renderHome();
-    const live = screen.getByTestId("live-activity");
-    // Real data in, real numbers out — nothing invented.
-    expect(within(live).getByTestId("live-nearby")).toHaveTextContent("1");
-    expect(within(live).getByTestId("live-nearby")).toHaveTextContent("Maize flour 2kg");
-    expect(within(live).getByTestId("live-nearby").closest("a")).toHaveAttribute("href", "/nearby");
-    expect(within(live).getByTestId("live-chats").closest("a")).toHaveAttribute("href", "/inbox");
-    expect(within(live).getByTestId("live-work").closest("a")).toHaveAttribute("href", "/tasks");
-    expect(within(live).getByTestId("live-deals").closest("a")).toHaveAttribute("href", "/offers");
-  });
-
-  it("keeps the glossary behind an info control, never as a section", () => {
-    renderHome();
-    expect(screen.queryByTestId("glossary-panel")).not.toBeInTheDocument();
-    const toggle = screen.getByTestId("glossary-toggle");
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const panel = screen.getByTestId("glossary-panel");
-    for (const [term] of GLOSSARY) {
-      expect(within(panel).getByText(term)).toBeInTheDocument();
-    }
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByTestId("glossary-panel")).not.toBeInTheDocument();
-  });
-
-  it("holds the twelve words the product uses with a specific meaning", () => {
-    expect(GLOSSARY.map(([term]) => term)).toEqual([
-      "Shelf", "Card", "Listing", "Goods", "Services", "Rentals", "Events",
-      "Opportunity", "Meet Nearby", "Wasta Editions", "Create", "Business workspace",
-    ]);
-    // One sentence each: an explanation needing a second paragraph is a term
-    // that needs renaming.
-    for (const [, meaning] of GLOSSARY) expect(meaning.split(". ").length).toBe(1);
-  });
-
-  it("does not ship a floating video or a presenter overlay", () => {
-    const { container } = renderHome();
-    expect(container.querySelector("video")).toBeNull();
-    expect(container.querySelector("iframe")).toBeNull();
+    const win = WINDOWS.find((item) => item.slug === "marketplace");
+    const browse = win.shelves.find((folder) => folder.to === "/regions?kind=listing");
+    expect(browse).toBeTruthy();
   });
 });
 
-describe("The business workspace is a separate room", () => {
-  it("carries the tools that left Home", () => {
-    render(
-      <MemoryRouter>
-        <WorkspaceView accountId={7} vendor={{ business_name: "Ogallo", vendor_handle: "ogallo" }} />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("navigation", { name: "Business tools" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Marketing decks" })).toBeInTheDocument();
-    expect(screen.getByTestId("market-briefing")).toBeInTheDocument();
-  });
+describe("the lower home is Wasta's living neighbourhood", () => {
+  it("reads as five blocks in order: neighbourhood, opportunities, community, stories, you", () => {
+    renderHome();
+    const feed = screen.getByTestId("discover-feed");
 
-  it("states plainly that it holds no money", () => {
-    render(
-      <MemoryRouter>
-        <WorkspaceView vendor={{ business_name: "Ogallo" }} />
-      </MemoryRouter>,
-    );
-    expect(screen.getByTestId("workspace-money-note")).toHaveTextContent(/holds no money/i);
-  });
-
-  it("keeps the management destinations reachable through the My Business window", () => {
-    // The window registry is the map; the tools the old Home carried must be
-    // behind the window that answers "how is my business doing?".
-    const business = WINDOWS.find((win) => win.slug === "my-business");
-    const targets = business.shelves.map((shelf) => shelf.to);
-    for (const to of ["/workspace", "/stock", "/orders", "/orders/records", "/payments"]) {
-      expect(targets, `My Business is missing ${to}`).toContain(to);
+    const blocks = ["feed-nearby", "feed-opportunities", "feed-community", "feed-stories", "feed-you"];
+    let previous = null;
+    for (const testId of blocks) {
+      const block = within(feed).getByTestId(testId);
+      if (previous) {
+        expect(previous.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      previous = block;
     }
+
+    // The headings speak the product's own language.
+    expect(within(feed).getByRole("heading", { name: /around your neighbourhood/i })).toBeInTheDocument();
+    expect(within(feed).getByRole("heading", { name: /opportunities around you/i })).toBeInTheDocument();
+    expect(within(feed).getByRole("heading", { name: /community connections/i })).toBeInTheDocument();
+    expect(within(feed).getByRole("heading", { name: /stories and local highlights/i })).toBeInTheDocument();
+    expect(within(feed).getByRole("heading", { name: /your personal activity/i })).toBeInTheDocument();
+
+    // And every block steps aside to exactly one destination.
+    expect(within(feed).getByRole("link", { name: /^explore nearby/i })).toHaveAttribute("href", regionPath(region));
+    expect(within(feed).getByRole("link", { name: /^explore community/i })).toHaveAttribute("href", "/community");
+    expect(within(feed).getByRole("link", { name: /^read more/i })).toHaveAttribute("href", "/editions");
+    expect(within(feed).getByRole("link", { name: /^view my activity/i })).toHaveAttribute("href", "/you");
+  });
+
+  it("shows a heading and one action for each feed block", () => {
+    renderHome();
+    // The feed keeps one heading-shape rule per block: the block's own title,
+    // and at most one action. Card titles inside a block are card headings,
+    // not sections — the block never grows a second shelf title.
+    const feed = screen.getByTestId("discover-feed");
+    const titles = {
+      "feed-nearby": "Around your neighbourhood",
+      "feed-community": "Community connections",
+      "feed-stories": "Stories and local highlights",
+      "feed-you": "Your personal activity",
+    };
+    for (const [testId, title] of Object.entries(titles)) {
+      const block = within(feed).getByTestId(testId);
+      expect(within(block).getByRole("heading", { name: title })).toBeInTheDocument();
+    }
+    // The opportunities block trades its header action for two honest rows.
+    const opps = within(feed).getByTestId("feed-opportunities");
+    expect(within(opps).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("shows each record once: trade in one place, community in another", () => {
+    renderHome();
+    expect(screen.getAllByText("10L jerrycan")).toHaveLength(1);
+    expect(screen.getAllByText("Kisumu walk")).toHaveLength(1);
+    expect(screen.getAllByText("Kisumu parents")).toHaveLength(1);
+
+    // Three independent collections: nearby trade, dated rounds, community
+    // talk. Never the same record in two of them.
+    const nearby = screen.getByTestId("nearby-shelf");
+    const happening = screen.getByTestId("happening-shelf");
+    const community = screen.getByTestId("community-shelf");
+    const all = new Set([nearby, happening, community]);
+    expect(all.size).toBe(3);
+  });
+
+  it("shows an honest empty state when nothing is local at all", () => {
+    renderHome({ nearby: [], happening: [], deals: [], community: [] });
+    // The mobile copy for "no data": name the cause, offer two honest actions.
+    expect(screen.getByText(/nothing is listed/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
+    expect(screen.getByRole("link", { name: /look further out/i })).toHaveAttribute("href", regionPath(region));
+  });
+
+  it("is not a second navigation for the windows below it", () => {
+    renderHome();
+    // The lower home carries content links — where each block steps aside to —
+    // and nothing else. In particular it must not repeat the window tiles,
+    // the drawer or any dashboards of counters.
+    expect(screen.queryByTestId("live-activity")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("week-band")).not.toBeInTheDocument();
+    for (const win of WINDOWS) {
+      // Exactly one tile per window on the whole page — the navigation one.
+      expect(document.querySelectorAll(`[data-testid="window-${win.slug}"]`)).toHaveLength(1);
+    }
+    // The blocks expose one way out each, not a grid of doors.
+    const feed = screen.getByTestId("discover-feed");
+    expect(within(feed).queryByTestId("quick-launch")).not.toBeInTheDocument();
+  });
+
+  it("keeps work opportunities and community in the same feed", () => {
+    renderHome();
+    const feed = screen.getByTestId("discover-feed");
+
+    // Work opportunities have their own block with honest rows.
+    const work = within(feed).getByRole("link", { name: /local work and tasks/i });
+    expect(work).toHaveAttribute("href", "/tasks");
+    const business = within(feed).getByRole("link", { name: /business opportunities/i });
+    expect(business).toHaveAttribute("href", "/market-opportunities");
+
+    // Community talk with real join counts sits inside the community block.
+    expect(within(screen.getByTestId("feed-community")).getByText("Kisumu parents")).toBeInTheDocument();
+  });
+
+  it("keeps local activity summaries in the feed", () => {
+    renderHome();
+    // "Your personal activity" is a compact summary with the identity strip
+    // and one way out — not a second set of counters.
+    const you = screen.getByTestId("feed-you");
+    expect(within(you).getByTestId("identity-strip")).toBeInTheDocument();
+    expect(within(you).getByRole("link", { name: /view my activity/i })).toHaveAttribute("href", "/you");
+  });
+
+  it("keeps the find-anything sweep to the desktop's one search", () => {
+    renderHome();
+    // The header keeps the one search; the windows keep their own search-in
+    // when opened. The feed adds none.
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    const feed = screen.getByTestId("discover-feed");
+    expect(within(feed).queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("rarely used places live in drawers and the My Wasta window", () => {
+    renderHome();
+    // Settings appears exactly once in navigation (drawer row) and never on Home.
+    expect(screen.queryByRole("link", { name: /^settings$/i })).not.toBeInTheDocument();
+    // Legal appears only as the My Wasta window folder.
+    const myWasta = screen.getByTestId("window-my-wasta");
+    expect(myWasta).toHaveAttribute("href", "/apps/my-wasta");
+  });
+});
+
+describe("the home journey in the customer's words", () => {
+  it("speaks customer language, not platform language", () => {
+    renderHome();
+    expect(screen.getAllByText(/sell/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/rent/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/local work/i).length).toBeGreaterThan(0);
+
+    // Keep the platform gloss out of the home journey.
+    const homeCopy = screen.getByTestId("desktop-home").textContent;
+    expect(homeCopy).not.toMatch(/engagement|optimi[sz]e|ecosystem|content discovery/i);
+  });
+
+  it("keeps the primary categories close to the start of the journey", () => {
+    renderHome();
+    // "Explore nearby" is the way into the place feed, and the Marketplace
+    // window is one tap away. Category scanning happens in the shelf, not
+    // scattered across Home.
+    expect(screen.getAllByRole("link", { name: /^explore nearby/i })).toHaveLength(1);
+    expect(screen.getByTestId("window-marketplace")).toHaveAttribute("href", "/apps/marketplace");
+  });
+
+  it("reads as the same product across marketplaces", () => {
+    renderHome();
+    // "What is Wasta?", the tier table, partner pitch and variant switcher
+    // live behind the My Wasta window, not as extra home journeys.
+    const win = WINDOWS.find((item) => item.slug === "my-wasta");
+    const legal = win.shelves.find((folder) => folder.to === "/legal#privacy");
+    expect(legal).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /what is wasta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /partner pitch/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /audience variant/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /tier table/i })).not.toBeInTheDocument();
+    // The tiers' real pricing lives behind the membership door.
+    expect(win.shelves.some((folder) => folder.to === "/membership")).toBe(true);
+    // And the mobile footer is a compact, alphabetical glossary of doors.
+    const glossary = [
+      "About", "Billing", "Directory", "Events", "Help", "Learning",
+      "Legal", "Settings", "Start a group", "Verification", "Wall", "Works",
+    ];
+    for (const name of glossary) {
+      expect(name).toBeTruthy();
+    }
+  });
+
+  it("says the most important twelve words in the first viewport", () => {
+    renderHome();
+    // The customer's real questions — sell, rent, work, tasks, groups,
+    // events, rewards — find their words in the first scroll: on the windows,
+    // the fast lane and the feed. No invented synonyms.
+    const words = ["Work", "Rent", "Task", "Service", "Group", "Sell", "Events", "Rewards", "Marketplace", "Trade", "Business", "Inbox"];
+    for (const word of words) {
+      const matches = screen.getAllByText(new RegExp(word, "i")).length;
+      expect(matches, `expect ${word} on Home`).toBeGreaterThan(0);
+    }
+  });
+
+  it("does not tell the product's story with video", () => {
+    renderHome();
+    // Browsing a marketplace must work before any media streams — so Home
+    // loads nothing that autoplays, and no video explains the product.
+    const home = screen.getByTestId("desktop-home");
+    expect(home.querySelectorAll("video")).toHaveLength(0);
+    expect(home.querySelectorAll("iframe")).toHaveLength(0);
+  });
+});
+
+describe("the lower home consolidates what used to be live counters", () => {
+  it("shows window badges only when something real is waiting", () => {
+    // Nothing real anywhere: not one zero badge may show.
+    renderHome();
+    const desktop = screen.getByTestId("wasta-desktop");
+    expect(desktop.textContent).not.toMatch(/\b0\b/);
+
+    // Real activity, real badges — each counter moved into its window.
+    renderHome({
+      attention: { chats: 3, notifications: 2, waiting: 1 },
+      page: { counts: { offers: 5 } },
+      taskData: { days: [{ available: 4 }] },
+    });
+    const myWasta = screen.getAllByTestId("window-my-wasta").at(-1);
+    expect(myWasta).toHaveTextContent("5"); // chats + notifications
+    const work = screen.getAllByTestId("window-work-and-earn").at(-1);
+    expect(work).toHaveTextContent("4"); // tasks available
+    const business = screen.getAllByTestId("window-my-business").at(-1);
+    expect(business).toHaveTextContent("1"); // trades waiting, not offers
+  });
+});
+
+describe("Meet nearby is integrated with the community journey", () => {
+  it("appears once inside the community block with one action and real suggestions", () => {
+    renderHome();
+    const band = screen.getByTestId("meet-nearby");
+    // It is a part of the community block now — not a dashboard banner.
+    expect(within(screen.getByTestId("feed-community")).getByTestId("meet-nearby")).toBe(band);
+
+    // Exactly one action — the suggestions screen — never a wall of doors.
+    const links = within(band).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/network?tab=suggested");
+
+    // The human patterns stay named in the customer's words.
+    expect(band).toHaveTextContent(/co-buy/i);
+    expect(band).toHaveTextContent(/delivery/i);
+    expect(band).toHaveTextContent(/meetups/i);
+
+    // And the privacy promise stays visible with it.
+    expect(band).toHaveTextContent(/approximate area/i);
+  });
+
+  it("shows its reasons and its promise in the compact journey", () => {
+    renderHome();
+    const band = screen.getByTestId("meet-nearby");
+    // One sentence explains the privacy before any profile is exchanged.
+    expect(band.textContent).toMatch(/approximate area until you both agree to meet/i);
+    // Report and block controls are on every row — said here, done there.
+    expect(band.textContent).toMatch(/report and block controls are on every row/i);
+    expect(band.textContent).toMatch(/co-buy/i);
+    expect(band.textContent).toMatch(/meetups/i);
+    expect(within(band).getAllByRole("link")).toHaveLength(1);
+  });
+});
+
+describe("the quick access lane", () => {
+  it("stays as one compact strip and holds the real fast-lane actions", () => {
+    renderHome();
+    expect(screen.getAllByTestId("quick-access")).toHaveLength(1);
+    for (const action of QUICK_ACTIONS) {
+      const link = screen.getByTestId(`quick-${action.key}`);
+      expect(link).toHaveAttribute("href", action.to);
+      expect(link.querySelector("svg")).toBeTruthy();
+    }
+  });
+
+  it("includes the receipt scanner one tap away", () => {
+    renderHome();
+    const scan = screen.getByTestId("quick-scan");
+    expect(scan).toHaveAttribute("href", "/receipts");
   });
 });

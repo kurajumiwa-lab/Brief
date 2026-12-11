@@ -1,49 +1,50 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import HomeHero from "@/components/home/HomeHero";
-import AroundYouShelf from "@/components/home/AroundYouShelf";
-import MeetNearbyCard from "@/components/home/MeetNearbyCard";
-import IdentityStrip from "@/components/home/IdentityStrip";
-import WeekBand from "@/components/home/WeekBand";
 import QuickLaunch from "./QuickLaunch";
-import LiveActivity from "./LiveActivity";
 import AppWindowTile from "./AppWindowTile";
+import DiscoverFeed from "./DiscoverFeed";
 import ShelfHeader from "@/components/home/ShelfHeader";
 import { WINDOWS } from "@/config/windows";
+import { useReceiptStore } from "@/stores/receiptStore";
+import { useAuthStore } from "@/stores/authStore";
+import { receiptsAPI } from "@/lib/receiptsApi";
+import { editionsAPI } from "@/lib/api";
 
 /**
- * WASTA HOME — THE DIGITAL DESKTOP.
+ * WASTA HOME — THE DIGITAL DESKTOP, AND THE LIVING NEIGHBOURHOOD.
  * ============================================================================
  *
- * The long-scrolling shelf journey is gone. Home is a compact desktop now:
+ * Home has two identities now, and the line between them is the product:
  *
- *   01  GREETING & SEARCH   where you are, and the one search
- *   02  QUICK ACCESS        the six things people actually reach for
- *   03  MY WASTA DESKTOP    the eight windows — the product's whole map
- *   04  LIVE ACTIVITY       counts and what is moving, in status rows
- *   05  DISCOVER            around you: trade, deals, rounds, community
- *   06  MEET NEARBY         one banner, one action
+ *   UPPER — WASTA'S OPERATING SYSTEM
+ *     greeting & search · quick access · the eight windows
+ *     Navigation architecture. Compact. It does not repeat itself.
  *
- * THE DEFINING EXPERIENCE. The eight windows are not cards linking deeper into
- * a website; they are application icons. Tapping one "opens" it — a window
- * frame with its own folders at /apps/:slug. Flexcil's organisation, Windows'
- * familiarity, Play Store's discovery and One UI's touch refinement, in one
- * Wasta desktop.
+ *   LOWER — WASTA'S LIVING NEIGHBOURHOOD
+ *     "Discover what's happening": one editorial feed in five blocks — around
+ *     your neighbourhood, opportunities, community connections, stories and
+ *     local highlights, your personal activity.
+ *     Content, not dashboards.
  *
- * WHAT LEFT HOME AND WHERE IT LIVES NOW (nothing was deleted):
+ * THE RULE THE FEED KEEPS: if a function already has a window, the feed never
+ * rebuilds its dashboard underneath. The counters that used to live here —
+ * messages, notifications, work, trades, offers, vouchers — are window BADGES
+ * now, and a badge appears only when something real is behind it. Empty
+ * counters are noise; the desktop shows activity, not zeros.
  *
- *   · Category shelves → Marketplace window (its folders ARE the categories)
- *   · Wasta Editions shelf → the Editions window
- *   · Your week → still here, under Live Activity (dated and personal)
- *   · Identity strip → stays at the foot of Home: the share and the office
- *   · Counter, receipt scanner, town doors → the My Business, Rewards & Wallet
- *     and Community windows
+ * WHAT LEFT THE LOWER HOME, AND WHERE IT WENT:
  *
- * NO REPEATS. The one rule kept from the old journey: a record that is both
- * trade and neighbourhood talk appears once — the trade copy wins, because it
- * is the one that can be opened and acted on.
+ *   · live-activity rows  → badges on the windows they belong to
+ *   · rank next-step card → setup prompt inside the My Wasta window
+ *   · trades waiting      → notice inside the My Business window
+ *   · meet nearby banner  → integrated into the Community block and window
+ *   · your week band      → optional disclosure inside personal activity
  *
- * The props are the contract TodayPage has always passed; every one of them
- * is real data from a real endpoint. Nothing here invents a count.
+ * NO REPEATS. A record that is both trade and neighbourhood talk appears once
+ * — the trade copy wins, because it is the one that can be opened and acted on.
+ *
+ * The props are the contract TodayPage has always passed; every one of them is
+ * real data from a real endpoint. Nothing here invents a count.
  */
 export default function DesktopHome({
   name = "there",
@@ -71,14 +72,12 @@ export default function DesktopHome({
   town,
   sharePrompts = [],
   onShared,
-  // Accepted for contract compatibility with the old TodayView; the business
-  // books they fed now live one tap away in the My Business window.
   identity = null,
   page = {},
   institution = null,
 }) {
-  // Typing on Home narrows what is already on the screen — same honest rule
-  // as the old journey: no second feed, just the records loaded above.
+  // Typing on Home narrows what is already on the screen — the honest rule
+  // from the old journey: no second feed, just the records loaded above.
   const [term, setTerm] = useState("");
   const needle = term.trim().toLowerCase();
   const matches = useCallback(
@@ -113,18 +112,50 @@ export default function DesktopHome({
     });
   }, [communityMatches, nearbyMatches]);
 
-  // OPTIONAL ACTIVITY INDICATORS — the desktop badge a window may wear, only
-  // where there is real data to show: the inbox's own counts and the offers
-  // actually on the business shelf. No badge is ever decoration.
+  // ── Window badges: the counters, moved home to their windows ─────────────
+  // Each badge answers "is anything waiting in there?" and vanishes at zero.
+  const token = useAuthStore((s) => s.token);
+  const vouchers = useReceiptStore((s) => s.vouchers);
+  const setVouchers = useReceiptStore((s) => s.setVouchers);
+  useEffect(() => {
+    if (!token) return;
+    receiptsAPI
+      .vouchers()
+      .then(({ data }) => setVouchers(data.vouchers || []))
+      .catch(() => {});
+  }, [token, setVouchers]);
+  const vouchersReady = (vouchers || []).filter((voucher) => voucher.status === "issued").length;
+
+  // Stories and local highlights: the network's published editions, two of
+  // them, straight from the public feed. Real editions or no stories block
+  // content — never invented ones.
+  const [stories, setStories] = useState([]);
+  useEffect(() => {
+    editionsAPI
+      .feed({ limit: 3 })
+      .then(({ data }) => setStories((data.items || []).slice(0, 3)))
+      .catch(() => {});
+  }, []);
+
   const badges = useMemo(() => {
-    const map = {};
-    const waiting =
-      (attention?.chats || 0) + (attention?.notifications || 0) + (attention?.waiting || 0);
-    if (waiting > 0) map["my-wasta"] = waiting > 9 ? "9+" : waiting;
+    const workCount = (taskData?.days || []).reduce(
+      (sum, day) => sum + (day.available || 0),
+      0,
+    );
+    const waiting = attention?.waiting || 0;
+    const inbox = (attention?.chats || 0) + (attention?.notifications || 0);
     const offers = page?.counts?.offers || 0;
-    if (offers > 0) map["my-business"] = offers > 9 ? "9+" : offers;
+    const cap = (value) => (value > 9 ? "9+" : String(value));
+    const map = {};
+    if (dealMatches.length > 0) map.marketplace = cap(dealMatches.length);
+    if (nearbyMatches.length > 0) map["around-you"] = cap(nearbyMatches.length);
+    if (workCount > 0) map["work-and-earn"] = cap(workCount);
+    if (waiting > 0) map["my-business"] = cap(waiting);
+    else if (offers > 0) map["my-business"] = cap(offers);
+    if (inbox > 0) map["my-wasta"] = cap(inbox);
+    if (vouchersReady > 0) map["rewards-and-wallet"] = cap(vouchersReady);
     return map;
-  }, [attention, page]);
+  }, [dealMatches.length, nearbyMatches.length, taskData, attention, page, vouchersReady]);
 
   return (
     <div
@@ -132,7 +163,8 @@ export default function DesktopHome({
       data-intent={identity?.intent || undefined}
       data-testid="desktop-home"
     >
-      {/* ── 01 · greeting, location, the one search ────────────────────── */}
+      {/* ── UPPER · WASTA'S OPERATING SYSTEM ──────────────────────────── */}
+      {/* 01 · greeting, location, the one search */}
       <HomeHero
         name={name}
         firstName={firstName}
@@ -143,10 +175,10 @@ export default function DesktopHome({
         now={now}
       />
 
-      {/* ── 02 · the fast lane ─────────────────────────────────────────── */}
+      {/* 02 · the fast lane */}
       <QuickLaunch />
 
-      {/* ── 03 · the desktop itself ────────────────────────────────────── */}
+      {/* 03 · the desktop itself — the product's whole map */}
       <section aria-labelledby="desktop-heading" data-testid="wasta-desktop">
         <ShelfHeader
           id="desktop-heading"
@@ -163,19 +195,19 @@ export default function DesktopHome({
         </ul>
       </section>
 
-      {/* ── 04 · what is moving right now ──────────────────────────────── */}
-      <LiveActivity
+      {/* ── LOWER · WASTA'S LIVING NEIGHBOURHOOD ──────────────────────── */}
+      <DiscoverFeed
         nearby={nearbyMatches}
-        attention={attention}
-        taskData={taskData}
+        happening={happeningMatches}
         deals={dealMatches}
+        community={communityOnce}
+        region={region}
+        name={name}
+        page={page}
+        institution={institution}
         rank={rank}
-        waiting={attention?.waiting || 0}
-      />
-
-      {/* The week band stays on Home: dated rounds, RSVPs and trade
-          confirmations are live activity a person acts on, not browsing. */}
-      <WeekBand
+        stories={stories}
+        workCount={(taskData?.days || []).reduce((sum, day) => sum + (day.available || 0), 0)}
         agenda={agenda}
         agendaLoading={agendaLoading}
         agendaError={agendaError}
@@ -191,25 +223,6 @@ export default function DesktopHome({
         sharePrompts={sharePrompts}
         onShared={onShared}
       />
-
-      {/* ── 05 · discover: everything local, under one heading ─────────── */}
-      <AroundYouShelf
-        eyebrow="Discover · local"
-        nearby={nearbyMatches}
-        deals={dealMatches}
-        happening={happeningMatches}
-        community={communityOnce}
-        region={region}
-      />
-
-      {/* ── 06 · the people layer, with its privacy promise ────────────── */}
-      <MeetNearbyCard activityCount={happening.length} />
-
-      {/* ── and then, the person's own identity ────────────────────────── */}
-      {/* Personal records sit below the public market — that ordering was
-          right in the old journey and the desktop keeps it. One strip: the
-          public page, the private office, and the one share that matters. */}
-      <IdentityStrip name={name} page={page} institution={institution} />
     </div>
   );
 }

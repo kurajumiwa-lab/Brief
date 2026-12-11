@@ -105,7 +105,7 @@ describe("Home step 7 — featured deals", () => {
   });
 });
 
-describe("The desktop home puts nearby trade, deals and rounds in one journey", () => {
+describe("The desktop home puts nearby trade, rounds and deals in one discovery feed", () => {
   function renderHome() {
     const rank = rankFor({
       vendor: { business_name: "Ogallo", vendor_handle: "ogallo", movements_completed: 1 },
@@ -145,22 +145,26 @@ describe("The desktop home puts nearby trade, deals and rounds in one journey", 
     expect(screen.getByTestId("window-wasta-editions")).toHaveAttribute("href", "/apps/wasta-editions");
   });
 
-  it("puts nearby trade, then deals, then dated rounds in that order", () => {
+  it("puts nearby trade and dated rounds together, with deals as discoveries", () => {
     renderHome();
     const nearby = screen.getByTestId("nearby-shelf");
-    const dealsRail = screen.getByTestId("deals-shelf");
     const happening = screen.getByTestId("happening-shelf");
+    const dealsRail = screen.getByTestId("deals-shelf");
 
-    // Document order is the promise, and the desktop keeps it.
-    expect(nearby.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(dealsRail.compareDocumentPosition(happening) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One neighbourhood story: what is for sale and what has a date, together
+    // in block 01 — and deals read as discoveries in the stories block.
+    expect(nearby.compareDocumentPosition(happening) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(happening.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByTestId("feed-nearby")).getByTestId("nearby-shelf")).toBeInTheDocument();
+    expect(within(screen.getByTestId("feed-nearby")).getByTestId("happening-shelf")).toBeInTheDocument();
+    expect(within(screen.getByTestId("feed-stories")).getByTestId("deals-shelf")).toBeInTheDocument();
   });
 
-  it("keeps the no-paid-placement promise visible on the shelf", () => {
+  it("keeps the no-paid-placement promise visible on the feed", () => {
     renderHome();
-    // The promise belongs to the one local shelf, under its own heading.
-    const around = screen.getByTestId("around-you");
-    expect(within(around).getByTestId("around-you-disclosure").textContent)
+    // The promise belongs to the one local block, under its own heading.
+    const feedNearby = screen.getByTestId("feed-nearby");
+    expect(within(feedNearby).getByTestId("around-you-disclosure").textContent)
       .toMatch(/Nothing here is paid placement/i);
   });
 });

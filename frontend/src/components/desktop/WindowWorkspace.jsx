@@ -38,7 +38,7 @@ const SORTS = [
   { value: "az", label: "A – Z" },
 ];
 
-export default function WindowWorkspace({ window: win, recent = [] }) {
+export default function WindowWorkspace({ window: win, recent = [], notice = null }) {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const [term, setTerm] = useState("");
@@ -171,6 +171,16 @@ export default function WindowWorkspace({ window: win, recent = [] }) {
             ))}
           </div>
         </div>
+
+        {/* ── NOTICE ───────────────────────────────────────────────────── */}
+        {/* A window may surface what is actually waiting inside it — a setup
+            step, trades to confirm — above its folders. It renders only when
+            something real is there; never an empty slot. */}
+        {notice ? (
+          <div className="border-b border-edge-1 px-3 py-3 sm:px-5" data-testid="window-notice">
+            {notice}
+          </div>
+        ) : null}
 
         {/* ── WORKSPACE ─────────────────────────────────────────────────── */}
         <div className="px-3 py-4 sm:px-5 sm:py-5">

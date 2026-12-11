@@ -12,6 +12,7 @@ vi.mock("@/lib/receiptsApi", () => ({
 import { marketOpportunitiesAPI } from "@/lib/api";
 import DesktopHome from "@/components/desktop/DesktopHome";
 import { rankFor } from "@/config/identity";
+import { WINDOWS } from "@/config/windows";
 import { REGION_BY_SLUG } from "@/config/regions";
 
 const region = REGION_BY_SLUG.nyanza;
@@ -94,11 +95,11 @@ describe("The desktop as a command centre", () => {
   it("shows dated rounds as a compact shelf with real join counts, not a second feed", () => {
     renderHome();
     const shelf = screen.getByTestId("happening-shelf");
-    // Inside "Around you" the part has a small h3, not a second page-level
-    // heading: one shelf, one heading.
+    // Inside the feed's neighbourhood block the rounds are one part, not a
+    // page-level section of their own.
     expect(
-      within(screen.getByTestId("around-you")).getByRole("heading", { name: "Happening soon", level: 3 }),
-    ).toBeInTheDocument();
+      within(screen.getByTestId("feed-nearby")).getByTestId("happening-shelf"),
+    ).toBe(shelf);
     const cards = within(shelf).getAllByTestId("happening-card");
     expect(cards).toHaveLength(2);
     expect(within(cards[0]).getByText("Groceries bulk purchase")).toBeInTheDocument();
@@ -116,12 +117,12 @@ describe("The desktop as a command centre", () => {
   it("says what a returned person actually needs when nothing is scheduled", () => {
     renderHome({ happening: [], region: null });
     // With nothing dated, the rounds part steps aside entirely rather than
-    // leaving an empty rail; the shelf still explains what it will hold once
+    // leaving an empty rail; the block still explains what it will hold once
     // someone publishes, and offers the action.
     expect(screen.queryByTestId("happening-shelf")).not.toBeInTheDocument();
-    const around = screen.getByTestId("around-you");
-    expect(within(around).queryByRole("heading", { name: "Happening soon" })).not.toBeInTheDocument();
-    expect(within(around).getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
+    const feed = screen.getByTestId("feed-nearby");
+    expect(within(feed).queryByRole("heading", { name: /happening/i })).not.toBeInTheDocument();
+    expect(within(feed).getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
   });
 
   it("keeps the receipt scanner one tap away and names the wallet", () => {
@@ -132,9 +133,11 @@ describe("The desktop as a command centre", () => {
     expect(scan).toHaveAttribute("href", "/receipts");
     expect(scan).toHaveTextContent(/scan receipt/i);
     fireEvent.click(scan);
-    // The wallet is a folder of the Rewards & Wallet window.
-    const rewards = screen.getByTestId("window-rewards-and-wallet");
-    expect(rewards).toHaveAttribute("href", "/apps/rewards-and-wallet");
-    expect(screen.getByTestId("live-rewards").closest("a")).toHaveAttribute("href", "/receipts#voucher-wallet");
+    // The wallet is a folder of the Rewards & Wallet window — the counter row
+    // that used to sit under Home lives in its window now, only when real.
+    const rewards = WINDOWS.find((item) => item.slug === "rewards-and-wallet");
+    const wallet = rewards.shelves.find((folder) => folder.to === "/receipts#voucher-wallet");
+    expect(wallet).toBeTruthy();
+    expect(screen.getByTestId("window-rewards-and-wallet")).toHaveAttribute("href", "/apps/rewards-and-wallet");
   });
 });
