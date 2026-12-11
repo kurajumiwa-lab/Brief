@@ -45,7 +45,7 @@ export const WINDOWS = [
   {
     slug: "marketplace",
     title: "Marketplace",
-    tagline: "Goods, services, rentals and events.",
+    tagline: "Sell or rent goods, services, rentals and events.",
     icon: Store,
     // Terracotta — the category colour Goods already wears across search.
     tint: "from-accent-600 to-accent-500",
@@ -301,6 +301,12 @@ export const WINDOWS = [
         blurb: "What the wider network is talking about.",
         icon: MessagesSquare,
         to: "/community",
+      },
+      {
+        title: "Meet nearby",
+        blurb: "Co-buy, delivery or a meet-up with people close by.",
+        icon: Radio,
+        to: "/network?tab=suggested",
       },
       {
         title: "Parks & neighbourhoods",

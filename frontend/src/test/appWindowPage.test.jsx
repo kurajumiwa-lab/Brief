@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppWindowPage from "@/pages/desktop/AppWindowPage";
 import { WINDOWS, windowBySlug } from "@/config/windows";
 
@@ -12,6 +12,36 @@ import { WINDOWS, windowBySlug } from "@/config/windows";
  * where every folder is a real page. These tests walk the whole surface:
  * open, search, sort, switch views, come back, and recover from a bad URL.
  */
+
+// The two notices a window may surface read the account stores. The stores
+// are mocked here so the notices can be asserted by state: mid-setup shows the
+// one next step in My Wasta; waiting trades show in My Business; nothing real
+// shows nothing at all.
+const { identityState, stockState } = vi.hoisted(() => ({
+  identityState: {
+    contact: null,
+    affiliation: null,
+    licence: null,
+    load: () => Promise.resolve(),
+  },
+  stockState: {
+    movements: [],
+    fetchMovements: () => Promise.resolve(),
+  },
+}));
+
+vi.mock("@/stores/authStore", () => ({
+  useAuthStore: (selector) =>
+    (selector ? selector({ token: "t", vendor: { vendor_handle: "amina", business_name: "Amina", movements_completed: 2 } }) : {}),
+}));
+
+vi.mock("@/stores/identityStore", () => ({
+  useIdentityStore: (selector) => (selector ? selector(identityState) : identityState),
+}));
+
+vi.mock("@/stores/stockStore", () => ({
+  useStockStore: (selector) => (selector ? selector(stockState) : stockState),
+}));
 
 function openWindow(slug, { path } = {}) {
   return render(
@@ -26,6 +56,10 @@ function openWindow(slug, { path } = {}) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  identityState.contact = null;
+  identityState.affiliation = null;
+  identityState.licence = null;
+  stockState.movements = [];
 });
 
 describe("the opened window", () => {
@@ -154,5 +188,40 @@ describe("the opened window", () => {
       }
       view.unmount();
     }
+  });
+});
+
+describe("a window surfaces what is waiting inside it — only when something is", () => {
+  it("shows the one setup step in the My Wasta window", () => {
+    // A person mid-setup meets their next step inside their own window —
+    // one action, never a stack of zero counters.
+    openWindow("my-wasta");
+    const prompt = screen.getByTestId("setup-prompt");
+    expect(prompt).toHaveTextContent(/next step/i);
+    const link = within(prompt).getByRole("link");
+    expect(link.getAttribute("href")).toBeTruthy();
+  });
+
+  it("shows waiting trades in the My Business window, and nothing when none wait", () => {
+    stockState.movements = [
+      { id: "m1", status: "pending" },
+      { id: "m2", status: "confirmed" },
+    ];
+    const view = openWindow("my-business");
+    const notice = screen.getByTestId("window-notice");
+    expect(notice).toHaveTextContent(/2 trades waiting on your confirmation/i);
+    expect(within(notice).getByRole("link", { name: /open orders/i })).toHaveAttribute("href", "/orders");
+    view.unmount();
+
+    // Nothing waiting: the notice is gone entirely — no empty slot, no zero.
+    stockState.movements = [];
+    openWindow("my-business");
+    expect(screen.queryByTestId("window-notice")).not.toBeInTheDocument();
+  });
+
+  it("surfaces nothing in a window that has nothing to say", () => {
+    openWindow("marketplace");
+    expect(screen.queryByTestId("window-notice")).not.toBeInTheDocument();
+    expect(screen.getByTestId("folder-/regions")).toHaveAttribute("href", "/regions");
   });
 });

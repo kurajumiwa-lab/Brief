@@ -151,19 +151,22 @@ describe("The desktop opens on discovery", () => {
     expect(within(cards[0]).getByTestId("merch-card-save")).toBeInTheDocument();
   });
 
-  it("keeps community activity inside one local shelf, not a fifth section", () => {
+  it("keeps community talk in the feed's one community block", () => {
     renderHome();
-    // Nearby trade, deals, rounds and community live in ONE "Around you"
-    // shelf: four headings in a row is four sections competing. Community
-    // keeps its own rows and its own label, under the shelf's one heading.
-    const shelf = screen.getByTestId("around-you");
-    expect(within(shelf).getByRole("heading", { name: /^Around you$/i, level: 2 })).toBeInTheDocument();
-    expect(within(shelf).getByRole("heading", { name: /From the neighbourhood/i, level: 3 })).toBeInTheDocument();
+    // The neighbourhood conversation has one home now: block 03 of the
+    // feed — one shelf, named and labelled, rows unchanged.
+    const block = screen.getByTestId("feed-community");
+    const shelf = within(block).getByTestId("community-shelf");
+    expect(shelf).toHaveAttribute("aria-label", "Around the neighbourhood");
     const rows = within(shelf).getAllByTestId("community-row");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("Water is back on in Kibera")).toBeInTheDocument();
     expect(within(rows[0]).getByText("Notice")).toBeInTheDocument();
     expect(within(rows[0]).getByText("3 replies")).toBeInTheDocument();
+
+    // And the meet-nearby layer is folded into that same block — one action,
+    // not a banner floating on its own.
+    expect(within(block).getByTestId("meet-nearby")).toBeInTheDocument();
   });
 
   it("does not ship an empty community rail", () => {
@@ -182,24 +185,26 @@ describe("The desktop opens on discovery", () => {
     expect(aroundYou.shelves.some((shelf) => shelf.to === "/map")).toBe(true);
   });
 
-  it("orders the page: hero, quick access, windows, live activity, nearby, then the records", () => {
+  it("orders the page: hero, quick access, windows, then the discovery feed", () => {
     renderHome();
     const hero = screen.getByTestId("location-indicator");
     const quick = screen.getByTestId("quick-access");
     const desktop = screen.getByTestId("wasta-desktop");
-    const live = screen.getByTestId("live-activity");
-    const nearby = screen.getByTestId("nearby-shelf");
-    const community = screen.getByTestId("community-shelf");
+    const feed = screen.getByTestId("discover-feed");
+    const nearby = screen.getByTestId("feed-nearby");
+    const community = screen.getByTestId("feed-community");
 
     const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
     expect(after(hero, quick)).toBeTruthy();
     expect(after(quick, desktop)).toBeTruthy();
-    expect(after(desktop, live)).toBeTruthy();
-    expect(after(live, nearby)).toBeTruthy();
+    expect(after(desktop, feed)).toBeTruthy();
     expect(after(nearby, community)).toBeTruthy();
 
-    // The person's own records sit BELOW the marketplace, not above it.
+    // The person's own records sit at the END of the feed, not above the
+    // marketplace — the neighbourhood first, yourself last.
     const records = screen.getByTestId("identity-strip");
-    expect(after(community, records)).toBeTruthy();
+    const you = screen.getByTestId("feed-you");
+    expect(after(community, you)).toBeTruthy();
+    expect(within(you).getByTestId("identity-strip")).toBe(records);
   });
 });
