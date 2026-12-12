@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -145,19 +145,20 @@ describe("The desktop home puts nearby trade, rounds and deals in one discovery 
     expect(screen.getByTestId("window-wasta-editions")).toHaveAttribute("href", "/apps/wasta-editions");
   });
 
-  it("puts nearby trade and dated rounds together, with deals as discoveries", () => {
+  it("puts nearby trade and deals on the Nearby cover, dated rounds on their own", () => {
     renderHome();
     const nearby = screen.getByTestId("nearby-shelf");
-    const happening = screen.getByTestId("happening-shelf");
     const dealsRail = screen.getByTestId("deals-shelf");
 
-    // One neighbourhood story: what is for sale and what has a date, together
-    // in block 01 — and deals read as discoveries in the stories block.
-    expect(nearby.compareDocumentPosition(happening) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(happening.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(screen.getByTestId("feed-nearby")).getByTestId("nearby-shelf")).toBeInTheDocument();
-    expect(within(screen.getByTestId("feed-nearby")).getByTestId("happening-shelf")).toBeInTheDocument();
-    expect(within(screen.getByTestId("feed-stories")).getByTestId("deals-shelf")).toBeInTheDocument();
+    // Merch lives on one cover: what is for sale and what is on offer,
+    // together — and both under the cover that codes them.
+    expect(within(screen.getByTestId("feed-nearby")).getByTestId("nearby-shelf")).toBe(nearby);
+    expect(within(screen.getByTestId("feed-nearby")).getByTestId("deals-shelf")).toBe(dealsRail);
+    expect(nearby.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Dated rounds have their own cover — picked, not scrolled past.
+    fireEvent.click(screen.getByTestId("bookmark-events"));
+    expect(within(screen.getByTestId("feed-events")).getByTestId("happening-shelf")).toBeInTheDocument();
   });
 
   it("keeps the no-paid-placement promise visible on the feed", () => {

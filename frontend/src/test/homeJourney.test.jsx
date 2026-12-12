@@ -13,7 +13,7 @@
  * homeJourney plus the journey identities that should survive the rework.
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
@@ -126,68 +126,65 @@ describe("the desktop navigation", () => {
 });
 
 describe("the lower home is Wasta's living neighbourhood", () => {
-  it("reads as five blocks in order: neighbourhood, opportunities, community, stories, you", () => {
+  it("reads as six covers in order: near you, events, work, community, stories, you", () => {
     renderHome();
     const feed = screen.getByTestId("discover-feed");
 
-    const blocks = ["feed-nearby", "feed-opportunities", "feed-community", "feed-stories", "feed-you"];
-    let previous = null;
-    for (const testId of blocks) {
-      const block = within(feed).getByTestId(testId);
-      if (previous) {
-        expect(previous.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      }
-      previous = block;
+    // The strip is the collection: six mini covers, in the order the
+    // neighbourhood moves.
+    const covers = within(feed).getAllByRole("tab");
+    expect(covers.map((cover) => cover.textContent.trim())).toEqual([
+      "Near you", "Events", "Work", "Community", "Stories", "You",
+    ]);
+
+    // Each cover's picture is its one door — picked, the stage opens onto
+    // exactly the shelf the cover codes.
+    const doors = [
+      ["bookmark-nearby", "feed-nearby", /^explore nearby/i, regionPath(region)],
+      ["bookmark-events", "feed-events", /^see what's on/i, "/events"],
+      ["bookmark-work", "feed-opportunities", /^browse work/i, "/tasks"],
+      ["bookmark-community", "feed-community", /^explore community/i, "/community"],
+      ["bookmark-stories", "feed-stories", /^read more/i, "/editions"],
+      ["bookmark-you", "feed-you", /^view my activity/i, "/you"],
+    ];
+    for (const [tab, testId, name, href] of doors) {
+      fireEvent.click(screen.getByTestId(tab));
+      const stage = within(feed).getByTestId(testId);
+      expect(within(stage).getByRole("link", { name })).toHaveAttribute("href", href);
     }
-
-    // The headings speak the product's own language.
-    expect(within(feed).getByRole("heading", { name: /around your neighbourhood/i })).toBeInTheDocument();
-    expect(within(feed).getByRole("heading", { name: /opportunities around you/i })).toBeInTheDocument();
-    expect(within(feed).getByRole("heading", { name: /community connections/i })).toBeInTheDocument();
-    expect(within(feed).getByRole("heading", { name: /stories and local highlights/i })).toBeInTheDocument();
-    expect(within(feed).getByRole("heading", { name: /your personal activity/i })).toBeInTheDocument();
-
-    // And every block steps aside to exactly one destination.
-    expect(within(feed).getByRole("link", { name: /^explore nearby/i })).toHaveAttribute("href", regionPath(region));
-    expect(within(feed).getByRole("link", { name: /^explore community/i })).toHaveAttribute("href", "/community");
-    expect(within(feed).getByRole("link", { name: /^read more/i })).toHaveAttribute("href", "/editions");
-    expect(within(feed).getByRole("link", { name: /^view my activity/i })).toHaveAttribute("href", "/you");
   });
 
-  it("shows a heading and one action for each feed block", () => {
+  it("gives every cover one named door and keeps the essay out", () => {
     renderHome();
-    // The feed keeps one heading-shape rule per block: the block's own title,
-    // and at most one action. Card titles inside a block are card headings,
-    // not sections — the block never grows a second shelf title.
     const feed = screen.getByTestId("discover-feed");
-    const titles = {
-      "feed-nearby": "Around your neighbourhood",
-      "feed-community": "Community connections",
-      "feed-stories": "Stories and local highlights",
-      "feed-you": "Your personal activity",
-    };
-    for (const [testId, title] of Object.entries(titles)) {
-      const block = within(feed).getByTestId(testId);
-      expect(within(block).getByRole("heading", { name: title })).toBeInTheDocument();
+    // The review's strokes hold: no numbered blocks, no section blurbs —
+    // only content and the words a shelf needs.
+    const essays = within(feed).queryAllByRole("heading");
+    for (const heading of essays) {
+      expect(heading.textContent).not.toMatch(
+        /around your neighbourhood|opportunities around you|community connections|stories and local highlights|your personal activity|discover what|not another dashboard/i,
+      );
     }
-    // The opportunities block trades its header action for two honest rows.
-    const opps = within(feed).getByTestId("feed-opportunities");
-    expect(within(opps).getAllByRole("link")).toHaveLength(2);
+    // A picture with no name is a dead door for a screen reader: every
+    // cover's picture carries its function as its name.
+    for (const tab of within(feed).getAllByRole("tab")) {
+      fireEvent.click(tab);
+      const stage = screen.getByRole("tabpanel");
+      const hero = within(stage).getAllByRole("link")[0];
+      expect(hero.getAttribute("aria-label")).toBeTruthy();
+    }
   });
 
   it("shows each record once: trade in one place, community in another", () => {
     renderHome();
+    // Three independent collections, on three covers: nearby trade, dated
+    // rounds, community talk. Never the same record in two of them.
+    fireEvent.click(screen.getByTestId("bookmark-nearby"));
     expect(screen.getAllByText("10L jerrycan")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("bookmark-events"));
     expect(screen.getAllByText("Kisumu walk")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     expect(screen.getAllByText("Kisumu parents")).toHaveLength(1);
-
-    // Three independent collections: nearby trade, dated rounds, community
-    // talk. Never the same record in two of them.
-    const nearby = screen.getByTestId("nearby-shelf");
-    const happening = screen.getByTestId("happening-shelf");
-    const community = screen.getByTestId("community-shelf");
-    const all = new Set([nearby, happening, community]);
-    expect(all.size).toBe(3);
   });
 
   it("shows an honest empty state when nothing is local at all", () => {
@@ -216,22 +213,24 @@ describe("the lower home is Wasta's living neighbourhood", () => {
 
   it("keeps work opportunities and community in the same feed", () => {
     renderHome();
-    const feed = screen.getByTestId("discover-feed");
 
-    // Work opportunities have their own block with honest rows.
-    const work = within(feed).getByRole("link", { name: /local work and tasks/i });
+    // Work opportunities have their own cover with honest rows.
+    fireEvent.click(screen.getByTestId("bookmark-work"));
+    const work = screen.getByRole("link", { name: /local work and tasks/i });
     expect(work).toHaveAttribute("href", "/tasks");
-    const business = within(feed).getByRole("link", { name: /business opportunities/i });
+    const business = screen.getByRole("link", { name: /business opportunities/i });
     expect(business).toHaveAttribute("href", "/market-opportunities");
 
-    // Community talk with real join counts sits inside the community block.
+    // Community talk with real join counts sits inside the community cover.
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     expect(within(screen.getByTestId("feed-community")).getByText("Kisumu parents")).toBeInTheDocument();
   });
 
   it("keeps local activity summaries in the feed", () => {
     renderHome();
-    // "Your personal activity" is a compact summary with the identity strip
-    // and one way out — not a second set of counters.
+    // Picking "You" is a compact summary with the identity strip and one way
+    // out — not a second set of counters.
+    fireEvent.click(screen.getByTestId("bookmark-you"));
     const you = screen.getByTestId("feed-you");
     expect(within(you).getByTestId("identity-strip")).toBeInTheDocument();
     expect(within(you).getByRole("link", { name: /view my activity/i })).toHaveAttribute("href", "/you");
@@ -261,6 +260,7 @@ describe("the home journey in the customer's words", () => {
     renderHome();
     expect(screen.getAllByText(/sell/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/rent/i).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId("bookmark-work"));
     expect(screen.getAllByText(/local work/i).length).toBeGreaterThan(0);
 
     // Keep the platform gloss out of the home journey.
@@ -347,8 +347,9 @@ describe("the lower home consolidates what used to be live counters", () => {
 describe("Meet nearby is integrated with the community journey", () => {
   it("appears once inside the community block with one action and real suggestions", () => {
     renderHome();
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     const band = screen.getByTestId("meet-nearby");
-    // It is a part of the community block now — not a dashboard banner.
+    // It is a part of the community stage now — not a dashboard banner.
     expect(within(screen.getByTestId("feed-community")).getByTestId("meet-nearby")).toBe(band);
 
     // Exactly one action — the suggestions screen — never a wall of doors.
@@ -367,6 +368,7 @@ describe("Meet nearby is integrated with the community journey", () => {
 
   it("shows its reasons and its promise in the compact journey", () => {
     renderHome();
+    fireEvent.click(screen.getByTestId("bookmark-community"));
     const band = screen.getByTestId("meet-nearby");
     // One sentence explains the privacy before any profile is exchanged.
     expect(band.textContent).toMatch(/approximate area until you both agree to meet/i);

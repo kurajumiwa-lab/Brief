@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import EditionCover from "@/components/editions/EditionCover";
-import { categoryLabel, editionMeta } from "@/lib/editions";
+import { categoryLabel, disclosureFor, editionMeta } from "@/lib/editions";
 
 /**
  * ONE EDITION IN THE FEED — a cover, a category, a title, a publisher.
@@ -27,6 +27,11 @@ export default function EditionCard({ edition }) {
       <p className="mt-1 truncate text-2xs text-ink-4">
         {edition.publisher?.name} · {editionMeta(edition)}
       </p>
+      {disclosureFor(edition).sponsored && (
+        <p className="mt-1 text-2xs font-bold uppercase tracking-[0.1em] text-ink-4">
+          Sponsored · Paid partnership
+        </p>
+      )}
     </Link>
   );
 }

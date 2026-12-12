@@ -131,6 +131,8 @@ const NoticeBoardPage = lazy(() => import("@/pages/noticeboard/NoticeBoardPage")
 // is a link people share, so it opens for a stranger. The composer is not:
 // it is a publisher's desk and sits inside the shell, behind sign-in.
 const EditionsPage = lazy(() => import("@/pages/editions/EditionsPage"));
+const EditionsHome = lazy(() => import("@/pages/editions/EditionsHome"));
+const EditionsPolicyPage = lazy(() => import("@/pages/editions/EditionsPolicyPage"));
 const EditionViewerPage = lazy(() => import("@/pages/editions/EditionViewerPage"));
 const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerPage"));
 // Soko, the commercial network. The list, one listing and a shared link are
@@ -433,7 +435,9 @@ function AppRoutes() {
       <Route path="/merit/:handle" element={<MeritPage />} />
       {/* Wasta Editions: a public creative space. Browse it, open one and
           follow its button without an account. */}
-      <Route path="/editions" element={<EditionsPage />} />
+      <Route path="/editions" element={<EditionsHome />} />
+      <Route path="/editions/feed" element={<EditionsPage />} />
+      <Route path="/editions/policies" element={<EditionsPolicyPage />} />
       <Route path="/editions/:slug" element={<EditionViewerPage />} />
       {/* Soko: the open list, one listing, and the two link landings. A
           stranger reads; a member acts; the server enforces both. */}

@@ -37,6 +37,49 @@ export function categoryLabel(key) {
 }
 
 /**
+ * THE PUBLICATIONS — the editorial desks of the African Stories Network.
+ *
+ * A category says what record an edition is attached to; a publication says
+ * which desk it belongs to. These four are the network's launch sections —
+ * real filterable surfaces backed by `editions.section`, not labels. Named
+ * publications grow from them as local editors join: an editor builds The
+ * Enterprise Journal for their city on top of the `enterprise` desk.
+ */
+export const PUBLICATIONS = [
+  { key: "enterprise", name: "The Enterprise Journal", blurb: "Business, trade and markets.",
+    photo: "commerce-goods" },
+  { key: "ideas", name: "The African Essay", blurb: "Ideas, literature and opinion.",
+    photo: "people-street" },
+  { key: "experiences", name: "The Human Story", blurb: "Personal experiences and professions.",
+    photo: "work-technician" },
+  { key: "neighbourhoods", name: "The Local Ledger", blurb: "Neighbourhoods, traders and local news.",
+    photo: "banner-street" },
+];
+
+export const PUBLICATION_BY_KEY = Object.fromEntries(PUBLICATIONS.map((p) => [p.key, p]));
+
+/** How long the words in an edition take to read: about 200 words a minute. */
+export function readingMinutes(edition) {
+  const words = [edition?.title, edition?.summary, ...(edition?.slides || [])]
+    .flatMap((part) => (typeof part === "string" ? [part] : [part?.heading, part?.body, ...(part?.bullets || [])]))
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+/**
+ * The trust marker every piece of content carries. A sponsored edition is a
+ * paid partnership and says so; everything else is editorial and says that.
+ * Both link to the policy — the label and the promise live in one place.
+ */
+export function disclosureFor(edition) {
+  return edition?.category === "sponsored"
+    ? { label: "Sponsored · Paid partnership", sponsored: true }
+    : { label: "Editorial · Independent voice", sponsored: false };
+}
+
+/**
  * The five plates a cover can be when there is no photograph. A cover without
  * an image is a designed object, not a missing one — which is what lets a
  * first-time publisher with no photographs still put out something that looks

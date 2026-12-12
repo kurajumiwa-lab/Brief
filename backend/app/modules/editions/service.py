@@ -152,6 +152,7 @@ def _summary(edition: Edition, vendor: Vendor, profile: VendorProfile | None,
         "summary": edition.summary,
         "category": edition.subject_kind,
         "category_label": templates.CATEGORIES[edition.subject_kind],
+        "section": edition.section,
         "cover_url": edition.cover_url,
         "cover_tone": edition.cover_tone,
         "slide_count": len(edition.slides or []),
@@ -217,6 +218,7 @@ async def create(db: AsyncSession, actor: Vendor, body: EditionIn) -> dict:
         summary=body.summary,
         cover_url=body.cover_url or None,
         cover_tone=body.cover_tone,
+        section=body.section,
         slides=stored,
         destination_url=body.destination_url or None,
         status="published" if body.publish else "draft",
@@ -247,6 +249,8 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Editi
         edition.cover_url = patch.cover_url or None
     if "cover_tone" in sent:
         edition.cover_tone = patch.cover_tone
+    if "section" in sent:
+        edition.section = patch.section
     if "destination_url" in sent:
         edition.destination_url = patch.destination_url or None
         if edition.subject_kind == "sponsored" and not edition.destination_url:
@@ -305,10 +309,13 @@ async def _one(db: AsyncSession, edition_id: UUID, viewer: Vendor | None, *, own
 
 
 async def feed(db: AsyncSession, viewer: Vendor | None, *, category: str | None = None,
+               section: str | None = None,
                q: str = "", publisher: str = "", offset: int = 0, limit: int = 24) -> dict:
     stmt = _listing_publisher().where(Edition.status == "published", _in_good_standing())
     if category:
         stmt = stmt.where(Edition.subject_kind == category)
+    if section:
+        stmt = stmt.where(Edition.section == section)
     if publisher:
         stmt = stmt.where(Vendor.vendor_handle == publisher.lower().lstrip("@"))
     if q:

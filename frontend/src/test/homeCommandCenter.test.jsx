@@ -71,6 +71,7 @@ describe("The desktop as a command centre", () => {
       // person's own identity all still render.
       expect(screen.getByTestId("home-hero")).toBeInTheDocument();
       expect(screen.getByTestId("wasta-desktop")).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("bookmark-you"));
       expect(screen.getByTestId("identity-strip")).toBeInTheDocument();
       // Selling tools are not on Home at all — they live behind the My
       // Business window, so an upstream failure cannot strand them here.
@@ -82,6 +83,7 @@ describe("The desktop as a command centre", () => {
 
   it("merges page and home office into one identity strip with a WhatsApp share", () => {
     renderHome();
+    fireEvent.click(screen.getByTestId("bookmark-you"));
     const strip = screen.getByTestId("identity-strip");
     expect(within(strip).getByText(/\/p\/ogallo/)).toBeInTheDocument();
     expect(within(strip).getByText("Kisumu Hospitality Association")).toBeInTheDocument();
@@ -94,11 +96,12 @@ describe("The desktop as a command centre", () => {
 
   it("shows dated rounds as a compact shelf with real join counts, not a second feed", () => {
     renderHome();
+    fireEvent.click(screen.getByTestId("bookmark-events"));
     const shelf = screen.getByTestId("happening-shelf");
-    // Inside the feed's neighbourhood block the rounds are one part, not a
+    // On the Events cover the rounds are one part of the collection, not a
     // page-level section of their own.
     expect(
-      within(screen.getByTestId("feed-nearby")).getByTestId("happening-shelf"),
+      within(screen.getByTestId("feed-events")).getByTestId("happening-shelf"),
     ).toBe(shelf);
     const cards = within(shelf).getAllByTestId("happening-card");
     expect(cards).toHaveLength(2);
