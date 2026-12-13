@@ -728,6 +728,9 @@ app.include_router(grabhub_router, prefix="/api/grabhub", tags=["GrabHub merchan
 from app.modules.editions.router import router as editions_router  # noqa: E402
 app.include_router(editions_router, prefix="/api/editions", tags=["Wasta Editions"])
 
+from app.modules.invoicing.router import router as invoicing_router  # noqa: E402
+app.include_router(invoicing_router, prefix="/api/invoicing", tags=["Invoicing"])
+
 # Soko — the commercial network: clearance, adverts and artist rate cards in
 # one listing table. The open list and shared links are public reads; every
 # write depends on get_current_vendor at the route.

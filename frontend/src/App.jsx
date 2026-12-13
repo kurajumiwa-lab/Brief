@@ -172,6 +172,9 @@ const OrdersPage = lazy(() => import("@/pages/orders/OrdersPage"));
 const RepeatOrderPage = lazy(() => import("@/pages/orders/RepeatOrderPage"));
 const TradeRecordsPage = lazy(() => import("@/pages/orders/TradeRecordsPage"));
 const OrderDetailPage = lazy(() => import("@/pages/orders/OrderDetailPage"));
+const InvoicesPage = lazy(() => import("@/pages/invoicing/InvoicesPage"));
+const InvoiceComposerPage = lazy(() => import("@/pages/invoicing/InvoiceComposerPage"));
+const InvoiceDetailPage = lazy(() => import("@/pages/invoicing/InvoiceDetailPage"));
 const WorkPage = lazy(() => import("@/pages/work/WorkPage"));
 const SurfaceFeed = lazy(() => import("@/pages/surface/SurfaceFeed"));
 const SearchHub = lazy(() => import("@/pages/search/SearchHub"));
@@ -604,6 +607,12 @@ function AppRoutes() {
           <Route path="/orders/repeat" element={<RepeatOrderPage />} />
           <Route path="/orders/records" element={<TradeRecordsPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
+          {/* Invoices: the document engine from the KRA invoicing brief.
+              `/invoices/new` is a static segment and therefore outranks the
+              `/invoices/:id` detail route. */}
+          <Route path="/invoices" element={<InvoicesPage />} />
+          <Route path="/invoices/new" element={<InvoiceComposerPage />} />
+          <Route path="/invoices/:id" element={<InvoiceDetailPage />} />
           <Route path="/work" element={<WorkPage />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/stock" element={<StockRoute />} />

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle, ArrowLeft, BookOpen, Check, CheckCircle2, Clock3, Copy,
-  HelpCircle, MapPin, MessageCircle, PackageCheck, Phone, RotateCcw, ShieldCheck, Truck, XCircle,
+  FileText, HelpCircle, MapPin, MessageCircle, PackageCheck, Phone, RotateCcw, ShieldCheck, Truck, XCircle,
 } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -469,6 +469,7 @@ export default function OrderDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {isBuyer && order.status === "received" && <Link to="/orders/repeat" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700"><RotateCcw size={14} aria-hidden="true" /> Repeat an order</Link>}
           {isParticipant && <Button size="sm" variant="secondary" onClick={downloadRecord}>Download order record</Button>}
+          {isSupplier && <Link to={`/invoices/new?movement=${id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge-2 px-3 text-xs font-semibold text-ink-2 hover:bg-surface-2" data-testid="order-invoice"><FileText size={14} aria-hidden="true" /> Create invoice</Link>}
           {isParticipant && <Link to="/orders/records" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge-2 px-3 text-xs font-semibold text-ink-2 hover:bg-surface-2"><BookOpen size={14} aria-hidden="true" /> My records</Link>}
           {isParticipant && <Button size="sm" variant="secondary" icon={MessageCircle} loading={busy === "Opening conversation"} onClick={openChat}>Order chat</Button>}
           {isBuyer && order.supplier?.call_phone && <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge-2 px-3 text-xs font-semibold text-ink-2 hover:bg-surface-2" href={`tel:${order.supplier.call_phone}`} aria-label={`Call ${supplierName}`}><Phone size={14} aria-hidden="true" /> Call supplier</a>}

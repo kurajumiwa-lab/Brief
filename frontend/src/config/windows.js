@@ -265,6 +265,12 @@ export const WINDOWS = [
         to: "/orders/records",
       },
       {
+        title: "Invoices",
+        blurb: "Buyer-ready invoices with your KRA PIN.",
+        icon: FileText,
+        to: "/invoices",
+      },
+      {
         title: "Calendar & bookings",
         blurb: "Your diary: rounds, sessions and stops.",
         icon: CalendarDays,
