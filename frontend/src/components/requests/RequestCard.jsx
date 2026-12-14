@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Package, Users, Truck, Wrench, Footprints, HeartHandshake, MapPin, Check, Clock3, X,
 } from "lucide-react";
@@ -8,6 +9,8 @@ import { requestsAPI, apiError } from "@/lib/api";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/components/ui/Toast";
 import FitChecklist from "@/components/requests/FitChecklist";
+import TradeProtectionPanel from "@/components/trust/TradeProtectionPanel";
+import { LevelBadge, FulfilmentChip } from "@/components/trust/TrustSignals";
 import { num, relativeTime } from "@/lib/formatters";
 import { distanceAway } from "@/lib/distance";
 
@@ -152,6 +155,37 @@ export default function RequestCard({ request, mode = "open", onChange }) {
                   {offer.price_kes ? <strong className="tabular-nums">KSh {num(offer.price_kes)}</strong> : "Price on call"}
                   {offer.lead_time ? ` · ${offer.lead_time}` : ""}
                 </p>
+                {offer.responder && (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1" data-testid="offer-responder">
+                    <Link
+                      to={`/page/${offer.responder.vendor_handle}`}
+                      className="text-2xs font-semibold text-ink-2 truncate hover:text-ink-1"
+                    >
+                      {offer.responder.business_name}
+                    </Link>
+                    <LevelBadge vendor={offer.responder} size="xs" />
+                    {offer.responder.fulfillment_rate != null && offer.responder.movements_completed >= 3 && (
+                      <FulfilmentChip rate={offer.responder.fulfillment_rate} />
+                    )}
+                    {offer.responder.quotes_label && (
+                      <Badge variant="gray" size="xs" title="How fast this business usually answers requests">
+                        {offer.responder.quotes_label}
+                      </Badge>
+                    )}
+                    {offer.responder.tax_ready && (
+                      <Badge
+                        variant="brand"
+                        size="xs"
+                        title="Sends invoices with KRA PIN and serial numbers — commercial invoices today, KRA tax invoices once eTIMS transmission is live."
+                      >
+                        Tax-ready invoices
+                      </Badge>
+                    )}
+                    {offer.responder.active_label && (
+                      <span className="text-2xs text-ink-4">{offer.responder.active_label}</span>
+                    )}
+                  </div>
+                )}
                 <p className="text-2xs text-ink-4 truncate">{offer.note}</p>
               </div>
               <Button size="sm" variant="secondary" icon={Check} loading={busy} onClick={() => accept(offer)}>
@@ -160,6 +194,11 @@ export default function RequestCard({ request, mode = "open", onChange }) {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Waiting is the anxious moment — say why the trade is safe here. */}
+      {isMine && open && !(request.offers || []).length && (
+        <TradeProtectionPanel compact className="mt-2" />
       )}
 
       {isMine && request.status === "fulfilled" && (

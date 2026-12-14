@@ -28,6 +28,7 @@ import {
 } from "@/components/tasks/TemporaryJobsSection";
 import RequestComposer from "@/components/requests/RequestComposer";
 import RequestCard from "@/components/requests/RequestCard";
+import TradeProtectionPanel from "@/components/trust/TradeProtectionPanel";
 import { JOB_TILES } from "@/config/navigation";
 import { useStockStore } from "@/stores/stockStore";
 import { useChatStore } from "@/stores/chatStore";
@@ -134,6 +135,9 @@ function ActionCenter({ search, onSearch, onPost, goType, refreshKey }) {
           </div>
         )}
       </section>
+
+      {/* ── why the trade is safe here ──────────────────────────────────── */}
+      <TradeProtectionPanel />
 
       {/* ── context: same results, other views ──────────────────────────── */}
       <section className="flex flex-wrap gap-2">
