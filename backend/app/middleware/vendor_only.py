@@ -66,6 +66,10 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         # A referral link arrives in WhatsApp. Opening it needs no
                         # account; claiming it is a POST and stays behind auth.
                         "/api/referrals/public/",
+                        # The invoicing badge: whether a seller sends tax-ready
+                        # invoices is published so a buyer can choose a
+                        # professional counterparty. The PIN never travels here.
+                        "/api/invoicing/sellers/",
                         # The referral index is browsable before sign-in. Its
                         # share-link landing records a click; claiming is a POST
                         # and stays behind auth.

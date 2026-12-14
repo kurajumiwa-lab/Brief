@@ -310,3 +310,24 @@ async def test_serial_counters_live_with_the_profile(client):
             select(InvoiceSerial).where(InvoiceSerial.vendor_id == uuid.UUID(vendor_id))
         )).scalars().all()
     assert {row.series for row in rows} == {"A", "C", "D"}
+
+
+async def test_public_badge_signals_tax_ready_without_the_pin(client):
+    """The professional signal any buyer can see — and the one thing they
+    must never see there: the PIN itself."""
+    vendor_id, headers = await _seller(client)
+
+    # No profile → no badge. The empty counter is honest.
+    r = await client.get(f"{ROOT}/sellers/{vendor_id}")
+    assert r.status_code == 200
+    assert r.json() == {"invoicing": False}
+
+    await _profile(client, headers, name="Acme Supplies Ltd")
+    r = await client.get(f"{ROOT}/sellers/{vendor_id}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["invoicing"] is True
+    assert body["registered_name"] == "Acme Supplies Ltd"
+    assert body["vat_status"] == "vat_16"
+    assert "kra_pin" not in str(body)
+    assert GOOD_PIN not in str(body)

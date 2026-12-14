@@ -25,6 +25,22 @@ Member = Annotated[Vendor, Depends(get_current_vendor)]
 Session = Annotated[AsyncSession, Depends(get_db)]
 
 
+@router.get("/sellers/{vendor_id}", summary="Public: does this seller issue tax-ready invoices?")
+async def seller_badge(vendor_id: UUID, db: Session):
+    """The professional money signal, public and PIN-free. A business that
+    sends invoices with KRA PIN and serial numbers is a counterparty you can
+    put in your books. `vat_status` helps a buyer know what to expect on the
+    document; the PIN itself never leaves the authenticated profile routes."""
+    profile = await service.get_profile(db, vendor_id)
+    if profile is None:
+        return {"invoicing": False}
+    return {
+        "invoicing": True,
+        "registered_name": profile.registered_name,
+        "vat_status": profile.vat_status,
+    }
+
+
 @router.get("/profile", summary="My tax profile")
 async def get_profile(member: Member, db: Session):
     profile = await service.get_profile(db, member.id)

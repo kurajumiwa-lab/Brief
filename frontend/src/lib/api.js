@@ -947,6 +947,8 @@ export const invoicingAPI = {
   issue: (id) => api.post(`/invoicing/invoices/${id}/issue`),
   void: (id) => api.post(`/invoicing/invoices/${id}/void`),
   credit: (id, data) => api.post(`/invoicing/invoices/${id}/credit`, data),
+  /** Public: whether this seller sends tax-ready invoices (never the PIN). */
+  sellerBadge: (vendorId) => api.get(`/invoicing/sellers/${vendorId}`),
 };
 
 // ── Subscription billing (v2.15, Track 2) ──────────────────────────────────

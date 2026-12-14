@@ -30,7 +30,7 @@ import { Check } from "@/components/forms/GroupForm";
 import VendorLocationFields, { emptyVendorLocation, vendorLocationPayload } from "@/components/vendor/VendorLocationFields";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
-import { vendorAPI, stockAPI, passportAPI, credentialsAPI, professionalAPI, apiError } from "@/lib/api";
+import { vendorAPI, stockAPI, passportAPI, credentialsAPI, professionalAPI, invoicingAPI, apiError } from "@/lib/api";
 import { CREDENTIALS_ENABLED, PROFESSIONAL_PROFILE_ENABLED } from "@/config/flags";
 import ProfessionalCard from "@/components/professional/ProfessionalCard";
 import CredentialBadge from "@/components/credentials/CredentialBadge";
@@ -80,6 +80,7 @@ export default function VendorProfile() {
   const [perf, setPerf] = useState(null);
   const [credentials, setCredentials] = useState([]);
   const [proCard, setProCard] = useState(null);
+  const [taxBadge, setTaxBadge] = useState(null);
   const [error, setError] = useState(null);   // describeFailure(...) — see @/lib/failure
   const [editing, setEditing] = useState(false);
   const [sourcing, setSourcing] = useState(null);
@@ -93,6 +94,21 @@ export default function VendorProfile() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const own = me?.vendor_handle === handle;
+
+  // The professional money signal: a counterparty who sends invoices with a
+  // KRA PIN and serial numbers. One small public fetch; nothing if it fails.
+  // Fully optional-chained: suites that mock @/lib/api wholesale must never
+  // see this effect throw.
+  useEffect(() => {
+    let alive = true;
+    setTaxBadge(null);
+    const load = invoicingAPI?.sellerBadge;
+    if (!vendor?.id || typeof load !== "function") return undefined;
+    Promise.resolve(load(vendor.id))
+      .then((r) => { if (alive) setTaxBadge(r?.data || null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [vendor?.id]);
 
   useEffect(() => {
     let alive = true;
@@ -368,6 +384,17 @@ export default function VendorProfile() {
                 )}
               </div>
               <TrustRow vendor={vendor} className="mt-2.5" />
+              {taxBadge?.invoicing && (
+                <span className="mt-2 inline-flex" data-testid="tax-ready-badge">
+                  <Badge
+                    variant="brand"
+                    size="xs"
+                    title={`${taxBadge.registered_name || "This business"} sends invoices with KRA PIN and serial numbers — commercial invoices today, KRA tax invoices once eTIMS transmission is live.`}
+                  >
+                    Tax-ready invoices
+                  </Badge>
+                </span>
+              )}
               <VerifiedStrip
                 headline={passport?.headline}
                 facts={passport?.facts}

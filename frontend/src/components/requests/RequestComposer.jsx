@@ -132,9 +132,9 @@ export default function RequestComposer({ open, onClose, defaultType = "stock", 
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-ink-1">Post a request</h2>
+            <h2 className="text-lg font-bold text-ink-1">Ask for a price</h2>
             <p className="text-2xs text-ink-3 mt-0.5">
-              Reach relevant vendors, workers and service providers in your network.
+              Tap your answers. Nearby businesses reply with a rate — and you can negotiate before you commit.
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="text-ink-4 hover:text-ink-1 cursor-pointer">
@@ -286,9 +286,12 @@ export default function RequestComposer({ open, onClose, defaultType = "stock", 
 
         <div className="flex items-center gap-2">
           <Button type="submit" block loading={busy} disabled={busy}>
-            {busy ? "Posting…" : "Post my request"}
+            {busy ? "Sending…" : "Ask for a price"}
           </Button>
         </div>
+        <p className="text-2xs text-ink-4 text-center">
+          Your request, the offers and the accepted deal stay in Wasta — records and invoices live in your books, not in a chat that scrolls away.
+        </p>
         {busy && <Spinner size={12} className="sr-only" />}
       </form>
     </div>
