@@ -65,7 +65,6 @@ export default function InvoiceComposerPage() {
         }
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movementId]);
 
   const allowedRates = RATES_BY_STATUS[profile?.vat_status] || ["out_of_scope"];

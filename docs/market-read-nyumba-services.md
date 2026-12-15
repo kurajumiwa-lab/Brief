@@ -106,7 +106,41 @@ The gap is aura and surfacing.** Evidence, module by module:
 7. **P1.5 journal export + P2 fiscalisation** — the backend moat that makes
    "the professional side" literal: books, tax, compliance.
 
-## 7. Constraints this all obeys (standing, binding)
+## 7. The feed solve — articles in the feed, nothing under the covers (2026-12-15)
+
+The home feed's lower half was a DVD menu — six covers and one stage — so a
+passer-by who never tapped a cover never learned that stories, events, work,
+community or their own week existed at all. The founder's direction, with the
+YouTube in-feed story-card drift in hand, settles the shape: articles "all
+over, product linked or marketing outreach" must be "accessible in the home
+feed in a way they stand out", "in a minimalist look rather than the whole
+screen", and the feed must be solved so nothing hides "under the bookmark
+carousel".
+
+- **The story layer leads the feed.** Editions render as slim in-feed cards:
+  the publisher's tone plate with the category's own icon (a designed cover
+  that costs no data), the desk it belongs to (The Enterprise Journal), the
+  headline, a summary, the parts dots and "N slides", the publisher and the
+  age. Editorial cards say "Editorial · Independent voice"; paid ones say
+  "Sponsored · Paid partnership" on the card itself. A product-linked
+  edition wears its live record's name as a real second door. No full-screen
+  takeover — the tap opens the reader.
+- **Nothing hides under a cover.** The stage is gone. The six movements —
+  Stories · Near you · Events · Work · Community · You — are all visible on
+  the one scroll, each wearing its cover as a small section mark (picture +
+  two-word label) that still acts as its one named door. The reader's own
+  bookmarks sit at the end as direct doors with the "+".
+- **The five lower-home rules hold:** no duplicated navigation (Work's rows
+  ARE its options, so its chips are suppressed), no empty counters (no
+  stories? one quiet "publish here" line — the feed invents none), one
+  discovery feed, personalised (the one search narrows the stories too),
+  progressive disclosure (the story layer leads; the week stays a
+  disclosure).
+
+Pinned in `frontend/src/test/feedStories.test.jsx`; the home contracts moved
+with it in `homeJourney`, `homeDiscovery` and `discoveryBookmarks`.
+
+## 8. Constraints this all obeys (standing, binding)
 
 - Upper shelves (greeting/search, quick access, eight windows) stay primary.
 - No new lower-home shelves; lighter, more editorial, more intelligent.
