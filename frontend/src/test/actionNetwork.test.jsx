@@ -176,7 +176,7 @@ describe("Browse action center", () => {
     fireEvent.change(screen.getByPlaceholderText(/20 bags of maize flour/), {
       target: { value: "2 crates of soda for a funeral this weekend" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Post my request/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a price/ }));
     await waitFor(() => expect(requestsAPI.create).toHaveBeenCalled());
     const body = fixtures.posted[0];
     expect(body.request_type).toBe("stock");

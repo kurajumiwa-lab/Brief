@@ -82,6 +82,7 @@ vi.mock("@/lib/api", () => {
     passportAPI: { publicView: vi.fn(() => ok({ score: { trust_score: 75, tier: "established" }, public_claims: [] })), catalog: vi.fn(() => ok({ claims: [], checklists: [] })), of: vi.fn(() => ok({ score: { trust_score: 75, tier: "established" }, public_claims: [] })) },
     growthAPI: { blueprint: vi.fn(() => ok({})), pulse: vi.fn(() => ok({ tasks: { done_count: 2, total_count: 5 } })) },
     requestsAPI: { list: vi.fn(() => ok([])) },
+    invoicingAPI: { sellerBadge: vi.fn(() => ok({ invoicing: false })) },
     offeringsAPI: { mine: vi.fn(() => ok({ items: [], counts: {} })), of: vi.fn(() => ok({ items: [], counts: {} })) },
     onboardingAPI: { get: vi.fn(() => ok({ completion: 1, steps: [] })) },
     // the home hub reads four live counts
@@ -125,6 +126,7 @@ const mount = (ui, path = "/") =>
     </MemoryRouter>
   );
 
+// eslint-disable-next-line no-unused-vars -- kept as the probe component for location tests
 function LocationProbe() {
   const { pathname, search } = useLocation();
   return <output data-testid="current-location">{pathname}{search}</output>;

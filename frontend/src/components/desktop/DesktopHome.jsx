@@ -21,9 +21,10 @@ import { editionsAPI } from "@/lib/api";
  *     Navigation architecture. Compact. It does not repeat itself.
  *
  *   LOWER — WASTA'S LIVING NEIGHBOURHOOD
- *     "Discover what's happening": one editorial feed in five blocks — around
- *     your neighbourhood, opportunities, community connections, stories and
- *     local highlights, your personal activity.
+ *     One editorial flow, nothing hidden under a cover: the network's stories
+ *     lead it (editorial, product-linked and sponsored, each labelled where
+ *     it is read), then near you, events, work, community and you — every
+ *     movement visible on the scroll, wearing its cover as a section mark.
  *     Content, not dashboards.
  *
  * THE RULE THE FEED KEEPS: if a function already has a window, the feed never
@@ -136,6 +137,7 @@ export default function DesktopHome({
       .then(({ data }) => setStories((data.items || []).slice(0, 3)))
       .catch(() => {});
   }, []);
+  const storiesMatches = useMemo(() => stories.filter(matches), [stories, matches]);
 
   const badges = useMemo(() => {
     const workCount = (taskData?.days || []).reduce(
@@ -206,7 +208,7 @@ export default function DesktopHome({
         page={page}
         institution={institution}
         rank={rank}
-        stories={stories}
+        stories={storiesMatches}
         workCount={(taskData?.days || []).reduce((sum, day) => sum + (day.available || 0), 0)}
         agenda={agenda}
         agendaLoading={agendaLoading}

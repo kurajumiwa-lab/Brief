@@ -932,6 +932,25 @@ export const receiptsAPI = {
   one: (id) => api.get(`/payments/intents/${id}`),
 };
 
+// ── Invoicing (Kenya tax invoices) ─────────────────────────────────────────
+// The document engine from the KRA invoicing brief: a tax profile, gapless
+// serials, credit notes that name their originals. Print/share is the page's
+// job; nothing here claims fiscalisation that has not happened.
+export const invoicingAPI = {
+  profile: () => api.get("/invoicing/profile"),
+  saveProfile: (data) => api.put("/invoicing/profile", data),
+  prefill: (movementId) => api.get("/invoicing/prefill", { params: { movement_id: movementId } }),
+  create: (data) => api.post("/invoicing/invoices", data),
+  list: (params) => api.get("/invoicing/invoices", { params: noEmpty(params) }),
+  get: (id) => api.get(`/invoicing/invoices/${id}`),
+  update: (id, data) => api.patch(`/invoicing/invoices/${id}`, data),
+  issue: (id) => api.post(`/invoicing/invoices/${id}/issue`),
+  void: (id) => api.post(`/invoicing/invoices/${id}/void`),
+  credit: (id, data) => api.post(`/invoicing/invoices/${id}/credit`, data),
+  /** Public: whether this seller sends tax-ready invoices (never the PIN). */
+  sellerBadge: (vendorId) => api.get(`/invoicing/sellers/${vendorId}`),
+};
+
 // ── Subscription billing (v2.15, Track 2) ──────────────────────────────────
 // Separate from transaction payments on purpose: this charges for access to the
 // platform, not for goods. Every response carries `billing.live`.

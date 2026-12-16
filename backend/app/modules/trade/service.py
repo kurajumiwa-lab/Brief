@@ -19,9 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.market_locks import MarketZone
 from app.models.notification import NotificationType
 from app.models.vendor import Vendor
+from app.modules.invoicing.models import SellerTaxProfile
 from app.modules.standing import catalog as claim_catalog
 from app.modules.standing import service as standing
 from app.modules.standing.models import BusinessClaim, ClaimStatus
+from app.modules.statuses.models import BusinessStatus
 from app.modules.trade.models import (
     BusinessRequest,
     OfferStatus,
@@ -36,6 +38,7 @@ from app.platform.event_outbox import emit
 from app.services.notification_service import create_notification
 from app.services import location_privacy
 from app.services.routing import haversine_km
+from app.services.stock_engine import fulfillment_rate
 
 log = logging.getLogger("brief.trade")
 
@@ -104,6 +107,7 @@ async def to_dict(db: AsyncSession, r: BusinessRequest, viewer: Vendor) -> dict:
         select(RequestOffer).where(RequestOffer.request_id == r.id)
         .order_by(RequestOffer.created_at.asc())
     )).scalars().all()
+    responder_map = await responder_signals(db, [o.responder_vendor_id for o in offers])
     zone_name = None
     if r.zone_id:
         zone_name = (await db.get(MarketZone, r.zone_id)).name
@@ -144,10 +148,10 @@ async def to_dict(db: AsyncSession, r: BusinessRequest, viewer: Vendor) -> dict:
         # The requester sees every offer; everyone else sees only the count and
         # their own. An offer is a negotiation, not a public price list.
         "offers": (
-            [offer_dict(o, viewer) for o in offers] if is_requester
-            else [offer_dict(o, viewer) for o in offers if o.responder_vendor_id == viewer.id]
+            [offer_dict(o, viewer, responder_map.get(str(o.responder_vendor_id))) for o in offers] if is_requester
+            else [offer_dict(o, viewer, responder_map.get(str(o.responder_vendor_id))) for o in offers if o.responder_vendor_id == viewer.id]
         ),
-        "my_offer": next((offer_dict(o, viewer) for o in offers if o.responder_vendor_id == viewer.id), None),
+        "my_offer": next((offer_dict(o, viewer, responder_map.get(str(o.responder_vendor_id))) for o in offers if o.responder_vendor_id == viewer.id), None),
         "accepted_offer_id": str(r.accepted_offer_id) if r.accepted_offer_id else None,
         "is_mine": mine,
         "created_at": r.created_at.isoformat(),
@@ -169,7 +173,86 @@ async def to_dict(db: AsyncSession, r: BusinessRequest, viewer: Vendor) -> dict:
     return out
 
 
-def offer_dict(o: RequestOffer, viewer: Vendor) -> dict:
+def _reply_words(hours: float | None) -> str | None:
+    """How fast a business usually answers a request — said only when it is
+    worth saying. Three samples or silence; slower than a day gets no chip."""
+    if hours is None or hours > 48:
+        return None
+    return "Usually quotes same day" if hours <= 12 else "Usually quotes within a day"
+
+
+def _active_words(days: int | None) -> str | None:
+    if days is None or days > 30:
+        return None
+    if days == 0:
+        return "Active today"
+    if days == 1:
+        return "Active yesterday"
+    return f"Active {days} days ago"
+
+
+async def responder_signals(db: AsyncSession, responder_ids: list) -> dict:
+    """What a comparing buyer may honestly see about each business that
+    offered: identity, fulfilment (the vendor's own counters), whether they
+    send tax-ready invoices, how fast they usually quote, and whether the
+    network has seen them lately. Every chip is a fact or it is absent — an
+    unbacked signal is worse than no signal."""
+    ids = list({i for i in responder_ids if i})
+    if not ids:
+        return {}
+    vendors = (await db.execute(select(Vendor).where(Vendor.id.in_(ids)))).scalars().all()
+    tax_ready = {
+        str(row[0]) for row in (await db.execute(
+            select(SellerTaxProfile.vendor_id).where(SellerTaxProfile.vendor_id.in_(ids))
+        )).all()
+    }
+    # Reply speed: each recent offer measured from the moment its request was
+    # posted. The latest 15 per business, 3 samples to speak at all.
+    rows = (await db.execute(
+        select(RequestOffer.responder_vendor_id, RequestOffer.created_at,
+               BusinessRequest.created_at)
+        .join(BusinessRequest, BusinessRequest.id == RequestOffer.request_id)
+        .where(RequestOffer.responder_vendor_id.in_(ids))
+        .order_by(RequestOffer.created_at.desc())
+        .limit(60)
+    )).all()
+    lags: dict = {}
+    last_offer: dict = {}
+    for responder_id, offered_at, asked_at in rows:
+        last_offer.setdefault(responder_id, offered_at)
+        if offered_at and asked_at and len(lags.get(responder_id, [])) < 15:
+            lags.setdefault(responder_id, []).append(
+                (offered_at - asked_at).total_seconds() / 3600.0
+            )
+    status_rows = (await db.execute(
+        select(BusinessStatus.vendor_id, func.max(BusinessStatus.created_at))
+        .where(BusinessStatus.vendor_id.in_(ids))
+        .group_by(BusinessStatus.vendor_id)
+    )).all()
+    last_status = {vendor_id: at for vendor_id, at in status_rows}
+    now = datetime.utcnow()
+    out = {}
+    for v in vendors:
+        samples = sorted(lags.get(v.id, []))
+        median = samples[len(samples) // 2] if len(samples) >= 3 else None
+        seen = [at for at in (last_offer.get(v.id), last_status.get(v.id)) if at]
+        days = (now - max(seen)).days if seen else None
+        out[str(v.id)] = {
+            "id": str(v.id),
+            "business_name": v.business_name,
+            "vendor_handle": v.vendor_handle,
+            "is_verified": bool(v.is_verified),
+            "is_patron": bool(v.is_patron),
+            "fulfillment_rate": fulfillment_rate(v),
+            "movements_completed": int(v.movements_completed or 0),
+            "tax_ready": str(v.id) in tax_ready,
+            "quotes_label": _reply_words(median),
+            "active_label": _active_words(days),
+        }
+    return out
+
+
+def offer_dict(o: RequestOffer, viewer: Vendor, responder: dict | None = None) -> dict:
     return {
         "id": str(o.id),
         "price_kes": o.price_kes,
@@ -178,6 +261,10 @@ def offer_dict(o: RequestOffer, viewer: Vendor) -> dict:
         "status": o.status.value if hasattr(o.status, "value") else o.status,
         "is_mine": o.responder_vendor_id == viewer.id,
         "created_at": o.created_at.isoformat(),
+        # Who is offering, with the signals a comparing buyer can check.
+        # Only the requester (and the responder themselves) ever receive it —
+        # see to_dict: an offer is a negotiation, not a public price list.
+        "responder": responder,
     }
 
 

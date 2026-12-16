@@ -70,15 +70,15 @@ describe("the cover library's rules", () => {
   });
 });
 
-describe("the reader's own covers in the strip", () => {
-  it("adds a cover through the '+' and opens on it immediately", () => {
+describe("the reader's own covers as direct doors", () => {
+  it("adds a cover through the '+' and it lands as an open door", () => {
     render(
       <MemoryRouter>
         <DiscoverFeed name="Amina" />
       </MemoryRouter>
     );
-    // The system collection renders first: six covers, no custom yet.
-    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    // The system movements are section marks; the reader's shelf starts empty.
+    expect(within(screen.getByTestId("your-bookmarks")).queryAllByRole("link")).toHaveLength(0);
 
     fireEvent.click(screen.getByTestId("bookmark-add"));
     fireEvent.change(screen.getByPlaceholderText("Two words at most"), { target: { value: "Tea prices" } });
@@ -86,16 +86,12 @@ describe("the reader's own covers in the strip", () => {
     fireEvent.click(screen.getByRole("radio", { name: "banner-produce" }));
     fireEvent.click(screen.getByRole("button", { name: "Add bookmark" }));
 
-    // The new cover joins the strip and is picked at once — the reader sees
-    // what they made without hunting for it.
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(7);
-    expect(tabs[6]).toHaveAccessibleName("Tea prices");
-    expect(tabs[6]).toHaveAttribute("aria-selected", "true");
-    const stage = screen.getByRole("tabpanel", { name: "Tea prices" });
-    expect(within(stage).getByText(/opens Business opportunities/)).toBeInTheDocument();
-    // Its picture is its door, into the shelf it names.
-    expect(within(stage).getAllByRole("link")[0]).toHaveAttribute("href", "/market-opportunities");
+    // The new cover lands on the shelf at once — a direct door, no stage to
+    // pick and no tab to open first.
+    const shelf = within(screen.getByTestId("your-bookmarks"));
+    const door = shelf.getByRole("link", { name: /tea prices/i });
+    expect(door).toHaveAttribute("href", "/market-opportunities");
+    expect(shelf.getByText(/opens Business opportunities/)).toBeInTheDocument();
   });
 
   it("refuses a nameless cover in the sheet instead of saving it", () => {
@@ -108,7 +104,7 @@ describe("the reader's own covers in the strip", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Door" }), { target: { value: "/regions" } });
     // The save stays shut until the cover says what it is.
     expect(screen.getByRole("button", { name: "Add bookmark" })).toBeDisabled();
-    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    expect(within(screen.getByTestId("your-bookmarks")).queryAllByRole("link")).toHaveLength(0);
   });
 
   it("removes a cover as easily as it was added", () => {
@@ -120,7 +116,7 @@ describe("the reader's own covers in the strip", () => {
     );
     fireEvent.click(screen.getByTestId("bookmark-add"));
     fireEvent.click(screen.getByRole("button", { name: "Remove Tea prices" }));
-    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    expect(within(screen.getByTestId("your-bookmarks")).queryAllByRole("link")).toHaveLength(0);
     expect(loadCustom()).toHaveLength(0);
   });
 });

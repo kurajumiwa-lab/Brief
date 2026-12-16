@@ -199,20 +199,17 @@ describe("The desktop opens on discovery", () => {
     expect(after(quick, desktop)).toBeTruthy();
     expect(after(desktop, feed)).toBeTruthy();
 
-    // The strip reads in the order the neighbourhood moves: its own cover
-    // first, the person's own cover last.
-    const strip = screen.getByRole("tablist", { name: "Discovery bookmarks" });
-    const covers = within(strip).getAllByRole("tab");
-    expect(covers[0]).toHaveAccessibleName("Near you");
-    expect(covers[covers.length - 1]).toHaveAccessibleName("You");
+    // The movements read in the order the neighbourhood moves: the story
+    // layer first, the person's own cover last among them.
+    expect(screen.getByTestId("bookmark-stories")).toHaveAccessibleName(/read more/i);
     expect(after(screen.getByTestId("bookmark-community"), screen.getByTestId("bookmark-you"))).toBeTruthy();
 
-    // Picking "You" opens the person's own records — at the end of the
-    // journey, not above the neighbourhood.
-    fireEvent.click(screen.getByTestId("bookmark-you"));
+    // "You" carries the person's own records at the end of the journey —
+    // visible on the scroll, not above the neighbourhood and not hidden
+    // behind a pick.
     const you = screen.getByTestId("feed-you");
     expect(within(you).getByTestId("identity-strip")).toBeInTheDocument();
-    expect(after(feed.querySelector("[role='tablist']"), you)).toBeTruthy();
+    expect(after(screen.getByTestId("feed-stories"), you)).toBeTruthy();
   });
 
   it("carries no essay layer: no section header, no numbered blocks, no blurbs", () => {
@@ -224,9 +221,10 @@ describe("The desktop opens on discovery", () => {
     expect(screen.queryByText(/Relevant goods, services and activities/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Opportunities around you/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Openings the neighbourhood is offering/i)).not.toBeInTheDocument();
-    // What remains is covers and labels: the strip speaks two words at most.
-    for (const cover of within(screen.getByRole("tablist")).getAllByRole("tab")) {
-      expect(cover.textContent.trim().length).toBeLessThanOrEqual(12);
+    // What remains is covers and labels: each movement's mark speaks two
+    // words at most.
+    for (const key of ["stories", "nearby", "events", "work", "community", "you"]) {
+      expect(screen.getByTestId(`bookmark-${key}`).textContent.trim().length).toBeLessThanOrEqual(12);
     }
   });
 

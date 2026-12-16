@@ -13,7 +13,7 @@ import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import StatusCarousel from "@/components/status/StatusCarousel";
 import IdentityStrip from "@/components/home/IdentityStrip";
 import WeekBand from "@/components/home/WeekBand";
-import EditionCard from "@/components/editions/EditionCard";
+import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
 import {
   addCustomBookmark,
   bookmarkImage,
@@ -29,38 +29,43 @@ import { REGION_SCOPE_RADIUS_KM, regionAnchor, regionPath } from "@/config/regio
 import { useOutsideStore } from "@/stores/outsideStore";
 
 /**
- * DISCOVERY BOOKMARKS — the living neighbourhood as a DVD collection menu.
+ * THE DISCOVERY FEED — one editorial flow. Nothing hides under a cover.
  * ============================================================================
  *
- * The eight windows are Wasta's operating system. This is Wasta's living
- * neighbourhood — and it behaves like a collection of covers, not a column
- * of essays. A strip of mini bookmarks; one stage that opens whichever cover
- * is picked. Pick, don't read.
+ * This used to be a DVD menu: six covers and one stage, so a passer-by who
+ * never tapped a cover never learned that stories, events, work, community
+ * or their own week existed at all. The market moves the other way — the
+ * news card sits IN the feed and every shelf is met on the scroll.
  *
- * What the review asked for is what this is:
+ * So the stage is gone. What remains is one flow in six movements, each
+ * wearing its cover as a small section mark: the picture and the two-word
+ * label are still the identity, but they label visible content instead of
+ * hiding it. The cover's picture is still its one named door — tapping the
+ * mark opens the destination it has always opened.
  *
- *   · the verbose is gone — no section essay, no numbered headers, no blurbs;
- *     a cover is a picture and a two-word label (lib/discoveryBookmarks, rule 2);
- *   · picking a cover reveals its options without scrolling — the sub-shelf
- *     chips sit right under the cover's picture, above any browsing (rule 3);
- *   · pictures are function-linked and permanent: the same cover always opens
- *     the same door, except merch & services covers, which may wear the live
- *     item's own photograph and still open their one shelf (rule 1);
- *   · the reader can author their own covers from the same library of doors
- *     and images — the "+" on the strip (rule 5).
+ *   STORIES    the network's editions lead the feed — editorial, product
+ *              linked and sponsored, each labelled where it is read
+ *   NEAR YOU   statuses, nearby trade and live deals, nearest first
+ *   EVENTS     dated rounds and what's on
+ *   WORK       the two honest destinations, counts or no counts
+ *   COMMUNITY  the neighbourhood talk and the meet-nearby layer
+ *   YOU        identity, honest facts, and the week when there is one
  *
- * The five lower-home rules still hold and still read here:
+ * Below them, Your bookmarks keeps the reader's own collection of covers —
+ * authored through the "+", each one a direct door. That is the only shelf
+ * that scrolls with its reader's taste; the system's movements are fixed and
+ * always visible.
  *
+ * THE FIVE LOWER-HOME RULES STILL HOLD:
  *   1. NO DUPLICATED NAVIGATION   every door steps aside to a shelf;
  *   2. NO EMPTY COUNTERS          a count appears only when something is real;
- *   3. ONE DISCOVERY FEED         offers, nearby things, community talk and
- *                                  stories are content in one flow;
+ *   3. ONE DISCOVERY FEED         everything above is content in one flow;
  *   4. PERSONALISED               location, relevance and freshness first;
- *   5. PROGRESSIVE DISCLOSURE     covers first, taste second, the shelf after.
+ *   5. PROGRESSIVE DISCLOSURE     the story layer leads, taste sits below.
  *
- * Every shelf part below is the same tested component the home has used, in
- * embedded form: no second heading, no second feed. A part with no records
- * renders nothing, so an empty part never leaves a gap.
+ * Every shelf part is the same tested component the home has used, embedded:
+ * no second heading, no second feed. A part with no records renders nothing,
+ * so an empty part never leaves a gap.
  */
 export default function DiscoverFeed({
   nearby = [],
@@ -112,386 +117,335 @@ export default function DiscoverFeed({
   const hasWeek =
     agenda.length > 0 || agendaLoading || Boolean(agendaError) || Boolean(taskData);
 
-  // THE COLLECTION — the system covers, then the reader's own.
+  // THE MOVEMENTS — system covers as section marks, in the order the
+  // neighbourhood moves. The story layer leads: that is the drift.
+  const covers = useMemo(
+    () => Object.fromEntries(SYSTEM_BOOKMARKS.map((cover) => [cover.key, cover])),
+    [],
+  );
+
+  // THE READER'S OWN COLLECTION — authored covers, direct doors, no stage.
   const [custom, setCustom] = useState(loadCustom);
-  const [active, setActive] = useState("nearby");
   const [sheet, setSheet] = useState(false);
 
-  const covers = useMemo(() => {
-    const own = custom.map((cover) => ({
-      ...cover,
-      key: cover.id,
-      label: cover.name,
-      heroLabel: `Open ${cover.name}`,
-      testId: `feed-custom-${cover.id}`,
-      custom: true,
-      options: [{ label: destinationLabel(cover.target), to: cover.target }],
-    }));
-    return [...SYSTEM_BOOKMARKS, ...own];
-  }, [custom]);
-
-  const current = covers.find((cover) => cover.key === active) || covers[0];
-  const tabs = covers;
-  const move = (delta) => {
-    const index = tabs.findIndex((cover) => cover.key === current.key);
-    const next = tabs[(index + delta + tabs.length) % tabs.length];
-    setActive(next.key);
-    document.getElementById(`bookmark-${next.key}`)?.focus();
-  };
-
-  // The one live image the merch & services cover may wear (rule 1).
+  // The one live image the merch & services mark may wear (rule 1).
   const live = nearby[0] || deals[0] || null;
-  const currentTarget = current.key === "nearby" ? moreHref : current.target;
+  const doorHref = (cover) => (cover.key === "nearby" ? moreHref : cover.target);
 
   return (
-    <section aria-label="Discovery bookmarks" data-testid="discover-feed" className="space-y-4">
-      {/* ── THE STRIP — mini covers. Pick, don't read. ─────────────────── */}
-      <div className="flex items-start gap-2">
-        <div
-          role="tablist"
-          aria-label="Discovery bookmarks"
-          className="flex min-w-0 flex-1 gap-1.5"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
-            if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
-            if (event.key === "Home") { event.preventDefault(); setActive(tabs[0].key); }
-            if (event.key === "End") { event.preventDefault(); setActive(tabs[tabs.length - 1].key); }
-          }}
-        >
-          {tabs.map((cover) => (
-            <button
-              key={cover.key}
-              id={`bookmark-${cover.key}`}
-              role="tab"
-              type="button"
-              aria-selected={cover.key === current.key}
-              tabIndex={cover.key === current.key ? 0 : -1}
-              onClick={() => setActive(cover.key)}
-              className="ds-focus min-w-0 flex-1"
-              data-testid={`bookmark-${cover.key}`}
+    <section aria-label="Discovery feed" data-testid="discover-feed" className="space-y-6">
+      {/* ── STORIES — the editorial layer leads the feed ───────────────── */}
+      <section data-testid="feed-stories" aria-label="Stories">
+        <SectionMark cover={covers.stories} live={live} doorHref={doorHref} />
+        {stories.length > 0 ? (
+          <div className="mt-2.5 space-y-2">
+            <EditionLead edition={stories[0]} />
+            {stories.length > 1 && (
+              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+                {stories.slice(1, 3).map((edition) => (
+                  <EditionRow key={edition.id || edition.slug} edition={edition} />
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          /* No stories, no invention — one quiet line so a passer-by still
+             learns the shelf exists and can be its first voice. */
+          <div className="mt-2.5 rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-3">
+            <p className="text-xs leading-relaxed text-ink-3">
+              Stories, product news and partner messages publish here.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link to="/editions" className="ds-cta-secondary min-h-9 px-3 text-2xs">
+                Read the network
+              </Link>
+              <Link to="/editions/new" className="ds-cta min-h-9 px-3 text-2xs">
+                Write the first one
+              </Link>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}
+      <section data-testid="feed-nearby" aria-label="Near you">
+        <SectionMark cover={covers.nearby} live={live} doorHref={doorHref} />
+        <div className="mt-2.5">
+          <StatusCarousel scope={statusScope} />
+          {hasLocal ? (
+            <div className="mt-3 space-y-4">
+              <NearbyShelf items={nearby} region={region} embedded />
+              <FeaturedDealsShelf deals={deals} embedded />
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
+              <p className="text-sm font-bold text-ink-1">
+                Nothing is listed {region ? `in ${region.name}` : "near you"} yet
+              </p>
+              <p className="mt-1 text-2xs leading-relaxed text-ink-3">
+                Be the first — a listing, a service, a round or a request all appear here.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link to="/create" className="ds-cta min-h-10 px-4 text-xs">Publish something</Link>
+                <Link to={moreHref} className="ds-cta-secondary min-h-10 px-4 text-xs">Look further out</Link>
+              </div>
+            </div>
+          )}
+          <p className="mt-2.5 text-2xs text-ink-4" data-testid="around-you-disclosure">
+            Nearest first. Nothing here is paid placement.
+          </p>
+        </div>
+      </section>
+
+      {/* ── EVENTS — dated rounds and what's on ───────────────────────── */}
+      <section data-testid="feed-events" aria-label="Events">
+        <SectionMark cover={covers.events} live={live} doorHref={doorHref} />
+        <div className="mt-2.5">
+          {happening.length > 0 ? (
+            <HappeningShelf items={happening} region={region} embedded />
+          ) : (
+            <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
+              <p className="text-sm font-bold text-ink-1">Nothing scheduled near you yet</p>
+              <p className="mt-1 text-2xs leading-relaxed text-ink-3">
+                A round starts with one person setting a time and a meeting place.
+              </p>
+              <Link to="/create" className="ds-cta mt-3 min-h-10 px-4 text-xs">Publish a round or event</Link>
+            </div>
+          )}
+          <p className="mt-2.5 text-2xs text-ink-4">Nearest first. Nothing here is paid placement.</p>
+        </div>
+      </section>
+
+      {/* ── WORK — the two honest destinations ────────────────────────── */}
+      <section data-testid="feed-opportunities" aria-label="Work">
+        <SectionMark cover={covers.work} live={live} doorHref={doorHref} />
+        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+          <FeedRow
+            icon={Briefcase}
+            tint="bg-gold-50 text-gold-700"
+            title="Local work and tasks"
+            blurb="Jobs, errands, deliveries and paid assignments."
+            count={workCount > 0 ? workCount : null}
+            countLabel="open now"
+            to="/tasks"
+          />
+          <FeedRow
+            icon={Store}
+            tint="bg-brand-50 text-brand-800"
+            title="Business opportunities"
+            blurb="Local suppliers, customers and business connections."
+            to="/market-opportunities"
+          />
+        </div>
+      </section>
+
+      {/* ── COMMUNITY — the neighbourhood talk and the people layer ───── */}
+      <section data-testid="feed-community" aria-label="Community">
+        <SectionMark cover={covers.community} live={live} doorHref={doorHref} />
+        <div className="mt-2.5">
+          <CommunityShelf items={community} embedded limit={3} />
+          {/* THE PEOPLE LAYER — one banner, one action, and the privacy
+              promise kept in one sentence. */}
+          <div
+            data-testid="meet-nearby"
+            className="mt-3 rounded-2xl bg-brand-700 px-4 py-4 text-white"
+          >
+            <p className="text-micro font-bold uppercase tracking-[0.14em] text-gold-300">
+              Meet nearby
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {["Co-buy", "Delivery", "Meetups"].map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-full border border-white/25 px-2.5 py-1 text-2xs font-semibold text-white/90"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2.5 text-2xs leading-relaxed text-white/85">
+              Approximate area until you both agree to meet. Report and block controls
+              are on every row.
+            </p>
+            <Link
+              to="/network?tab=suggested"
+              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-brand-800 transition-colors hover:bg-brand-50"
             >
-              <span
-                className={`block overflow-hidden rounded-xl border-2 transition-colors ${
-                  cover.key === current.key ? "border-brand-600" : "border-transparent"
-                }`}
-              >
-                {cover.image === null ? (
-                  <span className="grid aspect-square w-full place-items-center bg-brand-700 text-white">
-                    <UserRound size={18} aria-hidden="true" />
-                  </span>
-                ) : (
+              Explore connections
+              <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── YOU — identity, honest facts, the week when there is one ──── */}
+      <section data-testid="feed-you" aria-label="You">
+        <SectionMark cover={covers.you} live={live} doorHref={doorHref} />
+        <div className="mt-2.5 rounded-2xl border border-edge-1 bg-surface-1 p-4">
+          <IdentityStrip name={name} page={page} institution={institution} />
+          {facts.length > 0 && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-ink-3">
+              <UserRound size={12} className="text-ink-4" aria-hidden="true" />
+              {facts.map((fact) => (
+                <span key={fact} className="rounded-full bg-surface-2 px-2.5 py-1 text-ink-2">
+                  {fact}
+                </span>
+              ))}
+            </p>
+          )}
+          {/* THE WEEK, OPTIONAL. Nothing booked, no shell. */}
+          {hasWeek && (
+            <details className="group mt-3 rounded-xl bg-surface-2/60 px-3.5 py-3" data-testid="your-week-details">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-ink-1 marker:hidden">
+                <span>
+                  Your week
+                  {agenda.length > 0 && (
+                    <span className="ml-2 font-semibold text-ink-3">
+                      {agenda.length} thing{agenda.length === 1 ? "" : "s"} on it
+                    </span>
+                  )}
+                  {agenda.length === 0 && !agendaLoading && (
+                    <span className="ml-2 font-semibold text-ink-4">nothing booked</span>
+                  )}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="text-micro font-semibold text-ink-4 transition-transform group-open:rotate-180"
+                >
+                  ▾
+                </span>
+              </summary>
+              <div className="mt-3 border-t border-edge-1 pt-3">
+                <WeekBand
+                  agenda={agenda}
+                  agendaLoading={agendaLoading}
+                  agendaError={agendaError}
+                  onRetryAgenda={onRetryAgenda}
+                  onOpenPass={onOpenPass}
+                  onConfirmTrade={onConfirmTrade}
+                  confirmingId={confirmingId}
+                  taskDays={taskDays}
+                  taskData={taskData}
+                  onTasksChanged={onTasksChanged}
+                  defaultRegion={defaultRegion}
+                  town={town}
+                  sharePrompts={sharePrompts}
+                  onShared={onShared}
+                />
+              </div>
+            </details>
+          )}
+        </div>
+      </section>
+
+      {/* ── YOUR BOOKMARKS — the reader's own covers, direct doors ────── */}
+      <section aria-label="Your bookmarks" data-testid="your-bookmarks">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-micro font-bold uppercase tracking-[0.14em] text-ink-4">
+            Your bookmarks
+          </h2>
+          <button
+            type="button"
+            aria-label="Add a bookmark"
+            data-testid="bookmark-add"
+            onClick={() => setSheet(true)}
+            className="ds-focus grid h-8 w-8 place-items-center rounded-full border border-dashed border-edge-2 text-ink-4 hover:border-brand-500 hover:text-brand-700"
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        </div>
+        {custom.length > 0 && (
+          <ul className="mt-2.5 flex gap-2.5 overflow-x-auto pb-1">
+            {custom.map((cover) => (
+              <li key={cover.id} className="w-28 shrink-0">
+                <Link
+                  to={cover.target}
+                  className="ds-focus group block"
+                  data-testid={`bookmark-${cover.id}`}
+                >
                   <Media
-                    src={bookmarkImage(cover, cover.dynamicImage ? live : null)}
+                    src={bookmarkImage({ ...cover, key: cover.id }, live)}
                     alt=""
-                    className="aspect-square w-full object-cover"
+                    className="aspect-square w-full rounded-xl object-cover"
                     fallback={
-                      <span className="grid aspect-square w-full place-items-center bg-surface-2">
+                      <span className="grid aspect-square w-full place-items-center rounded-xl bg-surface-2">
                         <span className="text-micro font-bold uppercase text-ink-4">
-                          {cover.label.slice(0, 2)}
+                          {cover.name.slice(0, 2)}
                         </span>
                       </span>
                     }
                   />
-                )}
-              </span>
-              <span
-                className={`mt-1 block truncate text-center text-[0.62rem] font-bold ${
-                  cover.key === current.key ? "text-ink-1" : "text-ink-4"
-                }`}
-              >
-                {cover.label}
-              </span>
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          aria-label="Add a bookmark"
-          data-testid="bookmark-add"
-          onClick={() => setSheet(true)}
-          className="ds-focus mt-0 grid h-[3.25rem] w-9 shrink-0 place-items-center rounded-xl border border-dashed border-edge-2 text-ink-4 hover:border-brand-500 hover:text-brand-700"
-        >
-          <Plus size={16} aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* ── THE STAGE — the picked cover: its picture, its options, then
-              the taste. Options above the browse, always (rule 3). ────── */}
-      <div role="tabpanel" aria-label={current.label} data-testid={current.testId}>
-        {/* The picture IS the door: one image, one function (rule 1). */}
-        <Link
-          to={currentTarget}
-          aria-label={current.heroLabel || `Open ${current.label}`}
-          className="group relative block overflow-hidden rounded-2xl"
-        >
-          {current.key === "you" ? (
-            <span className="flex aspect-[16/7] w-full items-center gap-3 bg-brand-700 px-5 text-white">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15">
-                <UserRound size={22} aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate font-display text-lg font-semibold">{name}</span>
-                <span className="block truncate text-xs text-white/80">
-                  {facts[0] || destinationLabel("/you")}
-                </span>
-              </span>
-            </span>
-          ) : (
-            <>
-              <Media
-                src={bookmarkImage(current, current.dynamicImage ? live : null) || photoUrl(current.image)}
-                alt=""
-                className="aspect-[16/7] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                fallback={<span className="block aspect-[16/7] w-full bg-surface-3" />}
-              />
-              <span
-                className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"
-                aria-hidden="true"
-              />
-              {current.key === "nearby" && nearby.length > 0 && (
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-2xs font-bold text-ink-1">
-                  {nearby.length} within reach
-                </span>
-              )}
-              {current.key === "work" && workCount > 0 && (
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-2xs font-bold text-ink-1">
-                  {workCount} open now
-                </span>
-              )}
-              {current.key === "stories" && stories.length > 0 && (
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-2xs font-bold text-ink-1">
-                  {stories.length} new
-                </span>
-              )}
-              <span
-                className="absolute bottom-2.5 right-2.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-ink-1"
-                aria-hidden="true"
-              >
-                <ArrowRight size={15} />
-              </span>
-            </>
-          )}
-        </Link>
-
-        {/* The options: the cover's implications to its sub-shelves. The
-            Work cover trades chips for its two honest rows below — the rows
-            are its options, richer than chips and just as immediate. */}
-        {current.key !== "work" && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {current.options.map((option) => (
-              <Link
-                key={option.to + option.label}
-                to={option.to}
-                className="rounded-full border border-edge-2 bg-surface-0 px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-brand-500 hover:text-brand-700"
-              >
-                {option.label}
-              </Link>
-            ))}
-          </div>
-        )}
-
-        {/* The taste: real shelves, embedded, below the options. */}
-        <div className="mt-3">
-          {current.key === "nearby" && (
-            <>
-              <StatusCarousel scope={statusScope} />
-              {hasLocal ? (
-                <div className="mt-3 space-y-4">
-                  <NearbyShelf items={nearby} region={region} embedded />
-                  <FeaturedDealsShelf deals={deals} embedded />
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-                  <p className="text-sm font-bold text-ink-1">
-                    Nothing is listed {region ? `in ${region.name}` : "near you"} yet
-                  </p>
-                  <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-                    Be the first — a listing, a service, a round or a request all appear here.
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link to="/create" className="ds-cta min-h-10 px-4 text-xs">Publish something</Link>
-                    <Link to={moreHref} className="ds-cta-secondary min-h-10 px-4 text-xs">Look further out</Link>
-                  </div>
-                </div>
-              )}
-              <p className="mt-2.5 text-2xs text-ink-4" data-testid="around-you-disclosure">
-                Nearest first. Nothing here is paid placement.
-              </p>
-            </>
-          )}
-
-          {current.key === "events" && (
-            <>
-              {happening.length > 0 ? (
-                <HappeningShelf items={happening} region={region} embedded />
-              ) : (
-                <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-                  <p className="text-sm font-bold text-ink-1">Nothing scheduled near you yet</p>
-                  <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-                    A round starts with one person setting a time and a meeting place.
-                  </p>
-                  <Link to="/create" className="ds-cta mt-3 min-h-10 px-4 text-xs">Publish a round or event</Link>
-                </div>
-              )}
-              <p className="mt-2.5 text-2xs text-ink-4">Nearest first. Nothing here is paid placement.</p>
-            </>
-          )}
-
-          {current.key === "work" && (
-            <div className="divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
-              <FeedRow
-                icon={Briefcase}
-                tint="bg-gold-50 text-gold-700"
-                title="Local work and tasks"
-                blurb="Jobs, errands, deliveries and paid assignments."
-                count={workCount > 0 ? workCount : null}
-                countLabel="open now"
-                to="/tasks"
-              />
-              <FeedRow
-                icon={Store}
-                tint="bg-brand-50 text-brand-800"
-                title="Business opportunities"
-                blurb="Local suppliers, customers and business connections."
-                to="/market-opportunities"
-              />
-            </div>
-          )}
-
-          {current.key === "community" && (
-            <>
-              <CommunityShelf items={community} embedded limit={3} />
-              {/* THE PEOPLE LAYER — one banner, one action, and the privacy
-                  promise kept in one sentence. */}
-              <div
-                data-testid="meet-nearby"
-                className="mt-3 rounded-2xl bg-brand-700 px-4 py-4 text-white"
-              >
-                <p className="text-micro font-bold uppercase tracking-[0.14em] text-gold-300">
-                  Meet nearby
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {["Co-buy", "Delivery", "Meetups"].map((chip) => (
-                    <span
-                      key={chip}
-                      className="rounded-full border border-white/25 px-2.5 py-1 text-2xs font-semibold text-white/90"
-                    >
-                      {chip}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-2.5 text-2xs leading-relaxed text-white/85">
-                  Approximate area until you both agree to meet. Report and block controls
-                  are on every row.
-                </p>
-                <Link
-                  to="/network?tab=suggested"
-                  className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-brand-800 transition-colors hover:bg-brand-50"
-                >
-                  Explore connections
-                  <ArrowRight size={13} aria-hidden="true" />
+                  <span className="mt-1 block truncate text-2xs font-bold text-ink-1">
+                    {cover.name}
+                  </span>
+                  <span className="block truncate text-2xs text-ink-4">
+                    Your bookmark · opens {destinationLabel(cover.target)}
+                  </span>
                 </Link>
-              </div>
-            </>
-          )}
-
-          {current.key === "stories" && (
-            stories.length > 0 ? (
-              <ul className="grid grid-cols-3 gap-2.5">
-                {stories.slice(0, 3).map((edition) => (
-                  <li key={edition.id || edition.slug}>
-                    <EditionCard edition={edition} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-                <p className="text-sm font-bold text-ink-1">No stories are out yet</p>
-                <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-                  Wasta Editions publishes what people nearby write. Be the first voice.
-                </p>
-                <Link to="/editions/new" className="ds-cta mt-3 min-h-10 px-4 text-xs">Publish a story</Link>
-              </div>
-            )
-          )}
-
-          {current.key === "you" && (
-            <div className="rounded-2xl border border-edge-1 bg-surface-1 p-4">
-              <IdentityStrip name={name} page={page} institution={institution} />
-              {facts.length > 0 && (
-                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-ink-3">
-                  <UserRound size={12} className="text-ink-4" aria-hidden="true" />
-                  {facts.map((fact) => (
-                    <span key={fact} className="rounded-full bg-surface-2 px-2.5 py-1 text-ink-2">
-                      {fact}
-                    </span>
-                  ))}
-                </p>
-              )}
-              {/* THE WEEK, OPTIONAL. Nothing booked, no shell. */}
-              {hasWeek && (
-                <details className="group mt-3 rounded-xl bg-surface-2/60 px-3.5 py-3" data-testid="your-week-details">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-ink-1 marker:hidden">
-                    <span>
-                      Your week
-                      {agenda.length > 0 && (
-                        <span className="ml-2 font-semibold text-ink-3">
-                          {agenda.length} thing{agenda.length === 1 ? "" : "s"} on it
-                        </span>
-                      )}
-                      {agenda.length === 0 && !agendaLoading && (
-                        <span className="ml-2 font-semibold text-ink-4">nothing booked</span>
-                      )}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="text-micro font-semibold text-ink-4 transition-transform group-open:rotate-180"
-                    >
-                      ▾
-                    </span>
-                  </summary>
-                  <div className="mt-3 border-t border-edge-1 pt-3">
-                    <WeekBand
-                      agenda={agenda}
-                      agendaLoading={agendaLoading}
-                      agendaError={agendaError}
-                      onRetryAgenda={onRetryAgenda}
-                      onOpenPass={onOpenPass}
-                      onConfirmTrade={onConfirmTrade}
-                      confirmingId={confirmingId}
-                      taskDays={taskDays}
-                      taskData={taskData}
-                      onTasksChanged={onTasksChanged}
-                      defaultRegion={defaultRegion}
-                      town={town}
-                      sharePrompts={sharePrompts}
-                      onShared={onShared}
-                    />
-                  </div>
-                </details>
-              )}
-            </div>
-          )}
-
-          {current.custom && (
-            <p className="text-2xs text-ink-4">
-              Your bookmark · opens {destinationLabel(current.target)}
-            </p>
-          )}
-        </div>
-      </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <BookmarkSheet
         open={sheet}
         onClose={() => setSheet(false)}
         custom={custom}
-        onChange={(list) => {
-          setCustom(list);
-          const newest = list[list.length - 1];
-          if (newest) setActive(newest.id);
-        }}
+        onChange={(list) => setCustom(list)}
       />
     </section>
+  );
+}
+
+/**
+ * THE SECTION MARK — the cover as identity and as its one named door.
+ * A picture and a two-word label, exactly as the covers review asked, but
+ * now labelling visible content instead of hiding it. The sub-shelf chips
+ * sit beside the label: options above the browse, always (rule 3).
+ */
+function SectionMark({ cover, live, doorHref }) {
+  return (
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <Link
+        to={doorHref(cover)}
+        aria-label={cover.heroLabel || `Open ${cover.label}`}
+        data-testid={`bookmark-${cover.key}`}
+        className="ds-focus flex min-w-0 items-center gap-2"
+      >
+        {cover.image === null ? (
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
+            <UserRound size={15} aria-hidden="true" />
+          </span>
+        ) : (
+          <Media
+            src={bookmarkImage(cover, cover.dynamicImage ? live : null)}
+            alt=""
+            className="h-8 w-8 shrink-0 rounded-lg object-cover"
+            fallback={
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-2">
+                <span className="text-micro font-bold uppercase text-ink-4">
+                  {cover.label.slice(0, 2)}
+                </span>
+              </span>
+            }
+          />
+        )}
+        <span className="truncate text-sm font-bold text-ink-1">{cover.label}</span>
+      </Link>
+        <span className="flex flex-wrap gap-1.5">
+          {/* The Work cover's rows ARE its options — chips would repeat them. */}
+          {cover.key !== "work" && cover.options.map((option) => (
+          <Link
+            key={option.to + option.label}
+            to={option.to}
+            className="rounded-full border border-edge-2 bg-surface-0 px-2.5 py-1 text-2xs font-semibold text-ink-3 transition-colors hover:border-brand-500 hover:text-brand-700"
+          >
+            {option.label}
+          </Link>
+        ))}
+      </span>
+    </header>
   );
 }
 
@@ -523,9 +477,9 @@ function FeedRow({ icon: Icon, tint, title, blurb, count = null, countLabel = ""
 }
 
 /**
- * THE READER'S LIBRARY — the "+" on the strip. Author a cover from the same
- * doors and images the system uses, keep up to six, remove any. One sheet,
- * no ceremony.
+ * THE READER'S LIBRARY — the "+" by Your bookmarks. Author a cover from the
+ * same doors and images the system uses, keep up to six, remove any. One
+ * sheet, no ceremony.
  */
 function BookmarkSheet({ open, onClose, custom, onChange }) {
   const [name, setName] = useState("");

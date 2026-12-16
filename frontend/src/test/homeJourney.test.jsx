@@ -126,30 +126,32 @@ describe("the desktop navigation", () => {
 });
 
 describe("the lower home is Wasta's living neighbourhood", () => {
-  it("reads as six covers in order: near you, events, work, community, stories, you", () => {
+  it("reads as six movements in order: stories, near you, events, work, community, you", () => {
     renderHome();
     const feed = screen.getByTestId("discover-feed");
 
-    // The strip is the collection: six mini covers, in the order the
-    // neighbourhood moves.
-    const covers = within(feed).getAllByRole("tab");
-    expect(covers.map((cover) => cover.textContent.trim())).toEqual([
-      "Near you", "Events", "Work", "Community", "Stories", "You",
-    ]);
+    // One flow, met on the scroll: the story layer leads, the person's own
+    // movement comes last among the six.
+    const order = ["feed-stories", "feed-nearby", "feed-events", "feed-opportunities", "feed-community", "feed-you"];
+    for (let index = 1; index < order.length; index += 1) {
+      const before = within(feed).getByTestId(order[index - 1]);
+      const after = within(feed).getByTestId(order[index]);
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
 
-    // Each cover's picture is its one door — picked, the stage opens onto
-    // exactly the shelf the cover codes.
+    // Each movement wears its cover as one named door — picked, it opens
+    // exactly the shelf the cover codes. Nothing waits to be revealed.
     const doors = [
+      ["bookmark-stories", "feed-stories", /^read more/i, "/editions"],
       ["bookmark-nearby", "feed-nearby", /^explore nearby/i, regionPath(region)],
       ["bookmark-events", "feed-events", /^see what's on/i, "/events"],
       ["bookmark-work", "feed-opportunities", /^browse work/i, "/tasks"],
       ["bookmark-community", "feed-community", /^explore community/i, "/community"],
-      ["bookmark-stories", "feed-stories", /^read more/i, "/editions"],
       ["bookmark-you", "feed-you", /^view my activity/i, "/you"],
     ];
-    for (const [tab, testId, name, href] of doors) {
-      fireEvent.click(screen.getByTestId(tab));
+    for (const [mark, testId, name, href] of doors) {
       const stage = within(feed).getByTestId(testId);
+      expect(within(stage).getByTestId(mark)).toHaveAccessibleName(name);
       expect(within(stage).getByRole("link", { name })).toHaveAttribute("href", href);
     }
   });
@@ -166,12 +168,9 @@ describe("the lower home is Wasta's living neighbourhood", () => {
       );
     }
     // A picture with no name is a dead door for a screen reader: every
-    // cover's picture carries its function as its name.
-    for (const tab of within(feed).getAllByRole("tab")) {
-      fireEvent.click(tab);
-      const stage = screen.getByRole("tabpanel");
-      const hero = within(stage).getAllByRole("link")[0];
-      expect(hero.getAttribute("aria-label")).toBeTruthy();
+    // movement's cover mark carries its function as its name.
+    for (const key of ["stories", "nearby", "events", "work", "community", "you"]) {
+      expect(within(feed).getByTestId(`bookmark-${key}`).getAttribute("aria-label")).toBeTruthy();
     }
   });
 
@@ -214,15 +213,17 @@ describe("the lower home is Wasta's living neighbourhood", () => {
   it("keeps work opportunities and community in the same feed", () => {
     renderHome();
 
-    // Work opportunities have their own cover with honest rows.
-    fireEvent.click(screen.getByTestId("bookmark-work"));
-    const work = screen.getByRole("link", { name: /local work and tasks/i });
+    // Work opportunities have their own movement with honest rows.
+    const work = within(screen.getByTestId("feed-opportunities")).getByRole("link", {
+      name: /local work and tasks/i,
+    });
     expect(work).toHaveAttribute("href", "/tasks");
-    const business = screen.getByRole("link", { name: /business opportunities/i });
+    const business = within(screen.getByTestId("feed-opportunities")).getByRole("link", {
+      name: /business opportunities/i,
+    });
     expect(business).toHaveAttribute("href", "/market-opportunities");
 
-    // Community talk with real join counts sits inside the community cover.
-    fireEvent.click(screen.getByTestId("bookmark-community"));
+    // Community talk with real join counts sits inside the community movement.
     expect(within(screen.getByTestId("feed-community")).getByText("Kisumu parents")).toBeInTheDocument();
   });
 
