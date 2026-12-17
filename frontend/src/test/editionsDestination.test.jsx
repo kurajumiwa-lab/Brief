@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Editions as a destination: the African Stories Network front page and the
  * policy that makes its trust promise binding. What is pinned here is the
  * repositioning itself — the identity, the editor's pick chosen by what
- * readers read (never by what an advertiser paid), the four publications as
+ * readers read (never by what an advertiser paid), the publications as
  * real filterable desks, and the three-way disclosure distinction on the
  * card and in the reader.
  */
@@ -96,7 +96,7 @@ describe("The African Stories Network destination", () => {
     expect(within(latest).getByText("Sponsored · Paid partnership")).toBeInTheDocument();
   });
 
-  it("maps the network as four publications, each a real filterable desk", async () => {
+  it("maps the network as five publications, each a real filterable desk", async () => {
     renderHome();
     const grid = await screen.findByRole("region", { name: "Explore the publications" });
     expect(within(grid).getByRole("link", { name: /The Enterprise Journal/ })).toHaveAttribute(
@@ -111,8 +111,12 @@ describe("The African Stories Network destination", () => {
     expect(within(grid).getByRole("link", { name: /The Local Ledger/ })).toHaveAttribute(
       "href", "/editions/feed?section=neighbourhoods"
     );
+    expect(within(grid).getByRole("link", { name: /The Networking Kitchen/ })).toHaveAttribute(
+      "href", "/editions/feed?section=networking-kitchen"
+    );
     expect(within(grid).getByText("Business, trade and markets.")).toBeInTheDocument();
     expect(within(grid).getByText("Neighbourhoods, traders and local news.")).toBeInTheDocument();
+    expect(within(grid).getByText("Where culinary talent meets opportunity.")).toBeInTheDocument();
   });
 
   it("states the three-way trust distinction before pitching anything, and links the policy", async () => {

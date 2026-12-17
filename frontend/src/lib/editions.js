@@ -40,10 +40,12 @@ export function categoryLabel(key) {
  * THE PUBLICATIONS — the editorial desks of the African Stories Network.
  *
  * A category says what record an edition is attached to; a publication says
- * which desk it belongs to. These four are the network's launch sections —
+ * which desk it belongs to. These are the network's launch sections —
  * real filterable surfaces backed by `editions.section`, not labels. Named
  * publications grow from them as local editors join: an editor builds The
- * Enterprise Journal for their city on top of the `enterprise` desk.
+ * Enterprise Journal for their city on top of the `enterprise` desk. The
+ * Networking Kitchen is the first desk to grow past the launch four — the
+ * recurring editorial theme where culinary talent meets opportunity.
  */
 export const PUBLICATIONS = [
   { key: "enterprise", name: "The Enterprise Journal", blurb: "Business, trade and markets.",
@@ -54,6 +56,9 @@ export const PUBLICATIONS = [
     photo: "work-technician" },
   { key: "neighbourhoods", name: "The Local Ledger", blurb: "Neighbourhoods, traders and local news.",
     photo: "banner-street" },
+  { key: "networking-kitchen", name: "The Networking Kitchen",
+    blurb: "Where culinary talent meets opportunity.",
+    photo: "commerce-goods" },
 ];
 
 export const PUBLICATION_BY_KEY = Object.fromEntries(PUBLICATIONS.map((p) => [p.key, p]));

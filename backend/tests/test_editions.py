@@ -472,5 +472,11 @@ async def test_a_desk_can_be_joined_changed_and_left(client):
                                json={"section": "neighbourhoods"})
     assert moved.status_code == 200 and moved.json()["section"] == "neighbourhoods"
 
+    # The Networking Kitchen is a real desk — the first to grow past the
+    # launch four, where culinary talent meets opportunity.
+    kitchen = await client.patch(f"{ROOT}/{edition['id']}", headers=author,
+                                 json={"section": "networking-kitchen"})
+    assert kitchen.status_code == 200 and kitchen.json()["section"] == "networking-kitchen"
+
     left = await client.patch(f"{ROOT}/{edition['id']}", headers=author, json={"section": None})
     assert left.status_code == 200 and left.json()["section"] is None
