@@ -55,13 +55,14 @@ cover; the file lives in the media store, not in git.)*
 
 **Image 1 — The power of collaboration:** *A diverse team of professional
 African chefs sharing ideas in a modern commercial kitchen, premium editorial
-newspaper photography, authentic atmosphere.*
+newspaper photography, authentic atmosphere.* *(Generated and attached to the
+edition's "The power of collaboration" slide; equally ready for the blog.)*
 
 **Image 2 — Opportunities through connection:** *Specialised chefs and culinary
 entrepreneurs discussing a joint business opportunity, exchanging ideas, modern
-African hospitality setting, realistic editorial photography.*
-
-*(Images 1–2 are reserved for the external blog treatment of this theme.)*
+African hospitality setting, realistic editorial photography.* *(Generated and
+attached to the edition's "This is the networking we believe in" slide; equally
+ready for the blog.)*
 
 ---
 
