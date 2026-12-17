@@ -51,7 +51,7 @@ MEDIA_KINDS = ("image", "audio", "video")
 #: subject kind says what record an edition is ATTACHED to; the section says
 #: which desk it belongs to — the identity a reader follows and a publication
 #: grows from. Optional: an edition about a co-buy need not join a desk.
-SECTIONS = ("enterprise", "ideas", "experiences", "neighbourhoods")
+SECTIONS = ("enterprise", "ideas", "experiences", "neighbourhoods", "networking-kitchen")
 
 MAX_SLIDES = 12
 MIN_SLIDES = 2

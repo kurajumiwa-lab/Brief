@@ -37,3 +37,4 @@ pos-data/
 
 # Private, environment-specific operator observations do not belong in public Git history.
 /.operator-notes/
+/editorial-assets/
