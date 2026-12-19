@@ -346,3 +346,14 @@
   -webkit-appearance: none;
   appearance: none;
 }
+
+/* The heartbeat (components/body/PulseStrip): a real resting pulse, ~72bpm */
+@keyframes pulse-beat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.22); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.14); }
+}
+.pulse-beat {
+  animation: pulse-beat 1.65s ease-in-out infinite;
+}

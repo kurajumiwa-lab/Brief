@@ -483,6 +483,25 @@ export const notificationAPI = {
   markAllRead: () => api.post("/notifications/read-all"),
 };
 
+// ── Body (physiology v1) ────────────────────────────────────────────────────
+// The autonomic layer: heart (pulse/circulation), lymph (quality findings),
+// hippocampus (notes), DNA (review duty + customer alarms).
+export const bodyAPI = {
+  pulse: () => api.get("/body/pulse"),
+  beat: () => api.post("/body/beat"),
+  lymph: (params) => api.get("/body/lymph", { params: noEmpty(params) }),
+  resolveLymph: (id) => api.post(`/body/lymph/${id}/resolve`),
+  notes: (params) => api.get("/body/notes", { params: noEmpty(params) }),
+  addNote: (payload) => api.post("/body/notes", payload),
+  updateNote: (id, payload) => api.patch(`/body/notes/${id}`, payload),
+  deleteNote: (id) => api.delete(`/body/notes/${id}`),
+  reviewDuty: (customerRating) =>
+    api.get("/body/dna/review-duty", {
+      params: customerRating ? { customer_rating: customerRating } : {},
+    }),
+  raiseAlarm: (payload) => api.post("/body/dna/alarm", payload),
+};
+
 // ── Files (v2.1) ───────────────────────────────────────────────────────────
 export const fileAPI = {
   upload: (file) => {
