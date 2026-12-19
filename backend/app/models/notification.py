@@ -103,6 +103,10 @@ class Notification(Base):
     is_read = Column(Boolean, default=False, nullable=False)
     read_at = Column(DateTime, nullable=True)
     acted_upon_at = Column(DateTime, nullable=True)
+    # The nervous system's stamp (module `body.nervous`): reflex / pain / touch /
+    # proprioception. Set at creation by the notification service; 'touch' is the
+    # honest default for rows written before the classifier existed.
+    nerve_class = Column(String(16), nullable=False, default="touch", server_default="touch")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     recipient = relationship("Vendor", foreign_keys=[recipient_id])

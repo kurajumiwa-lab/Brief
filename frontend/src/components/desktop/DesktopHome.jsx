@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import HomeHero from "@/components/home/HomeHero";
+import PulseStrip from "@/components/body/PulseStrip";
 import QuickLaunch from "./QuickLaunch";
 import AppWindowTile from "./AppWindowTile";
 import DiscoverFeed from "./DiscoverFeed";
@@ -176,6 +177,13 @@ export default function DesktopHome({
         onTermChange={setTerm}
         now={now}
       />
+
+      {/* The heartbeat: what the heart is circulating right now. A single
+          vitals line, not a shelf — and it renders nothing when the body is
+          quiet (no empty counters). */}
+      <div className="px-1 pb-2">
+        <PulseStrip />
+      </div>
 
       {/* 02 · the fast lane */}
       <QuickLaunch />

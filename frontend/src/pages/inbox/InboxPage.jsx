@@ -11,6 +11,7 @@ import { useChatStore } from "@/stores/chatStore";
 import { useAuthStore } from "@/stores/authStore";
 import { apiError, notificationAPI } from "@/lib/api";
 import { NOTIFICATION_ROUTES } from "@/config/constants";
+import { urgentFirst } from "@/lib/nerves";
 
 /**
  * INBOX — Chats and Notifications, and nothing else.
@@ -94,6 +95,7 @@ function notificationRow(item) {
     at: item.created_at,
     to: destinationFor(item),
     unread: !item.is_read,
+    nerve: item.nerve_class || "touch",
   };
 }
 
@@ -139,16 +141,11 @@ export default function InboxPage() {
     [activity],
   );
 
-  // Newest first, across every group. The old screen sorted inside groups and
-  // then ordered the groups, which is why a reply from an hour ago could sit
-  // below an invitation from last week.
-  const chronological = useMemo(
-    () =>
-      [...notifications].sort(
-        (a, b) => new Date(b.at || 0) - new Date(a.at || 0),
-      ),
-    [notifications],
-  );
+  // The nervous system orders the queue: reflex and pain float above routine
+  // contact, and each class runs newest-first inside itself. One list, still —
+  // priority, not seven-way grouping. (A reply from an hour ago also stays
+  // above an invitation from last week inside its own class.)
+  const chronological = useMemo(() => urgentFirst(notifications), [notifications]);
 
   const unreadChats = rooms.reduce(
     (total, room) => total + (Number(room.unread_count) || 0),

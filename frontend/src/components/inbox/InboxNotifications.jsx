@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { Bell } from "lucide-react";
+import { AlertTriangle, Bell, Zap } from "lucide-react";
 import { relativeTime } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { isUrgent } from "@/lib/nerves";
 
 /**
  * NOTIFICATIONS — one chronological list, one line each.
@@ -108,6 +109,21 @@ export default function InboxNotifications({
 
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
+                {isUrgent(row.nerve) && (
+                  <span
+                    className="mt-0.5 shrink-0 text-ink-1"
+                    title={row.nerve === "reflex" ? "Act now" : "Needs you today"}
+                  >
+                    {row.nerve === "reflex" ? (
+                      <Zap size={11} aria-hidden="true" />
+                    ) : (
+                      <AlertTriangle size={11} aria-hidden="true" />
+                    )}
+                    <span className="sr-only">
+                      {row.nerve === "reflex" ? "Act now" : "Needs you today"}
+                    </span>
+                  </span>
+                )}
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate text-sm",

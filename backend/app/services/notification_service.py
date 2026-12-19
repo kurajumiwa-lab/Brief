@@ -52,6 +52,8 @@ async def create_notification(
     if recipient_id is None or recipient_id == sender_id:
         return None
     try:
+        from app.modules.body.nervous import classify  # local import: body sits above services
+
         notif = Notification(
             recipient_id=recipient_id,
             sender_id=sender_id,
@@ -59,6 +61,7 @@ async def create_notification(
             title=(title or "")[:200],
             body=(body or "")[:500] or None,
             data=_clean(data),
+            nerve_class=classify(notification_type, data).value,
         )
         db.add(notif)
         await db.flush()
@@ -130,6 +133,7 @@ def to_dict(n: Notification) -> dict:
     return {
         "id": str(n.id),
         "type": n.notification_type.value if hasattr(n.notification_type, "value") else str(n.notification_type),
+        "nerve_class": getattr(n, "nerve_class", "touch"),
         "title": n.title,
         "body": n.body,
         "data": n.data or {},

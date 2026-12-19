@@ -45,6 +45,8 @@ from app.modules.orders.router import router as orders_routes
 from app.modules.runs import router as runs_routes
 from app.modules.outside import router as outside_routes
 from app.modules.ledger import router as ledger_routes
+from app.modules.body import router as body_routes
+from app.modules.body import sweep as body_sweep
 from app.platform import event_outbox
 from app.routes import (
     analytics,
@@ -213,6 +215,7 @@ async def lifespan(app: FastAPI):
     routine_task = None
     price_index_task = None
     street_task = None
+    body_task = None
     if settings.RUN_SCHEDULER:
         scheduler = asyncio.create_task(pos_sync.scheduler_loop(async_session, settings.POS_SYNC_INTERVAL))
         payments_scheduler = asyncio.create_task(payment_worker.scheduler_loop(async_session))
@@ -222,6 +225,7 @@ async def lifespan(app: FastAPI):
         routine_task = asyncio.create_task(routine_sweep.scheduler_loop(async_session))
         price_index_task = asyncio.create_task(price_index_sweep.scheduler_loop(async_session))
         street_task = asyncio.create_task(street_sweep.scheduler_loop(async_session))
+        body_task = asyncio.create_task(body_sweep.scheduler_loop(async_session))
     else:
         log.info("scheduler disabled here (RUN_SCHEDULER=false) — run `python -m app.worker` once")
     log.info("🏪 Brief Vendor Network v%s initialized", settings.VERSION)
@@ -230,7 +234,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         for task in (scheduler, payments_scheduler, open_data, outbox_task,
-                     standing_task, routine_task, price_index_task, street_task):
+                     standing_task, routine_task, price_index_task, street_task, body_task):
             if task:
                 task.cancel()
                 try:
@@ -268,6 +272,7 @@ app.add_middleware(PrivateCreatorResponses)
 
 # All routes
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
+app.include_router(body_routes.router, prefix="/api/body", tags=["Body"])
 app.include_router(social_routes.router, prefix="/api/social", tags=["Social (Caesar)"])
 app.include_router(park_routes.router, prefix="/api/parks", tags=["Caesar Park"])
 app.include_router(guide_routes.router, prefix="/api/guide", tags=["Caesar Guide"])
