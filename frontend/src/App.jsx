@@ -132,6 +132,7 @@ const NoticeBoardPage = lazy(() => import("@/pages/noticeboard/NoticeBoardPage")
 // it is a publisher's desk and sits inside the shell, behind sign-in.
 const EditionsPage = lazy(() => import("@/pages/editions/EditionsPage"));
 const EditionsHome = lazy(() => import("@/pages/editions/EditionsHome"));
+const BriefPage = lazy(() => import("@/pages/digest/BriefPage"));
 const EditionsPolicyPage = lazy(() => import("@/pages/editions/EditionsPolicyPage"));
 const EditionViewerPage = lazy(() => import("@/pages/editions/EditionViewerPage"));
 const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerPage"));
@@ -438,6 +439,7 @@ function AppRoutes() {
       <Route path="/merit/:handle" element={<MeritPage />} />
       {/* Wasta Editions: a public creative space. Browse it, open one and
           follow its button without an account. */}
+      <Route path="/digest/:id" element={<BriefPage />} />
       <Route path="/editions" element={<EditionsHome />} />
       <Route path="/editions/feed" element={<EditionsPage />} />
       <Route path="/editions/policies" element={<EditionsPolicyPage />} />

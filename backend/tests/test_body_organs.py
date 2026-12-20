@@ -89,6 +89,19 @@ async def _vendor(handle, *, estate=None, town=None, county=None, role=VendorRol
 
 
 async def test_heart_circulates_near_first_and_away():
+    # A session database can carry un-fired vessels from earlier runs, and they
+    # would eat this beat's tier budgets before the stimulus below. Circulation
+    # is measured on its own stimulus: clear the queue first.
+    async with async_session() as s:
+        from sqlalchemy import text
+        await s.execute(text("DELETE FROM market_opportunities"))
+        await s.execute(text("DELETE FROM business_requests"))
+        # demote every existing member out of circulation — the beat's budgets
+        # then belong to the vendors this test is about to create (earlier runs
+        # leave members behind, and they would fill the slices first)
+        await s.execute(text('UPDATE vendors SET "current_role" = \'DORMANT\''))
+        await s.commit()
+
     seller = await _vendor("seller")
     home = await _vendor("home", estate="Kahawa")
     near = await _vendor("near", town="Nairobi")

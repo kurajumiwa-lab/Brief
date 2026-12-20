@@ -10,7 +10,7 @@ the loop, because one bad scan is not a reason for the body to stop.
 import asyncio
 import logging
 
-from app.modules.body import heart, lymph
+from app.modules.body import digest, heart, lymph
 
 log = logging.getLogger("brief.body.sweep")
 
@@ -22,6 +22,7 @@ async def scheduler_loop(session_factory, interval: int = BEAT_INTERVAL_SECONDS)
     while True:
         try:
             async with session_factory() as db:
+                await digest.digest_sweep(db)
                 await heart.beat(db)
                 await lymph.drain(db)
                 await db.commit()

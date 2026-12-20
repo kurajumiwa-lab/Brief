@@ -14,6 +14,10 @@ import StatusCarousel from "@/components/status/StatusCarousel";
 import IdentityStrip from "@/components/home/IdentityStrip";
 import WeekBand from "@/components/home/WeekBand";
 import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
+import DailyBriefCard from "@/components/digest/DailyBriefCard";
+import BusinessPowerCard from "@/components/digest/BusinessPowerCard";
+import DigestEditions from "@/components/digest/DigestEditions";
+import SubmitStoryCard from "@/components/digest/SubmitStoryCard";
 import {
   addCustomBookmark,
   bookmarkImage,
@@ -165,6 +169,13 @@ export default function DiscoverFeed({
             </div>
           </div>
         )}
+        {/* The digestive system in the editorial movement: today's brief and the
+            Business Power question stand with the stories, the condensed reads
+            close the movement, and the desk invites the network to write. */}
+        <DailyBriefCard />
+        <BusinessPowerCard />
+        <DigestEditions />
+        <SubmitStoryCard />
       </section>
 
       {/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}

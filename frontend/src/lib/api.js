@@ -502,6 +502,16 @@ export const bodyAPI = {
   raiseAlarm: (payload) => api.post("/body/dna/alarm", payload),
 };
 
+// ── Digest (the digestive system) ───────────────────────────────────────────
+export const digestAPI = {
+  today: () => api.get("/digest/today"),
+  items: (params) => api.get("/digest/items", { params: noEmpty(params) }),
+  item: (id) => api.get(`/digest/items/${id}`),
+  answer: (id, answerIndex) => api.post(`/digest/items/${id}/answer`, { answer_index: answerIndex }),
+  submit: (payload) => api.post("/digest/submissions", payload),
+  mySubmissions: () => api.get("/digest/submissions/mine"),
+};
+
 // ── Files (v2.1) ───────────────────────────────────────────────────────────
 export const fileAPI = {
   upload: (file) => {
