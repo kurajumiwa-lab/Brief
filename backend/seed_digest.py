@@ -143,7 +143,7 @@ EDITIONS = [
              "the shops near you, the suppliers who delivered, the customers who paid on time. "
              "Twelve real trading relationships beat twelve thousand followers, every quarter."
          ),
-         source_name="The Brief desks · network economics",
+         source_name="The Wasta desks · network economics",
          source_url=None),
 ]
 
@@ -168,7 +168,7 @@ async def main() -> None:
                 kind="quiz", topic=q["topic"], status="published", title=q["title"],
                 body=q["explanation"], question=q["question"], options=q["options"],
                 answer_index=q["answer_index"], explanation=q["explanation"],
-                source_name="The Brief desks · Business Power",
+                source_name="The Wasta desks · Business Power",
             ))
             made += 1
 

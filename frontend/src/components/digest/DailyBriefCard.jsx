@@ -30,7 +30,7 @@ export default function DailyBriefCard() {
       data-testid="daily-brief"
       className="mt-4 rounded-2xl border border-stone-200 bg-white p-4"
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
         <BookOpen size={13} aria-hidden="true" />
         A brief a day
       </div>
@@ -40,7 +40,7 @@ export default function DailyBriefCard() {
       <p className="mt-1.5 line-clamp-4 text-[13px] leading-relaxed text-zinc-600">
         {brief.body}
       </p>
-      <p className="mt-2.5 text-[11px] text-zinc-400">
+      <p className="mt-2.5 text-2xs text-zinc-400">
         Source:{" "}
         {brief.source_url ? (
           <a

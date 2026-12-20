@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { digestAPI } from "@/lib/api";
 
 /**
- * A Brief Edition, read in full: condensed long-form with its source credited
+ * A Condensed read, read in full: condensed long-form with its source credited
  * at the bottom of every read — the digest never pretends to be the source.
  * Free to read, always (the Editions binding).
  */
@@ -53,8 +53,8 @@ export default function BriefPage() {
 
       {state === "ok" && item && (
         <article className="mt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
-            Brief Edition
+          <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+            Condensed read
           </p>
           <h1 className="mt-2 text-2xl font-bold leading-tight text-zinc-900">{item.title}</h1>
           <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-zinc-700">
@@ -70,7 +70,7 @@ export default function BriefPage() {
               ))}
           </div>
           <div className="mt-8 rounded-2xl border border-stone-200 bg-stone-50 p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+            <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
               Source
             </p>
             <p className="mt-1 text-[13px] text-zinc-700">
@@ -88,7 +88,7 @@ export default function BriefPage() {
               )}
             </p>
             <p className="mt-1 text-[12px] text-zinc-500">
-              Distilled by the Brief desks — distilled, never distorted.
+              Distilled by the Wasta desks — distilled, never distorted.
             </p>
           </div>
         </article>
