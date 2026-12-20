@@ -48,7 +48,7 @@ export default function BusinessPowerCard() {
       data-testid="business-power"
       className="mt-4 rounded-2xl border border-stone-200 bg-white p-4"
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
         <Brain size={13} aria-hidden="true" />
         Business Power
       </div>
@@ -103,7 +103,7 @@ export default function BusinessPowerCard() {
       )}
 
       {quiz.source_name && (
-        <p className="mt-2 text-[11px] text-zinc-400">Source: {quiz.source_name}</p>
+        <p className="mt-2 text-2xs text-zinc-400">Source: {quiz.source_name}</p>
       )}
     </article>
   );

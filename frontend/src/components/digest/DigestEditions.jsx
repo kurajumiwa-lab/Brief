@@ -4,7 +4,7 @@ import { FileText } from "lucide-react";
 import { digestAPI } from "@/lib/api";
 
 /**
- * Brief Editions — condensed long-form reads, in the feed as quiet rows.
+ * Condensed reads — condensed long-form reads, in the feed as quiet rows.
  * Each opens a first-class read at /digest/:id with its source credited.
  * Renders NOTHING when there are none published.
  */
@@ -26,9 +26,9 @@ export default function DigestEditions() {
 
   return (
     <div data-testid="digest-editions" className="mt-4">
-      <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <div className="flex items-center gap-1.5 px-1 text-2xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
         <FileText size={12} aria-hidden="true" />
-        Brief Editions
+        Condensed reads
       </div>
       <div className="mt-2 grid gap-2">
         {items.map((item) => (
@@ -39,7 +39,7 @@ export default function DigestEditions() {
           >
             <h4 className="text-[13.5px] font-bold leading-snug text-zinc-900">{item.title}</h4>
             <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-500">{item.body}</p>
-            <p className="mt-1.5 text-[11px] text-zinc-400">Source: {item.source_name} · Read</p>
+            <p className="mt-1.5 text-2xs text-zinc-400">Source: {item.source_name} · Read</p>
           </Link>
         ))}
       </div>

@@ -7,6 +7,7 @@ import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import Media from "@/components/ui/Media";
 import NearbyShelf from "@/components/home/NearbyShelf";
+import NearbyBusinesses from "@/components/nearby/NearbyBusinesses";
 import HappeningShelf from "@/components/home/HappeningShelf";
 import CommunityShelf from "@/components/home/CommunityShelf";
 import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
@@ -185,6 +186,10 @@ export default function DiscoverFeed({
           <StatusCarousel scope={statusScope} />
           {hasLocal ? (
             <div className="mt-3 space-y-4">
+              {/* Business altitude first (docs/market-read-gps-business-finders.md):
+                  who is near, priced and proven, one action into the network —
+                  then the goods at item altitude, the seven facts on every card. */}
+              <NearbyBusinesses items={nearby} />
               <NearbyShelf items={nearby} region={region} embedded />
               <FeaturedDealsShelf deals={deals} embedded />
             </div>

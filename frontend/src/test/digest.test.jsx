@@ -58,7 +58,7 @@ describe("BusinessPowerCard", () => {
   const quiz = {
     id: "q1", kind: "quiz", question: "How many characters is a KRA PIN?",
     title: "Business Power: how long is a KRA PIN?",
-    options: ["9", "10", "11", "12"], source_name: "The Brief desks",
+    options: ["9", "10", "11", "12"], source_name: "The Wasta desks",
     explanation: "11 characters in the shape A123456789B.",
   };
 
@@ -85,7 +85,7 @@ describe("BusinessPowerCard", () => {
 });
 
 describe("DigestEditions", () => {
-  it("lists Brief Editions as reads and is silent without them", async () => {
+  it("lists Condensed reads and is silent without them", async () => {
     digestAPI.items.mockResolvedValue({
       data: { items: [{ id: "e1", title: "The eTIMS essentials, condensed", body: "…", source_name: "KRA eTIMS" }] },
     });

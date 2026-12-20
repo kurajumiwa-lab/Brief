@@ -48,7 +48,7 @@ export default function SubmitStoryCard() {
       data-testid="submit-story"
       className="mt-4 rounded-2xl border border-dashed border-zinc-300 bg-stone-50 p-4"
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+      <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
         <PenLine size={13} aria-hidden="true" />
         Write for a desk
       </div>
