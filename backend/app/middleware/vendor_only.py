@@ -107,7 +107,13 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         "/api/statuses/feed", "/api/statuses/shop/",
                         # What customers said about a shop. Reading it needs no
                         # account; writing one is a POST and needs a member.
-                        "/api/shop-reviews/")
+                        "/api/shop-reviews/",
+                        # The digestive system: reading is free (the Editions
+                        # binding — never gatekeep, never paywall). Answers and
+                        # submissions are POSTs and stay behind auth at the route.
+                        "/api/digest/today", "/api/digest/items",
+                        # The body's vitals: a network summary, no personal data.
+                        "/api/body/pulse")
 
 OFFICE_OPEN_POST = ("/api/office/links/accept",)
 

@@ -96,6 +96,9 @@ async def _circulate(
 
     vendors = (await db.execute(
         select(Vendor).where(Vendor.current_role.in_((VendorRole.SOURCING, VendorRole.BOTH)))
+        # a stable order: the beat must circulate the same way every time, not
+        # however the database felt like returning rows today
+        .order_by(Vendor.created_at.asc(), Vendor.id.asc())
     )).scalars().all()
     if not vendors:
         return sent

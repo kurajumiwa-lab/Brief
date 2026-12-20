@@ -46,6 +46,7 @@ from app.modules.runs import router as runs_routes
 from app.modules.outside import router as outside_routes
 from app.modules.ledger import router as ledger_routes
 from app.modules.body import router as body_routes
+from app.modules.digest import router as digest_routes
 from app.modules.body import sweep as body_sweep
 from app.platform import event_outbox
 from app.routes import (
@@ -273,6 +274,7 @@ app.add_middleware(PrivateCreatorResponses)
 # All routes
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(body_routes.router, prefix="/api/body", tags=["Body"])
+app.include_router(digest_routes.router, prefix="/api/digest", tags=["Digest"])
 app.include_router(social_routes.router, prefix="/api/social", tags=["Social (Caesar)"])
 app.include_router(park_routes.router, prefix="/api/parks", tags=["Caesar Park"])
 app.include_router(guide_routes.router, prefix="/api/guide", tags=["Caesar Guide"])
