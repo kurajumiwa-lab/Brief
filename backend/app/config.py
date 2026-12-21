@@ -269,7 +269,13 @@ class Settings(BaseSettings):
     ALLOWED_POS_SYSTEMS: str = "square,shopify,csv,manual,custom_api"
 
     # Rate limits (requests per minute)
-    RATE_LIMIT_AUTH: int = 20
+    # The auth request budget follows the per-client philosophy above: one
+    # address on a mobile network is a carrier's NAT serving thousands of
+    # subscribers — twenty auth calls a minute is three households opening the
+    # app. Spray-and-pray is answered by the failure counters (five per
+    # account, fifty per address), not by rationing ordinary logins. This is
+    # the flood valve; raise it from a host's env if a bigger NAT ever knocks.
+    RATE_LIMIT_AUTH: int = 120
     RATE_LIMIT_API: int = 600
 
     # Observability (v2.2 §6.2). METRICS_ENABLED off removes the timing middleware;
