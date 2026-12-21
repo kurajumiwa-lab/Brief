@@ -209,6 +209,9 @@ const blank = {
   min_order_quantity: "1",
   visible_to_network: true,
   tags: "",
+  warranty_days: "",
+  returns_days: "",
+  delivery_note: "",
 };
 
 const fromItem = (item) =>
@@ -225,6 +228,9 @@ const fromItem = (item) =>
         min_order_quantity: item.min_order_quantity ?? "1",
         visible_to_network: item.visible_to_network ?? true,
         tags: (item.tags || []).join(", "),
+        warranty_days: item.warranty_days ?? "",
+        returns_days: item.returns_days ?? "",
+        delivery_note: item.delivery_note || "",
       }
     : blank;
 
@@ -260,6 +266,11 @@ function FullForm({ item, onDone, onCancel }) {
       min_order_quantity: Number(form.min_order_quantity || 1),
       visible_to_network: !!form.visible_to_network,
       tags: splitList(form.tags),
+      // Terms are seller-declared promises at the point of sale. Blank sends
+      // an explicit null so a promise can be taken back off the shelf.
+      warranty_days: form.warranty_days === "" ? null : Number(form.warranty_days),
+      returns_days: form.returns_days === "" ? null : Number(form.returns_days),
+      delivery_note: form.delivery_note.trim() || null,
       ...(!item || Array.isArray(item.images) || photos.length ? { images: photos } : {}),
     };
     setSaving(true);
@@ -303,6 +314,40 @@ function FullForm({ item, onDone, onCancel }) {
       <div className="grid sm:grid-cols-2 gap-3">
         <Input label="Minimum order" type="number" min="1" step="1" value={form.min_order_quantity} onChange={set("min_order_quantity")} />
         <Input label="Tags" value={form.tags} onChange={set("tags")} placeholder="fresh, farm-gate, organic" hint="Comma separated" />
+      </div>
+
+      {/* Terms buyers see at the point of sale (docs/market-read-sharkninja.md).
+          Seller-declared: what you promise is what is shown, nothing is added. */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Input
+          label="Seller warranty (days)"
+          type="number"
+          min="0"
+          step="1"
+          value={form.warranty_days}
+          onChange={set("warranty_days")}
+          placeholder="365"
+          hint="e.g. 365 for one year. Blank = nothing promised."
+        />
+        <Input
+          label="Returns window (days)"
+          type="number"
+          min="0"
+          step="1"
+          value={form.returns_days}
+          onChange={set("returns_days")}
+          placeholder="7"
+          hint="e.g. 7. Blank = nothing promised."
+        />
+        <Input
+          label="Delivery terms"
+          value={form.delivery_note}
+          onChange={set("delivery_note")}
+          placeholder="Free delivery in Nairobi over KSh 5,000 · parcel upcountry available"
+          hint="Your words, shown as written on the listing. Max 200 characters."
+          wrapperClassName="sm:col-span-2"
+          maxLength={200}
+        />
       </div>
 
       <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">

@@ -44,7 +44,8 @@ Their homepage is a stacked campaign machine:
 | Local recipes as product desire | Business Power + a brief a day — the local content engine already runs in the feed | have |
 | "Trending on social" UGC wall | Editions — our editorial layer is the social layer | have |
 | was/now + ratings on tiles | ratings on the standard card, was/now on deal cards | have |
-| Free-delivery promo | honest delivery terms on listings | partial |
+| Free-delivery promo | delivery terms declared by the seller, shown at the point of sale | **built now** |
+| 60-day returns / warranty at the PDP | "What comes with it" — declared warranty, returns and delivery terms + a tax-invoice request from the invoicing registry (migration 0106) | **built now** |
 | **Diaspora gifting (pay in USD)** | a diaspora window: gift upcountry/Nairobi from abroad, paid in hard currency | roadmap |
 | Bundle builders | group orders through chamas and runs | roadmap |
 | "Low stock, likely to sell out" | — (we don't fake scarcity) | not copied |
@@ -82,8 +83,17 @@ only: "no grey imports" is *their* marketing line and our marketplace rule.
 Tax-ready invoices ride along where the counterparty is professional (our
 badge already publishes it).
 
+**Built (P0, trust at the point of sale).** Seller-declared terms
+(`warranty_days`, `returns_days`, `delivery_note`) sit on the shelf line and
+surface in the "What comes with it" block on the listing page — labelled
+"seller-declared", silent when nothing is on file, clearable when a promise is
+taken back. The tax-invoice line is the one claim the network vouches for: it
+comes from the invoicing registry and the button opens the seller's room with
+the request already written.
+
 **Next builds (roadmap).** (1) durable-goods corridor ranges — the price-gap
-card in the feed; (2) run "taking orders" mode — a traveller accepts orders
+card in the feed and the corridor delivery ETA ("arrives via the Friday run");
+(2) run "taking orders" mode — a traveller accepts orders
 before the trip (targeted quotes carry this today); (3) parcel states on
 runs (picked / in transit / delivered); (4) the diaspora window.
 

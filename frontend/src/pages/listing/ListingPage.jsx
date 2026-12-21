@@ -14,6 +14,7 @@ import Input from "@/components/ui/Input";
 import ErrorState from "@/components/ui/ErrorState";
 import Skeleton, { SkeletonText } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
+import ListingTerms from "@/components/listings/ListingTerms";
 import QualityBadge from "@/components/stock/QualityBadge";
 import ProductGallery from "@/components/stock/ProductGallery";
 import StockCard from "@/components/stock/StockCard";
@@ -128,9 +129,13 @@ export default function ListingPage() {
     }
   };
 
-  const message = async () => {
+  const message = async (draftText) => {
     try {
-      navigate(`/chat?room=${await openDirect(item.vendor_id)}`);
+      const roomId = await openDirect(item.vendor_id);
+      navigate(
+        `/chat?room=${roomId}`,
+        draftText ? { state: { opportunityDraft: { roomId, text: draftText } } } : undefined,
+      );
     } catch (e) {
       toast.error(apiError(e, "Couldn't open a direct room"));
     }
@@ -374,6 +379,18 @@ export default function ListingPage() {
               </form>
             )}
           </div>
+
+          {/* What comes with it — the point-of-sale trust block. Declared
+              terms only; the invoice line is registry-backed
+              (docs/market-read-sharkninja.md). */}
+          <ListingTerms
+            item={item}
+            onAskInvoice={
+              own
+                ? undefined
+                : () => message("Please include a KRA-compliant tax invoice with this purchase.")
+            }
+          />
 
           {/* the supplier */}
           <div className="rounded-2xl border border-edge-1 bg-surface-0 shadow-xs p-5">

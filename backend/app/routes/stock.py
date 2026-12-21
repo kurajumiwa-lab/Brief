@@ -76,6 +76,11 @@ class StockItemCreate(BaseModel):
 
     _expiry = field_validator("expiry_date", mode="before")(lambda cls, v: _naive_utc(v))
 
+    # Buyer-facing terms (migration 0106). Seller-declared; null = not on file.
+    warranty_days: Optional[int] = Field(None, ge=0, le=3650)
+    returns_days: Optional[int] = Field(None, ge=0, le=365)
+    delivery_note: Optional[str] = Field(None, min_length=1, max_length=200)
+
 
 class StockItemUpdate(BaseModel):
     name: Optional[str] = None
@@ -113,6 +118,11 @@ class StockItemUpdate(BaseModel):
 
     _expiry = field_validator("expiry_date", mode="before")(lambda cls, v: _naive_utc(v))
 
+    # Buyer-facing terms (migration 0106). Explicit null CLEARS the field.
+    warranty_days: Optional[int] = Field(None, ge=0, le=3650)
+    returns_days: Optional[int] = Field(None, ge=0, le=365)
+    delivery_note: Optional[str] = Field(None, min_length=1, max_length=200)
+
 
 class StockItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -149,6 +159,10 @@ class StockItemOut(BaseModel):
     expiry_date: Optional[str] = None
     verified_by_vendor_id: Optional[str] = None
     verified_at: Optional[str] = None
+    # Buyer-facing terms (migration 0106)
+    warranty_days: Optional[int] = None
+    returns_days: Optional[int] = None
+    delivery_note: Optional[str] = None
     # Supplier reliability (v2.1 §4.4)
     vendor_network_score: float = 0.0
     vendor_parasitism_index: float = 0.0
@@ -292,6 +306,11 @@ def stock_out(i: StockItem, v: Vendor) -> StockItemOut:
         expiry_date=_iso(i.expiry_date),
         verified_by_vendor_id=str(i.verified_by_vendor_id) if i.verified_by_vendor_id else None,
         verified_at=_iso(i.verified_at),
+        # Terms are the newest columns; a degraded or legacy-shaped row may not
+        # carry them at all. Missing means "not on file", never an error.
+        warranty_days=getattr(i, "warranty_days", None),
+        returns_days=getattr(i, "returns_days", None),
+        delivery_note=getattr(i, "delivery_note", None),
         vendor_network_score=_finite(v.network_score),
         vendor_parasitism_index=_finite(v.parasitism_index),
         vendor_fulfillment_rate=stock_engine.fulfillment_rate(v),
@@ -631,8 +650,11 @@ async def update_stock_item(
         raise HTTPException(404, "Stock item not found")
     payload = data.model_dump(exclude_unset=True)
     quality = {k: payload.pop(k) for k in list(payload) if k in ("quality_status", "spec_sheet_url", "batch_number", "origin_country", "expiry_date")}
+    # An explicit null clears a terms field — it is how a seller takes a
+    # promise back off the shelf. Every other field keeps its old behaviour.
+    clearable = ("warranty_days", "returns_days", "delivery_note")
     for field, value in payload.items():
-        if value is None:
+        if value is None and field not in clearable:
             continue
         setattr(item, field, value)
     apply_quality_fields(item, quality, is_new=False)
