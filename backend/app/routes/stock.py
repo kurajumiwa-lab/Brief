@@ -38,6 +38,27 @@ router = APIRouter()
 log = logging.getLogger("brief.stock")
 
 
+#: The only payment promises a line may carry (migration 0107). Codes, not
+#: free text: the chip a buyer sees is exactly what the seller ticked. Money
+#: always moves directly between the two of them — `pay_in_3` is a seller-
+#: declared plan, never platform credit.
+PAYMENT_METHOD_CODES = ("mpesa_paybill", "mpesa_till", "cash", "bank", "card", "pay_in_3")
+
+
+def _clean_payment_methods(value):
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise ValueError("payment_methods must be a list of codes")
+    cleaned = []
+    for code in value:
+        if code not in PAYMENT_METHOD_CODES:
+            raise ValueError(f"unknown payment method: {code!r}")
+        if code not in cleaned:
+            cleaned.append(code)
+    return cleaned
+
+
 class StockItemCreate(BaseModel):
     name: str = Field(min_length=1, max_length=300)
     sku: Optional[str] = None
@@ -76,6 +97,22 @@ class StockItemCreate(BaseModel):
 
     _expiry = field_validator("expiry_date", mode="before")(lambda cls, v: _naive_utc(v))
 
+    # Buyer-facing terms (migration 0106). Seller-declared; null = not on file.
+    warranty_days: Optional[int] = Field(None, ge=0, le=3650)
+    returns_days: Optional[int] = Field(None, ge=0, le=365)
+    delivery_note: Optional[str] = Field(None, min_length=1, max_length=200)
+    # Payment codes (migration 0107); null = not on file, [] = none promised.
+    payment_methods: Optional[list[str]] = None
+
+    _payments = field_validator("payment_methods", mode="before")(
+        lambda cls, v: _clean_payment_methods(v)
+    )
+
+    # Bundles + gifting (migration 0108). Null = not declared.
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = Field(None, min_length=1, max_length=200)
+    diaspora_gift: Optional[bool] = None
+
 
 class StockItemUpdate(BaseModel):
     name: Optional[str] = None
@@ -113,6 +150,21 @@ class StockItemUpdate(BaseModel):
 
     _expiry = field_validator("expiry_date", mode="before")(lambda cls, v: _naive_utc(v))
 
+    # Buyer-facing terms (migration 0106). Explicit null CLEARS the field.
+    warranty_days: Optional[int] = Field(None, ge=0, le=3650)
+    returns_days: Optional[int] = Field(None, ge=0, le=365)
+    delivery_note: Optional[str] = Field(None, min_length=1, max_length=200)
+    payment_methods: Optional[list[str]] = None
+
+    _payments = field_validator("payment_methods", mode="before")(
+        lambda cls, v: _clean_payment_methods(v)
+    )
+
+    # Bundles + gifting (migration 0108). Explicit null clears.
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = Field(None, min_length=1, max_length=200)
+    diaspora_gift: Optional[bool] = None
+
 
 class StockItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -149,6 +201,14 @@ class StockItemOut(BaseModel):
     expiry_date: Optional[str] = None
     verified_by_vendor_id: Optional[str] = None
     verified_at: Optional[str] = None
+    # Buyer-facing terms (migration 0106) + payment codes (0107)
+    warranty_days: Optional[int] = None
+    returns_days: Optional[int] = None
+    delivery_note: Optional[str] = None
+    payment_methods: Optional[list[str]] = None
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = None
+    diaspora_gift: Optional[bool] = None
     # Supplier reliability (v2.1 §4.4)
     vendor_network_score: float = 0.0
     vendor_parasitism_index: float = 0.0
@@ -292,6 +352,15 @@ def stock_out(i: StockItem, v: Vendor) -> StockItemOut:
         expiry_date=_iso(i.expiry_date),
         verified_by_vendor_id=str(i.verified_by_vendor_id) if i.verified_by_vendor_id else None,
         verified_at=_iso(i.verified_at),
+        # Terms are the newest columns; a degraded or legacy-shaped row may not
+        # carry them at all. Missing means "not on file", never an error.
+        warranty_days=getattr(i, "warranty_days", None),
+        returns_days=getattr(i, "returns_days", None),
+        delivery_note=getattr(i, "delivery_note", None),
+        payment_methods=_as_list(getattr(i, "payment_methods", None)) or None,
+        is_bundle=getattr(i, "is_bundle", None),
+        bundle_contents=getattr(i, "bundle_contents", None),
+        diaspora_gift=getattr(i, "diaspora_gift", None),
         vendor_network_score=_finite(v.network_score),
         vendor_parasitism_index=_finite(v.parasitism_index),
         vendor_fulfillment_rate=stock_engine.fulfillment_rate(v),
@@ -631,8 +700,14 @@ async def update_stock_item(
         raise HTTPException(404, "Stock item not found")
     payload = data.model_dump(exclude_unset=True)
     quality = {k: payload.pop(k) for k in list(payload) if k in ("quality_status", "spec_sheet_url", "batch_number", "origin_country", "expiry_date")}
+    # An explicit null clears a terms field — it is how a seller takes a
+    # promise back off the shelf. Every other field keeps its old behaviour.
+    clearable = (
+        "warranty_days", "returns_days", "delivery_note", "payment_methods",
+        "is_bundle", "bundle_contents", "diaspora_gift",
+    )
     for field, value in payload.items():
-        if value is None:
+        if value is None and field not in clearable:
             continue
         setattr(item, field, value)
     apply_quality_fields(item, quality, is_new=False)

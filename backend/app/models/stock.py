@@ -98,6 +98,22 @@ class StockItem(Base):
     buyer_cutback_pct = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
     visible_to_groups = Column(JSONB, default=list)  # Specific group IDs
 
+    # Buyer-facing terms (migration 0106). Seller-declared and shown at the
+    # point of sale exactly as written — the network vouches for nothing here.
+    # Null means "not on file", never a default promise.
+    warranty_days = Column(Integer, nullable=True)
+    returns_days = Column(Integer, nullable=True)
+    delivery_note = Column(String(200), nullable=True)
+    # Payment codes (migration 0107): mpesa_paybill | mpesa_till | cash |
+    # bank | card | pay_in_3. The chip is exactly a promise the seller ticked;
+    # pay_in_3 is a seller plan, never platform credit.
+    payment_methods = Column(JSONB, nullable=True)
+    # Bundles and gifting (migrations 0108, docs/market-read-sharkninja.md
+    # P2+P3). Null means "not declared", never a default promise.
+    is_bundle = Column(Boolean, nullable=True)
+    bundle_contents = Column(String(200), nullable=True)
+    diaspora_gift = Column(Boolean, nullable=True)
+
     # Quality verification (v2.1 §3.1)
     quality_status = Column(Enum(QualityStatus), default=QualityStatus.UNVERIFIED,
                             nullable=False, server_default="UNVERIFIED")

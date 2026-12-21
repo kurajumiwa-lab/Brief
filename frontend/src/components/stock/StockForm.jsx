@@ -6,6 +6,7 @@ import Select from "@/components/ui/Select";
 import Button from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
 import { STOCK_UNITS } from "@/config/constants";
+import { PAYMENT_METHODS } from "@/config/paymentMethods";
 import { useStockStore } from "@/stores/stockStore";
 import { apiError } from "@/lib/api";
 import { numOrNull, splitList } from "@/lib/utils";
@@ -209,6 +210,13 @@ const blank = {
   min_order_quantity: "1",
   visible_to_network: true,
   tags: "",
+  warranty_days: "",
+  returns_days: "",
+  delivery_note: "",
+  payment_methods: [],
+  is_bundle: false,
+  bundle_contents: "",
+  diaspora_gift: false,
 };
 
 const fromItem = (item) =>
@@ -225,6 +233,13 @@ const fromItem = (item) =>
         min_order_quantity: item.min_order_quantity ?? "1",
         visible_to_network: item.visible_to_network ?? true,
         tags: (item.tags || []).join(", "),
+        warranty_days: item.warranty_days ?? "",
+        returns_days: item.returns_days ?? "",
+        delivery_note: item.delivery_note || "",
+        payment_methods: Array.isArray(item.payment_methods) ? [...item.payment_methods] : [],
+        is_bundle: item.is_bundle === true,
+        bundle_contents: item.bundle_contents || "",
+        diaspora_gift: item.diaspora_gift === true,
       }
     : blank;
 
@@ -259,7 +274,21 @@ function FullForm({ item, onDone, onCancel }) {
       unit_price: numOrNull(form.unit_price),
       min_order_quantity: Number(form.min_order_quantity || 1),
       visible_to_network: !!form.visible_to_network,
-      tags: splitList(form.tags),
+      // Terms are seller-declared promises at the point of sale. Blank sends
+      // an explicit null so a promise can be taken back off the shelf.
+      warranty_days: form.warranty_days === "" ? null : Number(form.warranty_days),
+      returns_days: form.returns_days === "" ? null : Number(form.returns_days),
+      delivery_note: form.delivery_note.trim() || null,
+      payment_methods: form.payment_methods.length ? form.payment_methods : null,
+      is_bundle: form.is_bundle ? true : null,
+      bundle_contents: form.is_bundle ? form.bundle_contents.trim() || null : null,
+      diaspora_gift: form.diaspora_gift ? true : null,
+      // The gift declaration is findable in the diaspora search by the same
+      // tag the form shows the seller — never hidden magic.
+      tags: [
+        ...splitList(form.tags).filter((t) => t !== "diaspora-gift"),
+        ...(form.diaspora_gift ? ["diaspora-gift"] : []),
+      ],
       ...(!item || Array.isArray(item.images) || photos.length ? { images: photos } : {}),
     };
     setSaving(true);
@@ -303,6 +332,118 @@ function FullForm({ item, onDone, onCancel }) {
       <div className="grid sm:grid-cols-2 gap-3">
         <Input label="Minimum order" type="number" min="1" step="1" value={form.min_order_quantity} onChange={set("min_order_quantity")} />
         <Input label="Tags" value={form.tags} onChange={set("tags")} placeholder="fresh, farm-gate, organic" hint="Comma separated" />
+      </div>
+
+      {/* Terms buyers see at the point of sale (docs/market-read-sharkninja.md).
+          Seller-declared: what you promise is what is shown, nothing is added. */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Input
+          label="Seller warranty (days)"
+          type="number"
+          min="0"
+          step="1"
+          value={form.warranty_days}
+          onChange={set("warranty_days")}
+          placeholder="365"
+          hint="e.g. 365 for one year. Blank = nothing promised."
+        />
+        <Input
+          label="Returns window (days)"
+          type="number"
+          min="0"
+          step="1"
+          value={form.returns_days}
+          onChange={set("returns_days")}
+          placeholder="7"
+          hint="e.g. 7. Blank = nothing promised."
+        />
+        <Input
+          label="Delivery terms"
+          value={form.delivery_note}
+          onChange={set("delivery_note")}
+          placeholder="Free delivery in Nairobi over KSh 5,000 · parcel upcountry available"
+          hint="Your words, shown as written on the listing. Max 200 characters."
+          wrapperClassName="sm:col-span-2"
+          maxLength={200}
+        />
+      </div>
+
+      {/* Payment promises (docs/market-read-sharkninja.md P1): ticked chips
+          only — the chip a buyer sees is exactly what you promise here. Money
+          always moves directly between you and the buyer. */}
+      <div>
+        <p className="text-2xs font-semibold text-ink-2 mb-1.5">How you take payment</p>
+        <div className="flex flex-wrap gap-2">
+          {PAYMENT_METHODS.map(({ value, label }) => {
+            const checked = form.payment_methods.includes(value);
+            return (
+              <label
+                key={value}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer ${
+                  checked ? "border-brand-500 bg-brand-500/10 text-ink-1" : "border-edge-1 bg-surface-1 text-ink-3"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  className="accent-brand-500 w-3.5 h-3.5"
+                  onChange={() =>
+                    setForm((f) => ({
+                      ...f,
+                      payment_methods: checked
+                        ? f.payment_methods.filter((c) => c !== value)
+                        : [...f.payment_methods, value],
+                    }))
+                  }
+                />
+                {label}
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-2xs text-ink-4 mt-1">
+          Ticked chips are shown on the listing as promises. Pay in 3 is your own plan — money
+          still moves directly between you and the buyer.
+        </p>
+      </div>
+
+      {/* Bundles + gifting (docs/market-read-sharkninja.md P2+P3): declared
+          exactly, shown exactly. */}
+      <div className="space-y-2.5">
+        <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.is_bundle}
+            onChange={set("is_bundle")}
+            className="accent-brand-500 w-4 h-4"
+          />
+          <span className="text-sm text-ink-2">This is a bundle (2–3 goods, one price)</span>
+        </label>
+        {form.is_bundle && (
+          <Input
+            label="What is in the bundle"
+            value={form.bundle_contents}
+            onChange={set("bundle_contents")}
+            placeholder="1 air fryer + 2 accessories"
+            hint="Shown on the listing exactly as written. Max 200 characters."
+            maxLength={200}
+          />
+        )}
+        <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.diaspora_gift}
+            onChange={set("diaspora_gift")}
+            className="accent-brand-500 w-4 h-4"
+          />
+          <span className="text-sm text-ink-2">
+            Diaspora gifts — I deliver gifts within Kenya for buyers abroad
+            <span className="block text-2xs text-ink-4">
+              Adds the <span className="font-mono">diaspora-gift</span> tag so the gift search finds it.
+              Buyers pay you directly.
+            </span>
+          </span>
+        </label>
       </div>
 
       <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">

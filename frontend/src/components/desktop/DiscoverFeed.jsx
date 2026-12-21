@@ -12,6 +12,9 @@ import HappeningShelf from "@/components/home/HappeningShelf";
 import CommunityShelf from "@/components/home/CommunityShelf";
 import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import StatusCarousel from "@/components/status/StatusCarousel";
+import CuratedEdit from "@/components/home/CuratedEdit";
+import WhyWasta from "@/components/home/WhyWasta";
+import PromoBanner from "@/components/home/PromoBanner";
 import IdentityStrip from "@/components/home/IdentityStrip";
 import WeekBand from "@/components/home/WeekBand";
 import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
@@ -132,6 +135,13 @@ export default function DiscoverFeed({
   // THE READER'S OWN COLLECTION — authored covers, direct doors, no stage.
   const [custom, setCustom] = useState(loadCustom);
   const [sheet, setSheet] = useState(false);
+  // The near-you edit (docs/market-read-sharkninja.md): the tab filters the
+  // same records below — one record, one place, curated.
+  const [editTab, setEditTab] = useState("all");
+  const editItems = editTab === "all" ? nearby : nearby.filter((item) => String(item?.category || "") === editTab);
+  // The near-you edit wears the trade calendar (P2): the next REAL event,
+  // named in the header. Nothing dated ahead, nothing said.
+  const occasion = happening.find((h) => h?.starts_at && Date.parse(h.starts_at) > Date.now())?.title || null;
 
   // The one live image the merch & services mark may wear (rule 1).
   const live = nearby[0] || deals[0] || null;
@@ -177,6 +187,9 @@ export default function DiscoverFeed({
         <BusinessPowerCard />
         <DigestEditions />
         <SubmitStoryCard />
+        {/* Marketing outreach in the feed (the home-feed rule): the diaspora
+            gifting line, our version of their "Gift Your Loved Ones in Kenya". */}
+        <PromoBanner plate="diaspora" className="mt-4" />
       </section>
 
       {/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}
@@ -186,11 +199,15 @@ export default function DiscoverFeed({
           <StatusCarousel scope={statusScope} />
           {hasLocal ? (
             <div className="mt-3 space-y-4">
+              {/* The near-you edit (docs/market-read-sharkninja.md): campaign
+                  aura over real goods — persona tabs from the categories
+                  actually present, filtering the same records below. */}
+              <CuratedEdit items={nearby} active={editTab} onChange={setEditTab} occasion={occasion} />
               {/* Business altitude first (docs/market-read-gps-business-finders.md):
                   who is near, priced and proven, one action into the network —
                   then the goods at item altitude, the seven facts on every card. */}
-              <NearbyBusinesses items={nearby} />
-              <NearbyShelf items={nearby} region={region} embedded />
+              <NearbyBusinesses items={editItems} />
+              <NearbyShelf items={editItems} region={region} embedded />
               <FeaturedDealsShelf deals={deals} embedded />
             </div>
           ) : (
@@ -403,6 +420,10 @@ export default function DiscoverFeed({
           </ul>
         )}
       </section>
+
+      <div className="mt-4">
+        <WhyWasta />
+      </div>
 
       <BookmarkSheet
         open={sheet}
