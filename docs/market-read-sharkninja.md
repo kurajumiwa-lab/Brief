@@ -91,12 +91,19 @@ taken back. The tax-invoice line is the one claim the network vouches for: it
 comes from the invoicing registry and the button opens the seller's room with
 the request already written.
 
+**Built (P1, money convenience).** Payment promises are codes, not free text
+(`payment_methods`: M-Pesa Paybill/Till, cash, bank, card, pay-in-3) — the
+chip a buyer sees is exactly what the seller ticked, with the pay-direct
+truth printed beside it ("the platform never holds money; pay in 3 is the
+seller's own plan"). "Where this price sits" states the real network range in
+the category over priced listings (min to max, with the count) and where this
+line falls — never a computed market price, silent under two comparisons.
+
 **Next builds (roadmap).** (1) durable-goods corridor ranges — the price-gap
 card in the feed and the corridor delivery ETA ("arrives via the Friday run");
 (2) run "taking orders" mode — a traveller accepts orders
 before the trip (targeted quotes carry this today); (3) parcel states on
 runs (picked / in transit / delivered); (4) the diaspora window.
-
 ## 5. What we will not copy
 
 Inflated review counts. Scarcity lines without stock data. Drip pricing.

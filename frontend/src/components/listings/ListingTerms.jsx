@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { FileText, RotateCcw, ShieldCheck, Truck } from "lucide-react";
+import { FileText, RotateCcw, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { invoicingAPI } from "@/lib/api";
+import { paymentLabel } from "@/config/paymentMethods";
 
 /**
  * WHAT COMES WITH IT — the trust block at the point of sale (P0 of
@@ -54,7 +55,8 @@ export default function ListingTerms({ item, onAskInvoice }) {
   const warranty = warrantyLabel(item?.warranty_days);
   const returns = Number(item?.returns_days) > 0 ? `${Number(item.returns_days)}-day returns` : null;
   const delivery = item?.delivery_note || null;
-  const nothing = !warranty && !returns && !delivery && !canInvoice;
+  const payments = Array.isArray(item?.payment_methods) ? item.payment_methods : [];
+  const nothing = !warranty && !returns && !delivery && !canInvoice && payments.length === 0;
 
   return (
     <section
@@ -92,6 +94,21 @@ export default function ListingTerms({ item, onAskInvoice }) {
               <Truck size={13} className="mt-0.5 shrink-0 text-ink-4" aria-hidden="true" />
               <span>{delivery}</span>
             </p>
+          )}
+          {payments.length > 0 && (
+            <div data-testid="term-payments">
+              <div className="flex flex-wrap gap-1.5">
+                {payments.map((code) => (
+                  <span key={code} data-testid={`term-payment-${code}`} className={chip}>
+                    <Wallet size={13} aria-hidden="true" /> {paymentLabel(code)}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-1 text-micro text-ink-4">
+                Payment runs directly between you and the seller — the platform never holds money.
+                Pay in 3 is the seller&apos;s own plan, not platform credit.
+              </p>
+            </div>
           )}
           {canInvoice && (
             <div className="flex flex-wrap items-center gap-2">

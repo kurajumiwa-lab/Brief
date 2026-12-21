@@ -61,4 +61,20 @@ describe("what comes with it (docs/market-read-sharkninja.md)", () => {
     await waitFor(() => expect(screen.getByTestId("term-invoice-chip")).toBeTruthy());
     expect(screen.queryByTestId("ask-invoice")).toBe(null);
   });
+
+  it("shows ticked payment promises with the pay-direct truth", () => {
+    render(
+      <ListingTerms
+        item={{ ...base, payment_methods: ["mpesa_paybill", "pay_in_3"] }}
+      />,
+    );
+    expect(screen.getByTestId("term-payment-mpesa_paybill").textContent).toContain("M-Pesa Paybill");
+    expect(screen.getByTestId("term-payment-pay_in_3").textContent).toContain("Pay in 3 — ask the seller");
+    expect(screen.getByText(/Payment runs directly between you and the seller/)).toBeTruthy();
+  });
+
+  it("shows no payment chips when nothing was promised", () => {
+    render(<ListingTerms item={base} />);
+    expect(screen.queryByTestId("term-payments")).toBe(null);
+  });
 });

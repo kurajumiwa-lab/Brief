@@ -104,6 +104,10 @@ class StockItem(Base):
     warranty_days = Column(Integer, nullable=True)
     returns_days = Column(Integer, nullable=True)
     delivery_note = Column(String(200), nullable=True)
+    # Payment codes (migration 0107): mpesa_paybill | mpesa_till | cash |
+    # bank | card | pay_in_3. The chip is exactly a promise the seller ticked;
+    # pay_in_3 is a seller plan, never platform credit.
+    payment_methods = Column(JSONB, nullable=True)
 
     # Quality verification (v2.1 §3.1)
     quality_status = Column(Enum(QualityStatus), default=QualityStatus.UNVERIFIED,

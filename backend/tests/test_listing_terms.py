@@ -110,3 +110,50 @@ async def test_a_row_without_terms_answers_null_not_defaults(client):
     assert body["warranty_days"] is None
     assert body["returns_days"] is None
     assert body["delivery_note"] is None
+
+
+async def test_payment_codes_round_trip(client):
+    tok = await _register(client, "pay")
+    headers = _auth(tok)
+    r = await client.post(
+        "/api/stock/add",
+        headers=headers,
+        json={
+            "name": "Air fryer",
+            "quantity_in_stock": 3,
+            "payment_methods": ["mpesa_paybill", "cash", "pay_in_3"],
+        },
+    )
+    assert r.status_code == 201, r.text
+    stock_id = r.json()["stock_id"]
+    got = await client.get(f"/api/stock/{stock_id}", headers=headers)
+    assert got.json()["payment_methods"] == ["mpesa_paybill", "cash", "pay_in_3"]
+
+
+async def test_unknown_payment_code_is_refused(client):
+    """A chip is exactly a promise the seller ticked — free text can never
+    become a payment chip."""
+    tok = await _register(client, "paybad")
+    headers = _auth(tok)
+    r = await client.post(
+        "/api/stock/add",
+        headers=headers,
+        json={"name": "Kettle", "quantity_in_stock": 1, "payment_methods": ["bitcoin"]},
+    )
+    assert r.status_code == 422
+
+
+async def test_payment_methods_clear_with_explicit_null(client):
+    tok = await _register(client, "payclear")
+    headers = _auth(tok)
+    r = await client.post(
+        "/api/stock/add",
+        headers=headers,
+        json={"name": "Blender", "quantity_in_stock": 1, "payment_methods": ["cash"]},
+    )
+    stock_id = r.json()["stock_id"]
+    cleared = await client.put(
+        f"/api/stock/{stock_id}", headers=headers, json={"payment_methods": None}
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["payment_methods"] is None

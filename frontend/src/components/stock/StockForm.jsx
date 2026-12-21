@@ -6,6 +6,7 @@ import Select from "@/components/ui/Select";
 import Button from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
 import { STOCK_UNITS } from "@/config/constants";
+import { PAYMENT_METHODS } from "@/config/paymentMethods";
 import { useStockStore } from "@/stores/stockStore";
 import { apiError } from "@/lib/api";
 import { numOrNull, splitList } from "@/lib/utils";
@@ -212,6 +213,7 @@ const blank = {
   warranty_days: "",
   returns_days: "",
   delivery_note: "",
+  payment_methods: [],
 };
 
 const fromItem = (item) =>
@@ -231,6 +233,7 @@ const fromItem = (item) =>
         warranty_days: item.warranty_days ?? "",
         returns_days: item.returns_days ?? "",
         delivery_note: item.delivery_note || "",
+        payment_methods: Array.isArray(item.payment_methods) ? [...item.payment_methods] : [],
       }
     : blank;
 
@@ -271,6 +274,7 @@ function FullForm({ item, onDone, onCancel }) {
       warranty_days: form.warranty_days === "" ? null : Number(form.warranty_days),
       returns_days: form.returns_days === "" ? null : Number(form.returns_days),
       delivery_note: form.delivery_note.trim() || null,
+      payment_methods: form.payment_methods.length ? form.payment_methods : null,
       ...(!item || Array.isArray(item.images) || photos.length ? { images: photos } : {}),
     };
     setSaving(true);
@@ -348,6 +352,45 @@ function FullForm({ item, onDone, onCancel }) {
           wrapperClassName="sm:col-span-2"
           maxLength={200}
         />
+      </div>
+
+      {/* Payment promises (docs/market-read-sharkninja.md P1): ticked chips
+          only — the chip a buyer sees is exactly what you promise here. Money
+          always moves directly between you and the buyer. */}
+      <div>
+        <p className="text-2xs font-semibold text-ink-2 mb-1.5">How you take payment</p>
+        <div className="flex flex-wrap gap-2">
+          {PAYMENT_METHODS.map(({ value, label }) => {
+            const checked = form.payment_methods.includes(value);
+            return (
+              <label
+                key={value}
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs cursor-pointer ${
+                  checked ? "border-brand-500 bg-brand-500/10 text-ink-1" : "border-edge-1 bg-surface-1 text-ink-3"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  className="accent-brand-500 w-3.5 h-3.5"
+                  onChange={() =>
+                    setForm((f) => ({
+                      ...f,
+                      payment_methods: checked
+                        ? f.payment_methods.filter((c) => c !== value)
+                        : [...f.payment_methods, value],
+                    }))
+                  }
+                />
+                {label}
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-2xs text-ink-4 mt-1">
+          Ticked chips are shown on the listing as promises. Pay in 3 is your own plan — money
+          still moves directly between you and the buyer.
+        </p>
       </div>
 
       <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">
