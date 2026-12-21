@@ -25,7 +25,7 @@ export function editTabs(items = []) {
     .map(([category]) => category);
 }
 
-export default function CuratedEdit({ items = [], active = "all", onChange }) {
+export default function CuratedEdit({ items = [], active = "all", onChange, occasion = null }) {
   const tabs = editTabs(items);
   if (tabs.length < 2) return null;
   return (
@@ -37,6 +37,13 @@ export default function CuratedEdit({ items = [], active = "all", onChange }) {
         <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-900">
           Find your perfect match, near you.
         </h2>
+        {/* The trade-calendar kicker (docs/market-read-sharkninja.md P2): a real
+            upcoming event, named because it is real. Silent without one. */}
+        {occasion ? (
+          <p data-testid="edit-occasion" className="mt-1.5 text-2xs font-semibold text-ink-500">
+            Ahead of {occasion}.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Edit filters">
           {[{ key: "all", label: "All" }, ...tabs.map((t) => ({ key: t, label: labelFor(t) }))].map((tab) => {
             const isActive = active === tab.key;

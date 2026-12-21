@@ -214,6 +214,9 @@ const blank = {
   returns_days: "",
   delivery_note: "",
   payment_methods: [],
+  is_bundle: false,
+  bundle_contents: "",
+  diaspora_gift: false,
 };
 
 const fromItem = (item) =>
@@ -234,6 +237,9 @@ const fromItem = (item) =>
         returns_days: item.returns_days ?? "",
         delivery_note: item.delivery_note || "",
         payment_methods: Array.isArray(item.payment_methods) ? [...item.payment_methods] : [],
+        is_bundle: item.is_bundle === true,
+        bundle_contents: item.bundle_contents || "",
+        diaspora_gift: item.diaspora_gift === true,
       }
     : blank;
 
@@ -268,13 +274,21 @@ function FullForm({ item, onDone, onCancel }) {
       unit_price: numOrNull(form.unit_price),
       min_order_quantity: Number(form.min_order_quantity || 1),
       visible_to_network: !!form.visible_to_network,
-      tags: splitList(form.tags),
       // Terms are seller-declared promises at the point of sale. Blank sends
       // an explicit null so a promise can be taken back off the shelf.
       warranty_days: form.warranty_days === "" ? null : Number(form.warranty_days),
       returns_days: form.returns_days === "" ? null : Number(form.returns_days),
       delivery_note: form.delivery_note.trim() || null,
       payment_methods: form.payment_methods.length ? form.payment_methods : null,
+      is_bundle: form.is_bundle ? true : null,
+      bundle_contents: form.is_bundle ? form.bundle_contents.trim() || null : null,
+      diaspora_gift: form.diaspora_gift ? true : null,
+      // The gift declaration is findable in the diaspora search by the same
+      // tag the form shows the seller — never hidden magic.
+      tags: [
+        ...splitList(form.tags).filter((t) => t !== "diaspora-gift"),
+        ...(form.diaspora_gift ? ["diaspora-gift"] : []),
+      ],
       ...(!item || Array.isArray(item.images) || photos.length ? { images: photos } : {}),
     };
     setSaving(true);
@@ -391,6 +405,45 @@ function FullForm({ item, onDone, onCancel }) {
           Ticked chips are shown on the listing as promises. Pay in 3 is your own plan — money
           still moves directly between you and the buyer.
         </p>
+      </div>
+
+      {/* Bundles + gifting (docs/market-read-sharkninja.md P2+P3): declared
+          exactly, shown exactly. */}
+      <div className="space-y-2.5">
+        <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.is_bundle}
+            onChange={set("is_bundle")}
+            className="accent-brand-500 w-4 h-4"
+          />
+          <span className="text-sm text-ink-2">This is a bundle (2–3 goods, one price)</span>
+        </label>
+        {form.is_bundle && (
+          <Input
+            label="What is in the bundle"
+            value={form.bundle_contents}
+            onChange={set("bundle_contents")}
+            placeholder="1 air fryer + 2 accessories"
+            hint="Shown on the listing exactly as written. Max 200 characters."
+            maxLength={200}
+          />
+        )}
+        <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.diaspora_gift}
+            onChange={set("diaspora_gift")}
+            className="accent-brand-500 w-4 h-4"
+          />
+          <span className="text-sm text-ink-2">
+            Diaspora gifts — I deliver gifts within Kenya for buyers abroad
+            <span className="block text-2xs text-ink-4">
+              Adds the <span className="font-mono">diaspora-gift</span> tag so the gift search finds it.
+              Buyers pay you directly.
+            </span>
+          </span>
+        </label>
       </div>
 
       <label className="flex items-center gap-2.5 rounded-lg border border-edge-1 bg-surface-1 px-3 py-2.5 cursor-pointer">

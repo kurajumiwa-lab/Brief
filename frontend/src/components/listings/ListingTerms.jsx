@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileText, RotateCcw, ShieldCheck, Truck, Wallet } from "lucide-react";
+import { FileText, Gift, Package, RotateCcw, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { invoicingAPI } from "@/lib/api";
 import { paymentLabel } from "@/config/paymentMethods";
 
@@ -56,7 +56,10 @@ export default function ListingTerms({ item, onAskInvoice }) {
   const returns = Number(item?.returns_days) > 0 ? `${Number(item.returns_days)}-day returns` : null;
   const delivery = item?.delivery_note || null;
   const payments = Array.isArray(item?.payment_methods) ? item.payment_methods : [];
-  const nothing = !warranty && !returns && !delivery && !canInvoice && payments.length === 0;
+  const isBundle = item?.is_bundle === true;
+  const gift = item?.diaspora_gift === true;
+  const nothing =
+    !warranty && !returns && !delivery && !canInvoice && payments.length === 0 && !isBundle && !gift;
 
   return (
     <section
@@ -94,6 +97,22 @@ export default function ListingTerms({ item, onAskInvoice }) {
               <Truck size={13} className="mt-0.5 shrink-0 text-ink-4" aria-hidden="true" />
               <span>{delivery}</span>
             </p>
+          )}
+          {(isBundle || gift) && (
+            <div className="flex flex-wrap gap-1.5">
+              {isBundle && (
+                <span data-testid="term-bundle" className={chip}>
+                  <Package size={13} aria-hidden="true" /> Bundle
+                  {item?.bundle_contents ? ` · ${item.bundle_contents}` : ""}
+                </span>
+              )}
+              {gift && (
+                <span data-testid="term-gift" className={chip}>
+                  <Gift size={13} aria-hidden="true" /> Gift from abroad — you pay the seller direct;
+                  they deliver in Kenya
+                </span>
+              )}
+            </div>
           )}
           {payments.length > 0 && (
             <div data-testid="term-payments">

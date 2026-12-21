@@ -41,6 +41,14 @@ const PLATES = {
     cta: "Find someone",
     to: "/discover?kind=service",
   },
+  diaspora: {
+    subject: "banner-people",
+    eyebrow: "From the diaspora",
+    title: "Gift your loved ones in Kenya",
+    body: "Sellers who deliver gifts within Kenya — you pay them directly, USD cards where they accept cards.",
+    cta: "See diaspora gifts",
+    to: "/browse?search=diaspora-gift",
+  },
 };
 
 export default function PromoBanner({ plate = "street", className = "" }) {

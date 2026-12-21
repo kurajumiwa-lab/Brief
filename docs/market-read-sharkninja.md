@@ -99,11 +99,29 @@ seller's own plan"). "Where this price sits" states the real network range in
 the category over priced listings (min to max, with the count) and where this
 line falls — never a computed market price, silent under two comparisons.
 
+**Built (P2, bundles & the trade calendar).** A bundle is a declared unit
+(`is_bundle`, `bundle_contents`): two or three goods, one price, one parcel —
+their "Bundle up… online only" and the upcountry traveller's natural load in
+one move. The near-you edit now names the next REAL event in its kicker
+("Ahead of {event}.") — their "Holiday 2026" machine driven by the network's
+actual calendar, silent when nothing is dated ahead. Real people's picks ride
+the same two rails: bundle combos (built here) and organizer/patron
+collections (already live at `/lists`, carried in the feed as collections).
+
+**Built (P3, the diaspora window).** Their KE line ("Gift Your Loved Ones in
+Kenya — pay with your USD card") on our rails: a seller declares
+`diaspora_gift` ("I deliver gifts within Kenya for buyers abroad"), the
+listing gains a "Gift from abroad — you pay the seller direct; they deliver
+in Kenya" chip, the `diaspora-gift` tag makes it findable (shown in the
+form), and the home feed carries the promo line into
+`/browse?search=diaspora-gift`. Payment stays direct — the platform never
+holds money.
+
 **Next builds (roadmap).** (1) durable-goods corridor ranges — the price-gap
 card in the feed and the corridor delivery ETA ("arrives via the Friday run");
 (2) run "taking orders" mode — a traveller accepts orders
 before the trip (targeted quotes carry this today); (3) parcel states on
-runs (picked / in transit / delivered); (4) the diaspora window.
+runs (picked / in transit / delivered).
 ## 5. What we will not copy
 
 Inflated review counts. Scarcity lines without stock data. Drip pricing.

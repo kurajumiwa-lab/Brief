@@ -77,4 +77,26 @@ describe("what comes with it (docs/market-read-sharkninja.md)", () => {
     render(<ListingTerms item={base} />);
     expect(screen.queryByTestId("term-payments")).toBe(null);
   });
+
+  it("shows the bundle and gift declarations exactly as promised", () => {
+    render(
+      <ListingTerms
+        item={{
+          ...base,
+          is_bundle: true,
+          bundle_contents: "1 air fryer + 2 accessories",
+          diaspora_gift: true,
+        }}
+      />,
+    );
+    expect(screen.getByTestId("term-bundle").textContent).toContain("Bundle · 1 air fryer + 2 accessories");
+    expect(screen.getByTestId("term-gift").textContent).toContain("Gift from abroad");
+    expect(screen.getByTestId("term-gift").textContent).toContain("they deliver in Kenya");
+  });
+
+  it("shows neither chip when nothing was declared", () => {
+    render(<ListingTerms item={base} />);
+    expect(screen.queryByTestId("term-bundle")).toBe(null);
+    expect(screen.queryByTestId("term-gift")).toBe(null);
+  });
 });

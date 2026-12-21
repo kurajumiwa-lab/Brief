@@ -108,6 +108,11 @@ class StockItem(Base):
     # bank | card | pay_in_3. The chip is exactly a promise the seller ticked;
     # pay_in_3 is a seller plan, never platform credit.
     payment_methods = Column(JSONB, nullable=True)
+    # Bundles and gifting (migrations 0108, docs/market-read-sharkninja.md
+    # P2+P3). Null means "not declared", never a default promise.
+    is_bundle = Column(Boolean, nullable=True)
+    bundle_contents = Column(String(200), nullable=True)
+    diaspora_gift = Column(Boolean, nullable=True)
 
     # Quality verification (v2.1 §3.1)
     quality_status = Column(Enum(QualityStatus), default=QualityStatus.UNVERIFIED,

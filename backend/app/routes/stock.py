@@ -108,6 +108,11 @@ class StockItemCreate(BaseModel):
         lambda cls, v: _clean_payment_methods(v)
     )
 
+    # Bundles + gifting (migration 0108). Null = not declared.
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = Field(None, min_length=1, max_length=200)
+    diaspora_gift: Optional[bool] = None
+
 
 class StockItemUpdate(BaseModel):
     name: Optional[str] = None
@@ -155,6 +160,11 @@ class StockItemUpdate(BaseModel):
         lambda cls, v: _clean_payment_methods(v)
     )
 
+    # Bundles + gifting (migration 0108). Explicit null clears.
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = Field(None, min_length=1, max_length=200)
+    diaspora_gift: Optional[bool] = None
+
 
 class StockItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -196,6 +206,9 @@ class StockItemOut(BaseModel):
     returns_days: Optional[int] = None
     delivery_note: Optional[str] = None
     payment_methods: Optional[list[str]] = None
+    is_bundle: Optional[bool] = None
+    bundle_contents: Optional[str] = None
+    diaspora_gift: Optional[bool] = None
     # Supplier reliability (v2.1 §4.4)
     vendor_network_score: float = 0.0
     vendor_parasitism_index: float = 0.0
@@ -345,6 +358,9 @@ def stock_out(i: StockItem, v: Vendor) -> StockItemOut:
         returns_days=getattr(i, "returns_days", None),
         delivery_note=getattr(i, "delivery_note", None),
         payment_methods=_as_list(getattr(i, "payment_methods", None)) or None,
+        is_bundle=getattr(i, "is_bundle", None),
+        bundle_contents=getattr(i, "bundle_contents", None),
+        diaspora_gift=getattr(i, "diaspora_gift", None),
         vendor_network_score=_finite(v.network_score),
         vendor_parasitism_index=_finite(v.parasitism_index),
         vendor_fulfillment_rate=stock_engine.fulfillment_rate(v),
@@ -686,7 +702,10 @@ async def update_stock_item(
     quality = {k: payload.pop(k) for k in list(payload) if k in ("quality_status", "spec_sheet_url", "batch_number", "origin_country", "expiry_date")}
     # An explicit null clears a terms field — it is how a seller takes a
     # promise back off the shelf. Every other field keeps its old behaviour.
-    clearable = ("warranty_days", "returns_days", "delivery_note", "payment_methods")
+    clearable = (
+        "warranty_days", "returns_days", "delivery_note", "payment_methods",
+        "is_bundle", "bundle_contents", "diaspora_gift",
+    )
     for field, value in payload.items():
         if value is None and field not in clearable:
             continue

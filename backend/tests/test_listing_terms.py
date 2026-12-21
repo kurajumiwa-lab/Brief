@@ -157,3 +157,56 @@ async def test_payment_methods_clear_with_explicit_null(client):
     )
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["payment_methods"] is None
+
+
+async def test_bundle_and_gift_declarations_round_trip(client):
+    tok = await _register(client, "bundle")
+    headers = _auth(tok)
+    r = await client.post(
+        "/api/stock/add",
+        headers=headers,
+        json={
+            "name": "Kitchen starter bundle",
+            "quantity_in_stock": 2,
+            "is_bundle": True,
+            "bundle_contents": "1 air fryer + 2 accessories",
+            "diaspora_gift": True,
+        },
+    )
+    assert r.status_code == 201, r.text
+    stock_id = r.json()["stock_id"]
+    got = await client.get(f"/api/stock/{stock_id}", headers=headers)
+    body = got.json()
+    assert body["is_bundle"] is True
+    assert body["bundle_contents"] == "1 air fryer + 2 accessories"
+    assert body["diaspora_gift"] is True
+
+
+async def test_bundle_and_gift_declarations_clear_with_null(client):
+    """A declaration can be taken back — and an undeclared line answers null,
+    never 'false by default' painted as a promise."""
+    tok = await _register(client, "bundel2")
+    headers = _auth(tok)
+    r = await client.post(
+        "/api/stock/add",
+        headers=headers,
+        json={"name": "Blender", "quantity_in_stock": 1, "is_bundle": True, "bundle_contents": "x", "diaspora_gift": True},
+    )
+    stock_id = r.json()["stock_id"]
+    cleared = await client.put(
+        f"/api/stock/{stock_id}",
+        headers=headers,
+        json={"is_bundle": None, "bundle_contents": None, "diaspora_gift": None},
+    )
+    assert cleared.status_code == 200, cleared.text
+    body = cleared.json()
+    assert body["is_bundle"] is None
+    assert body["bundle_contents"] is None
+    assert body["diaspora_gift"] is None
+
+    plain = await client.post(
+        "/api/stock/add", headers=headers, json={"name": "Pot", "quantity_in_stock": 1}
+    )
+    got = await client.get(f"/api/stock/{plain.json()['stock_id']}", headers=headers)
+    assert got.json()["is_bundle"] is None
+    assert got.json()["diaspora_gift"] is None
