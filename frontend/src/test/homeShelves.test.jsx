@@ -99,6 +99,15 @@ describe("Home step 7 — featured deals", () => {
     expect(screen.queryByText(/%\s*off/i)).not.toBeInTheDocument();
   });
 
+  it("tears like a voucher — the ticket seam is decorative, the facts stay", () => {
+    // docs/frameless-home.md: deals are vouchers, so the card wears the
+    // perforation. The seam is aria-hidden decoration; it never replaces a fact.
+    wrap(<FeaturedDealsShelf deals={deals} />);
+    const seams = within(screen.getByTestId("deals-shelf")).getAllByTestId("ticket-seam");
+    expect(seams).toHaveLength(1); // one live deal, one seam
+    for (const seam of seams) expect(seam).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("renders nothing when there are no live deals", () => {
     const { container } = wrap(<FeaturedDealsShelf deals={[deals[1]]} />);
     expect(container).toBeEmptyDOMElement();
