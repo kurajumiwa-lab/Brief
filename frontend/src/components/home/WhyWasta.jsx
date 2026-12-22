@@ -34,7 +34,7 @@ const GUARANTEES = [
 export default function WhyWasta() {
   return (
     <section data-testid="why-wasta" aria-label="Why Wasta">
-      <div className="rounded-card border border-ink-100 bg-white p-5">
+      <div className="rounded-card bg-surface-1 p-5 shadow-sm">
         <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-400">
           Why Wasta
         </p>

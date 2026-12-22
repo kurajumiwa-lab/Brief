@@ -30,7 +30,7 @@ export default function CuratedEdit({ items = [], active = "all", onChange, occa
   if (tabs.length < 2) return null;
   return (
     <section data-testid="curated-edit" aria-label="The near-you edit">
-      <div className="rounded-card border border-ink-100 bg-white p-4">
+      <div className="rounded-card bg-surface-1 p-4 shadow-sm">
         <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-400">
           The near-you edit
         </p>

@@ -156,7 +156,7 @@ export default function DiscoverFeed({
           <div className="mt-2.5 space-y-2">
             <EditionLead edition={stories[0]} />
             {stories.length > 1 && (
-              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
                 {stories.slice(1, 3).map((edition) => (
                   <EditionRow key={edition.id || edition.slug} edition={edition} />
                 ))}
@@ -252,7 +252,7 @@ export default function DiscoverFeed({
       {/* ── WORK — the two honest destinations ────────────────────────── */}
       <section data-testid="feed-opportunities" aria-label="Work">
         <SectionMark cover={covers.work} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
           <FeedRow
             icon={Briefcase}
             tint="bg-gold-50 text-gold-700"
@@ -314,7 +314,7 @@ export default function DiscoverFeed({
       {/* ── YOU — identity, honest facts, the week when there is one ──── */}
       <section data-testid="feed-you" aria-label="You">
         <SectionMark cover={covers.you} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 rounded-2xl border border-edge-1 bg-surface-1 p-4">
+        <div className="mt-2.5 rounded-2xl bg-surface-1 p-4 shadow-sm">
           <IdentityStrip name={name} page={page} institution={institution} />
           {facts.length > 0 && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-ink-3">
