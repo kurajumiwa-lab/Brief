@@ -15,6 +15,9 @@ import AppIcon from "./AppIcon";
  */
 export default function AppWindowTile({ window: win, badge = null, index = 0 }) {
   const Icon = win.icon;
+  // The tile's wash and lift take the window's own hue (docs/frameless-home.md):
+  // "from-accent-600 …" names the CSS triplet the theme already owns.
+  const tintName = String(win.tint || "").split(" ").find((c) => c.startsWith("from-"))?.slice(5) || "";
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -24,6 +27,7 @@ export default function AppWindowTile({ window: win, badge = null, index = 0 }) 
       <Link
         to={`/apps/${win.slug}`}
         className="desk-tile group"
+        style={tintName ? { "--tint": `var(--${tintName})` } : undefined}
         data-testid={`window-${win.slug}`}
         aria-label={`Open ${win.title} — ${win.tagline}`}
       >

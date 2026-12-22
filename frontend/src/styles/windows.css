@@ -38,18 +38,28 @@
 
   /* ── The desktop icon: badge over a label, like an icon on a desktop ──── */
   .desk-tile {
-    /* Frameless (docs/frameless-home.md): the squircle badge and the label
-       are the tile; the page gives it elevation, never a stroke. */
+    /* Frameless and tinted (docs/frameless-home.md): fill defines the tile.
+       A soft wash of the window's OWN hue and a hue-matched lift shadow
+       derive from one --tint ("r g b", set by AppWindowTile from the window
+       palette — no duplicated hues). Ink text sits over the quiet end of the
+       wash, so market-daylight readability is untouched. */
     @apply relative flex flex-col items-center gap-2 rounded-2xl
            bg-surface-1 px-2 py-4 text-center transition-all duration-200;
-    box-shadow: 0 1px 2px rgb(var(--ink-1) / 0.05), 0 8px 20px -10px rgb(var(--ink-1) / 0.10);
+    background-image: linear-gradient(
+      180deg,
+      rgb(var(--tint, 23 30 26) / 0.10),
+      rgb(var(--tint, 23 30 26) / 0.02)
+    );
+    box-shadow:
+      0 1px 2px rgb(var(--tint, 23 30 26) / 0.10),
+      0 10px 24px -10px rgb(var(--tint, 23 30 26) / 0.28);
   }
 
   .desk-tile:hover {
     @apply -translate-y-0.5;
     box-shadow:
-      0 10px 24px -10px rgb(var(--ink-1) / 0.22),
-      0 2px 6px rgb(var(--ink-1) / 0.06);
+      0 2px 4px rgb(var(--tint, 23 30 26) / 0.12),
+      0 18px 36px -14px rgb(var(--tint, 23 30 26) / 0.36);
   }
 
   .desk-tile:hover .desk-icon {
@@ -109,23 +119,38 @@
   }
 
   .folder-row {
-    @apply flex items-center gap-3 rounded-2xl border border-edge-1 bg-surface-1
-           px-4 py-3 text-left transition-colors hover:border-edge-2 hover:bg-surface-2;
+    @apply flex items-center gap-3 rounded-2xl bg-surface-1
+           px-4 py-3 text-left shadow-sm transition-all duration-200
+           hover:-translate-y-0.5 hover:bg-surface-2 hover:shadow-md;
   }
 
   /* ── Quick launch chips: the fast lane under the greeting ──────────────── */
   .quick-chip {
+    /* Fill defines the chip (docs/frameless-home.md): a whisper of the brand
+       green, deepened on hover; the shadow carries the frame. */
     @apply flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl
-           border border-edge-1 bg-surface-1 px-2 py-2.5 text-center
-           transition-all duration-200 hover:-translate-y-0.5 hover:border-edge-2
-           hover:shadow-md active:translate-y-0 active:scale-[0.97];
+           bg-surface-1 px-2 py-2.5 text-center
+           transition-all duration-200 hover:-translate-y-0.5
+           active:translate-y-0 active:scale-[0.97];
+    background-image: linear-gradient(
+      180deg,
+      rgb(var(--brand-600) / 0.07),
+      rgb(var(--brand-600) / 0.02)
+    );
+    box-shadow: 0 1px 2px rgb(var(--ink-1) / 0.05), 0 8px 20px -10px rgb(var(--ink-1) / 0.12);
+  }
+
+  .quick-chip:hover {
+    box-shadow:
+      0 2px 4px rgb(var(--brand-600) / 0.10),
+      0 16px 32px -12px rgb(var(--brand-600) / 0.26);
   }
 
   /* ── Live rows: the activity tiles on the desktop ──────────────────────── */
   .live-row {
-    @apply flex items-center gap-3 rounded-2xl border border-edge-1 bg-surface-1
-           px-3.5 py-3 transition-all duration-200 hover:-translate-y-0.5
-           hover:border-edge-2 hover:shadow-md active:translate-y-0;
+    @apply flex items-center gap-3 rounded-2xl bg-surface-1
+           px-3.5 py-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5
+           hover:shadow-md active:translate-y-0;
   }
 
   /* ── A desktop-only helper: the rail that stands beside the app on xl ─── */

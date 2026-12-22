@@ -29,7 +29,7 @@ app go faint or disappear; surfaces speak with elevation, spacing and tint.*
 | Layer | Change |
 |---|---|
 | `tokens.css` | `--edge-1` becomes a whisper; shadows become airy floats; the philosophy comment flips; the `--tint` recipe arrives |
-| `windows.css` | `.desk-tile` loses its frame (elevation + fill only); `.win-frame` chrome keeps a whisper |
+| `windows.css` | `.desk-tile` is a wash of the window's own hue + hue-matched lift (`--tint` derived from the palette class, no duplicated colours); `.quick-chip` is a brand wash; folder/live rows join the frameless language; `.win-frame` chrome keeps a whisper |
 | Home + the standard card | card wrappers trade `border border-edge-1` for `shadow-sm` (+ hover lift); `ListingCard` gains a hue-matched hover shadow from its category palette (`--tint`) |
 | Controls | untouched: `edge-2/3` borders on inputs and buttons survive |
 
