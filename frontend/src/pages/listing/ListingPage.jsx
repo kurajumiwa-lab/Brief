@@ -23,6 +23,8 @@ import SourceDialog from "@/components/stock/SourceDialog";
 import { ReliabilityMeter, TrustRow } from "@/components/trust/TrustSignals";
 import { TrustFacts } from "@/components/trust/TrustBadges";
 import ReviewBreakdown from "@/components/reviews/ReviewBreakdown";
+import MoreFromCounter from "@/components/listings/MoreFromCounter";
+import ShopStatuses from "@/components/status/ShopStatuses";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
 import { useStockStore } from "@/stores/stockStore";
@@ -65,11 +67,13 @@ export default function ListingPage() {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [shopReviews, setShopReviews] = useState(null);
+  const [moreFromShop, setMoreFromShop] = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     setItem(null);
     setShopReviews(null);
+    setMoreFromShop([]);
     try {
       const { data } = await stockAPI.get(id);
       setItem(data);
@@ -89,6 +93,14 @@ export default function ListingPage() {
           .read(data.vendor_id)
           .then((r) => setShopReviews(r.data))
           .catch(() => setShopReviews(null));
+      }
+      // Swatches, the honest kind: this counter's other lines in the same
+      // category. Each option is its own listing — no variant is invented.
+      if (typeof stockAPI?.network === "function" && data.vendor_handle && data.category) {
+        stockAPI
+          .network({ vendor_handle: data.vendor_handle, category: data.category, limit: 12 })
+          .then((r) => setMoreFromShop((r.data || []).filter((line) => line.id !== id).slice(0, 8)))
+          .catch(() => setMoreFromShop([]));
       }
     } catch (e) {
       setError(apiError(e, "That listing is not available"));
@@ -309,6 +321,13 @@ export default function ListingPage() {
           )}
 
           {/* alternatives — the compare mechanic, inline */}
+          <MoreFromCounter
+            className="mt-2"
+            items={moreFromShop}
+            category={item.category}
+            shopName={item.vendor_business}
+          />
+
           <section aria-labelledby="alt-heading">
             <div className="flex items-end justify-between gap-3 mb-3">
               <div>
@@ -472,6 +491,14 @@ export default function ListingPage() {
             />
 
             <ReviewBreakdown className="mt-4" data={shopReviews} handle={item.vendor_handle} />
+
+            {/* The shop's own voice: what it has live and pinned. Silent when
+                it has said nothing — never an empty status wall. */}
+            {item.vendor_handle && (
+              <div className="mt-4">
+                <ShopStatuses handle={item.vendor_handle} />
+              </div>
+            )}
 
             {vendor?.physical_location && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-2xs text-ink-3">
