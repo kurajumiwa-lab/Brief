@@ -16,16 +16,22 @@ import Skeleton, { SkeletonText } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/Toast";
 import ListingTerms from "@/components/listings/ListingTerms";
 import PriceContext from "@/components/listings/PriceContext";
+import CorridorPriceGap from "@/components/listings/CorridorPriceGap";
+import CorridorArrival from "@/components/listings/CorridorArrival";
 import QualityBadge from "@/components/stock/QualityBadge";
 import ProductGallery from "@/components/stock/ProductGallery";
 import StockCard from "@/components/stock/StockCard";
 import SourceDialog from "@/components/stock/SourceDialog";
 import { ReliabilityMeter, TrustRow } from "@/components/trust/TrustSignals";
 import { TrustFacts } from "@/components/trust/TrustBadges";
+import ReviewBreakdown from "@/components/reviews/ReviewBreakdown";
+import MoreFromCounter from "@/components/listings/MoreFromCounter";
+import AlsoSourced from "@/components/listings/AlsoSourced";
+import ShopStatuses from "@/components/status/ShopStatuses";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
 import { useStockStore } from "@/stores/stockStore";
-import { outsideAPI, stockAPI, vendorAPI, apiError } from "@/lib/api";
+import { outsideAPI, shopReviewsAPI, stockAPI, vendorAPI, apiError } from "@/lib/api";
 import { currency, num, relativeTime, shortDate } from "@/lib/formatters";
 import { numOrNull } from "@/lib/utils";
 import { QUALITY_STATUSES } from "@/config/constants";
@@ -63,10 +69,16 @@ export default function ListingPage() {
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shopReviews, setShopReviews] = useState(null);
+  const [moreFromShop, setMoreFromShop] = useState([]);
+  const [alsoSourced, setAlsoSourced] = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     setItem(null);
+    setShopReviews(null);
+    setMoreFromShop([]);
+    setAlsoSourced([]);
     try {
       const { data } = await stockAPI.get(id);
       setItem(data);
@@ -79,6 +91,30 @@ export default function ListingPage() {
         .alternatives(id, 8)
         .then((r) => setAlternatives(r.data.filter((a) => a.id !== id)))
         .catch(() => setAlternatives([]));
+      // The seller's published reviews — public read, and the same rows the
+      // rating average is built from, so the breakdown cannot drift from it.
+      if (typeof shopReviewsAPI?.read === "function" && data.vendor_id) {
+        shopReviewsAPI
+          .read(data.vendor_id)
+          .then((r) => setShopReviews(r.data))
+          .catch(() => setShopReviews(null));
+      }
+      // Swatches, the honest kind: this counter's other lines in the same
+      // category. Each option is its own listing — no variant is invented.
+      if (typeof stockAPI?.network === "function" && data.vendor_handle && data.category) {
+        stockAPI
+          .network({ vendor_handle: data.vendor_handle, category: data.category, limit: 12 })
+          .then((r) => setMoreFromShop((r.data || []).filter((line) => line.id !== id).slice(0, 8)))
+          .catch(() => setMoreFromShop([]));
+      }
+      // The shared buyer set: lines the same buyers actually sourced, from
+      // received movements only — never from a click or a view.
+      if (typeof stockAPI?.alsoSourced === "function") {
+        stockAPI
+          .alsoSourced(id)
+          .then((r) => setAlsoSourced(r.data || []))
+          .catch(() => setAlsoSourced([]));
+      }
     } catch (e) {
       setError(apiError(e, "That listing is not available"));
     }
@@ -226,6 +262,21 @@ export default function ListingPage() {
             </p>
           </section>
 
+          {/* listing details — declared fields only; a blank is simply not shown */}
+          {(item.category || item.subcategory || item.unit_of_measure || item.created_at) && (
+            <section aria-labelledby="details-heading" data-testid="listing-details">
+              <h2 id="details-heading" className="text-lg font-bold text-ink-1 mb-3">
+                Listing details
+              </h2>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {item.category && <Fact label="Category" value={item.category} />}
+                {item.subcategory && <Fact label="Kind" value={item.subcategory} />}
+                {item.unit_of_measure && <Fact label="Sold in" value={item.unit_of_measure} />}
+                {item.created_at && <Fact label="Listed" value={shortDate(item.created_at)} />}
+              </dl>
+            </section>
+          )}
+
           {/* provenance */}
           <section aria-labelledby="prov-heading" className="rounded-2xl border border-edge-1 bg-surface-1 p-5">
             <div className="flex items-start justify-between gap-3">
@@ -283,6 +334,15 @@ export default function ListingPage() {
           )}
 
           {/* alternatives — the compare mechanic, inline */}
+          <MoreFromCounter
+            className="mt-2"
+            items={moreFromShop}
+            category={item.category}
+            shopName={item.vendor_business}
+          />
+
+          <AlsoSourced className="mt-2" items={alsoSourced} />
+
           <section aria-labelledby="alt-heading">
             <div className="flex items-end justify-between gap-3 mb-3">
               <div>
@@ -324,6 +384,11 @@ export default function ListingPage() {
               {item.updated_at && <p className="mt-1 text-micro text-ink-4">stated {relativeTime(item.updated_at)} · never a computed market price</p>}
               {/* Where this price sits — real listings only (docs/market-read-sharkninja.md P1). */}
               <PriceContext item={item} alternatives={alternatives} />
+              <CorridorPriceGap className="mt-3" item={item} sellerPlace={vendor?.physical_location} />
+              {/* When the goods can travel to you — the run IS the logistics
+                  (docs/market-read-sharkninja.md, roadmap 1). Silent when no
+                  run is taking orders for the buyer's corridor. */}
+              <CorridorArrival className="mt-3" />
             </div>
 
             {own ? (
@@ -434,6 +499,8 @@ export default function ListingPage() {
                 movements_completed: vendor?.movements_completed,
                 confirmed_trade_proofs: vendor?.confirmed_trade_proofs,
                 is_verified: vendor?.is_verified,
+                rating_avg: shopReviews?.shop?.rating_avg ?? null,
+                rating_count: shopReviews?.shop?.rating_count ?? 0,
               }}
             />
 
@@ -442,6 +509,16 @@ export default function ListingPage() {
               rate={item.vendor_fulfillment_rate}
               completed={vendor?.movements_completed ?? vendor?.total_supplied}
             />
+
+            <ReviewBreakdown className="mt-4" data={shopReviews} handle={item.vendor_handle} />
+
+            {/* The shop's own voice: what it has live and pinned. Silent when
+                it has said nothing — never an empty status wall. */}
+            {item.vendor_handle && (
+              <div className="mt-4">
+                <ShopStatuses handle={item.vendor_handle} />
+              </div>
+            )}
 
             {vendor?.physical_location && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-2xs text-ink-3">

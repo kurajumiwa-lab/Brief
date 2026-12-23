@@ -319,7 +319,7 @@ export default function ChatInput({ onSend, onSendVoice, disabled, sending, plac
           onKeyDown={onKey}
           placeholder={mode === "text" ? placeholder : "Add a note (optional)"}
           aria-label="Message"
-          className="flex-1 resize-none rounded-xl border border-edge-2 bg-surface-2 px-3.5 py-2 text-sm text-ink-1 placeholder:text-ink-4 focus:outline-none focus:border-brand-500 disabled:opacity-50"
+          className="flex-1 resize-none rounded-xl bg-surface-2 px-3.5 py-2 text-sm text-ink-1 placeholder:text-ink-4 shadow-[var(--shadow-field)] transition-[box-shadow,background-color] duration-1 ease-out hover:shadow-[var(--shadow-field),var(--shadow-xs)] focus:outline-none focus:shadow-[var(--shadow-field),var(--shadow-sm)] focus:ring-4 focus:ring-brand-500/20 disabled:opacity-50 disabled:shadow-none"
         />
         <button
           type="button"

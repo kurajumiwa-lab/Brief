@@ -14,6 +14,7 @@ import Spinner from "@/components/ui/Spinner";
 import Textarea from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import ReviewDuty from "@/components/body/ReviewDuty";
 import { useAuthStore } from "@/stores/authStore";
 import { apiError, chatAPI, ordersAPI, stockAPI, toolAPI } from "@/lib/api";
 import { currency, num, parseApiDate, preciseCurrency } from "@/lib/formatters";
@@ -563,6 +564,12 @@ export default function OrderDetailPage() {
             discardPendingReceipt={discardPendingReceipt}
             busy={busy}
           />
+          {/* The DNA review-duty prompt (docs/physiology-map.md): once the
+              receipt is confirmed, the helix answers who writes next — the
+              supplier's reciprocal strand, and the one loud alarm button. */}
+          {order.status === "received" && isSupplier && order.buyer?.id && (
+            <ReviewDuty customerVendorId={order.buyer.id} />
+          )}
           <SettlementCard settlement={order.settlement} />
           <DisputesCard disputes={order.disputes || []} />
           <ContactCard order={order} isBuyer={isBuyer} isSupplier={isSupplier} buyerName={buyerName} supplierName={supplierName} />

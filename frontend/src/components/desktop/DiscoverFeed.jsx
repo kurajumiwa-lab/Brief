@@ -75,6 +75,10 @@ import { useOutsideStore } from "@/stores/outsideStore";
  * no second heading, no second feed. A part with no records renders nothing,
  * so an empty part never leaves a gap.
  */
+const fmtRunDate = (iso) => {
+  try { return new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); } catch { return ""; }
+};
+
 export default function DiscoverFeed({
   nearby = [],
   happening = [],
@@ -138,7 +142,13 @@ export default function DiscoverFeed({
   // The near-you edit (docs/market-read-sharkninja.md): the tab filters the
   // same records below — one record, one place, curated.
   const [editTab, setEditTab] = useState("all");
-  const editItems = editTab === "all" ? nearby : nearby.filter((item) => String(item?.category || "") === editTab);
+  // Runs taking orders (docs/market-read-sharkninja.md, roadmap 2): "a
+  // traveller accepts orders before the trip". They ride the near-you trade
+  // but render as their own quiet strip — never as a listing card, and never
+  // hidden in a console a passer-by would never open.
+  const runs = nearby.filter((item) => item?.kind === "run");
+  const goods = nearby.filter((item) => item?.kind !== "run");
+  const editItems = editTab === "all" ? goods : goods.filter((item) => String(item?.category || "") === editTab);
   // The near-you edit wears the trade calendar (P2): the next REAL event,
   // named in the header. Nothing dated ahead, nothing said.
   const occasion = happening.find((h) => h?.starts_at && Date.parse(h.starts_at) > Date.now())?.title || null;
@@ -156,7 +166,7 @@ export default function DiscoverFeed({
           <div className="mt-2.5 space-y-2">
             <EditionLead edition={stories[0]} />
             {stories.length > 1 && (
-              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
                 {stories.slice(1, 3).map((edition) => (
                   <EditionRow key={edition.id || edition.slug} edition={edition} />
                 ))}
@@ -199,10 +209,35 @@ export default function DiscoverFeed({
           <StatusCarousel scope={statusScope} />
           {hasLocal ? (
             <div className="mt-3 space-y-4">
+              {/* Runs taking orders — time-bound, so they lead the trade. */}
+              {runs.length > 0 && (
+                <div data-testid="feed-runs" className="overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
+                  <div className="flex items-center justify-between px-4 pt-3">
+                    <p className="text-xs font-bold text-ink-1">Taking orders</p>
+                    <Link to="/locks" className="text-2xs font-semibold text-brand-700 dark:text-brand-300">All runs</Link>
+                  </div>
+                  <ul className="divide-y divide-edge-1">
+                    {runs.slice(0, 3).map((r) => (
+                      <li key={r.id}>
+                        <Link to={r.to || "/locks"} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-ink-1">{r.title}</span>
+                            <span className="block truncate text-2xs text-ink-3">{r.summary}</span>
+                          </span>
+                          <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-2xs font-semibold text-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
+                            {r.meta?.order_deadline ? `Closes ${fmtRunDate(r.meta.order_deadline)}` : "Open"}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="px-4 py-2 text-2xs text-ink-4">A traveller accepts orders before the trip — your zone never blocks an order.</p>
+                </div>
+              )}
               {/* The near-you edit (docs/market-read-sharkninja.md): campaign
                   aura over real goods — persona tabs from the categories
                   actually present, filtering the same records below. */}
-              <CuratedEdit items={nearby} active={editTab} onChange={setEditTab} occasion={occasion} />
+              <CuratedEdit items={goods} active={editTab} onChange={setEditTab} occasion={occasion} />
               {/* Business altitude first (docs/market-read-gps-business-finders.md):
                   who is near, priced and proven, one action into the network —
                   then the goods at item altitude, the seven facts on every card. */}
@@ -252,7 +287,7 @@ export default function DiscoverFeed({
       {/* ── WORK — the two honest destinations ────────────────────────── */}
       <section data-testid="feed-opportunities" aria-label="Work">
         <SectionMark cover={covers.work} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl border border-edge-1 bg-surface-1">
+        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
           <FeedRow
             icon={Briefcase}
             tint="bg-gold-50 text-gold-700"
@@ -314,7 +349,7 @@ export default function DiscoverFeed({
       {/* ── YOU — identity, honest facts, the week when there is one ──── */}
       <section data-testid="feed-you" aria-label="You">
         <SectionMark cover={covers.you} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 rounded-2xl border border-edge-1 bg-surface-1 p-4">
+        <div className="mt-2.5 rounded-2xl bg-surface-1 p-4 shadow-sm">
           <IdentityStrip name={name} page={page} institution={institution} />
           {facts.length > 0 && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-ink-3">

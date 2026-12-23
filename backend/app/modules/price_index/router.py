@@ -24,3 +24,12 @@ async def price_hint(
     db: AsyncSession = Depends(get_db),
 ):
     return await service.lookup_hint(db, region_slug, category, town)
+
+
+@router.get("/{region_slug}/next-run")
+async def next_run(region_slug: str, db: AsyncSession = Depends(get_db)):
+    """The corridor delivery ETA: the next run taking orders that serves this
+    corridor ("arrives via the Friday run"). Public read like the price
+    ranges — when goods can travel is market information, not personal data —
+    and the response never carries who organises or who ordered."""
+    return await service.next_run(db, region_slug)

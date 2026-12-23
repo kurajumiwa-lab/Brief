@@ -3,7 +3,7 @@ import {
   Truck, MapPin, Users, Wrench, CalendarDays, UserRound, Building2, Percent,
   Plus, MessagesSquare, ShieldCheck, Layers3, BarChart3, FileCheck, LayoutDashboard,
   Sparkles, Receipt, ShoppingBag, ShoppingCart, List, ListChecks, Inbox,
-  ScanLine, Mail, Search, ClipboardCheck, Settings, BookOpen, HeartHandshake,
+  ScanLine, Mail, Search, ClipboardCheck, Settings, BookOpen, HeartHandshake, FileText,
   Ruler, KeyRound, SlidersHorizontal, FolderOpen, LockKeyhole, LifeBuoy, Bell, Megaphone, Ticket,
 } from "lucide-react";
 import { BRIEF_LANDING_ENABLED, DESK_ENABLED, MAIL_ENABLED } from "@/config/flags";
@@ -318,8 +318,10 @@ export const SETTINGS_GROUPS = [
     items: [
       { to: "/workspace", label: "Business workspace", icon: LayoutDashboard },
       { to: "/orders", label: "Orders & trades", icon: ShoppingBag },
-      { to: "/orders/records", label: "Trade record", icon: ClipboardCheck },
-      { to: "/payments", label: "Receipts", icon: Receipt },
+      { to: "/orders/records", label: "Trades & receipts", icon: ClipboardCheck },
+      { to: "/receipts", label: "Receipt ledger", icon: ScanLine },
+      { to: "/invoices", label: "Invoices", icon: FileText },
+      { to: "/payments", label: "Receipts & record", icon: Receipt },
       { to: "/calendar", label: "Calendar", icon: CalendarDays },
     ],
   },

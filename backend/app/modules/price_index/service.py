@@ -44,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.models.events import Event, EventRegistration
+from app.modules.runs.models import MarketRun
 from app.models.receipts import Receipt, ReceiptMerchant, TradeProof
 from app.models.vendor import Vendor
 from app.modules.ledger.models import ActivityBooking, LocalActivity
@@ -455,6 +456,53 @@ def _row_payload(row: CorridorPriceIndex) -> dict:
             "It is not a valuation, and it awards no standing credit."
         ),
     }
+
+
+async def next_run(db: AsyncSession, region_slug: str,
+                    now: Optional[datetime] = None) -> dict:
+    """The corridor delivery ETA (docs/market-read-sharkninja.md, roadmap 1:
+    "the corridor delivery ETA ('arrives via the Friday run')").
+
+    The next open run taking orders that serves this corridor — the market run
+    *is* the logistics. Market information, like the price ranges: the
+    response never carries who organises a run or who ordered into it. A
+    fresh-market morning round is not a parcel lift for durable goods, so it
+    never answers here. Silent when nothing is scheduled — no date is shown
+    rather than guessing one.
+    """
+    now = now or now_utc()
+    region = corridor(region_slug)
+    if not region:
+        return {"available": False, "reason": "No matching corridor yet."}
+    towns = REGION_TOWNS.get(region, set())
+    today = now.date()
+    query = (
+        select(MarketRun)
+        .where(MarketRun.status == "open",
+               MarketRun.order_deadline > now,
+               MarketRun.run_date >= today,
+               MarketRun.run_kind != "fresh_market")
+        .order_by(MarketRun.run_date.asc(), MarketRun.created_at.asc())
+        .limit(50)
+    )
+    rows = (await db.execute(query)).scalars().all()
+    for run in rows:
+        run_region, run_town = place_parts(run.market_city)
+        if run_region == region or run_town in towns:
+            weekday = run.run_date.strftime("%A")
+            return {
+                "available": True,
+                "run_id": str(run.id),
+                "title": run.title,
+                "market_name": run.market_name,
+                "market_city": run.market_city,
+                "run_date": run.run_date.isoformat(),
+                "order_deadline": run.order_deadline.isoformat(),
+                "arrival_phrase": f"Arrives via the {weekday} run",
+                "scope_label": region_label(region),
+            }
+    return {"available": False,
+            "reason": "No run is taking orders for this corridor yet."}
 
 
 async def lookup_hint(db: AsyncSession, region_slug: str, category: str,

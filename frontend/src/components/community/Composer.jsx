@@ -63,7 +63,7 @@ export default function Composer({ circles = [], onDone, onCancel }) {
           <select
             value={circleId}
             onChange={(event) => setCircleId(event.target.value)}
-            className="mt-1 w-full rounded-lg border border-edge-2 bg-surface-0 px-2.5 py-2 text-xs text-ink-1"
+            className="mt-1 w-full rounded-lg bg-surface-2 px-2.5 py-2 text-xs text-ink-1 shadow-[var(--shadow-field)] transition-[box-shadow,background-color] duration-1 ease-out hover:shadow-[var(--shadow-field),var(--shadow-xs)] focus:outline-none focus:shadow-[var(--shadow-field),var(--shadow-sm)] focus:ring-4 focus:ring-brand-500/20"
           >
             <option value="">Everyone</option>
             {circles.map((circle) => (

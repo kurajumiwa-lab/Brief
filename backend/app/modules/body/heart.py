@@ -3,7 +3,8 @@ The heart: opportunity circulation.
 
 The body does not wait for an organ to notice blood — the heart pushes it
 everywhere, capillaries first. So does this: on every beat, live opportunities
-(`market_opportunities`) and open work (`business_requests`) are pushed to the
+(`market_opportunities`) and open work (`business_requests`, open hustle
+call-ups — the working-unit map) are pushed to the
 vendors who can act on them, near-first but *not* near-only — a request in
 Kisumu reaches a supplier in Mombasa the same way oxygen reaches a toe.
 
@@ -29,6 +30,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.hustle import HustleJobCall
 from app.models.notification import Notification, NotificationType
 from app.models.vendor import Vendor, VendorRole
 from app.modules.body.nervous import NerveClass
@@ -160,11 +162,28 @@ async def beat(db: AsyncSession) -> dict:
         vessels=[(r.id, (r.description or "Open request")[:80], r.location, r.requester_vendor_id) for r in reqs],
         key="request_id",
     )
-    near = opp_sent["home"] + opp_sent["near"] + req_sent["home"] + req_sent["near"]
-    afar = opp_sent["region"] + opp_sent["afar"] + req_sent["region"] + req_sent["afar"]
+    # The working-unit map (docs/physiology-map.md, "what grows next"): hire
+    # and work vessels beyond business_requests — open hustle call-ups
+    # circulate the same way, near-first, under the same never-repeat rule.
+    callups = (await db.execute(
+        select(HustleJobCall).where(
+            HustleJobCall.status == "open",
+            HustleJobCall.expires_at > now,
+            HustleJobCall.created_at >= now - timedelta(days=30),
+        ).order_by(HustleJobCall.created_at.desc()).limit(VESSELS_PER_BEAT)
+    )).scalars().all()
+    callup_sent = await _circulate(
+        db,
+        vessels=[(c.id, (c.title or "Open work")[:80], c.location, c.vendor_id) for c in callups],
+        key="callup_id",
+    )
+    near = (opp_sent["home"] + opp_sent["near"] + req_sent["home"] + req_sent["near"]
+            + callup_sent["home"] + callup_sent["near"])
+    afar = (opp_sent["region"] + opp_sent["afar"] + req_sent["region"] + req_sent["afar"]
+            + callup_sent["region"] + callup_sent["afar"])
     result = {
         "beat_at": now.isoformat(),
-        "vessels": {"opportunities": len(opps), "requests": len(reqs)},
+        "vessels": {"opportunities": len(opps), "requests": len(reqs), "call_ups": len(callups)},
         "delivered": {"near_home": near, "from_afar": afar},
     }
     log.info("heart: beat — %s", result)
@@ -189,7 +208,12 @@ async def pulse_summary(db: AsyncSession) -> dict:
     )).scalars().all()
     near = sum(1 for n in signals if (n.data or {}).get("tier") in ("home", "near"))
     afar = len(signals) - near
+    callup_count = int(len((await db.execute(
+        select(HustleJobCall.id).where(
+            HustleJobCall.status == "open",
+            HustleJobCall.expires_at > datetime.utcnow())
+    )).scalars().all()))
     return {
-        "circulating": {"opportunities": opp_count, "requests": req_count},
+        "circulating": {"opportunities": opp_count, "requests": req_count, "call_ups": callup_count},
         "last_24h": {"near_home": near, "from_afar": afar},
     }

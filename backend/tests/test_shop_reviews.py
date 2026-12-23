@@ -175,6 +175,28 @@ async def test_the_rating_is_the_mean_and_only_five_stars_earns_priority(client)
     assert (body["shop"]["rating_avg"], body["shop"]["rating_count"], body["shop"]["five_star"]) == (None, 0, False)
 
 
+async def test_the_distribution_is_every_published_review_and_nothing_invented(client):
+    shop, first, second, third = (await _member(client, "dshop"), await _member(client, "drev1"),
+                                  await _member(client, "drev2"), await _member(client, "drev3"))
+    body = await _shop(client, shop)
+    assert body["distribution"] == {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}, \
+        "an unreviewed shop has an honest empty histogram"
+
+    await _rate(client, first, shop, rating=5)
+    await _rate(client, second, shop, rating=5)
+    await _rate(client, third, shop, rating=3)
+    body = await _shop(client, shop)
+    assert body["distribution"] == {"5": 2, "4": 0, "3": 1, "2": 0, "1": 0}
+    assert sum(body["distribution"].values()) == body["shop"]["rating_count"], \
+        "the bars and the count can never disagree"
+
+    # A voice leaves: the histogram loses exactly that row.
+    await client.delete(f"{BASE}/{shop['id']}", headers=third["headers"])
+    body = await _shop(client, shop)
+    assert body["distribution"] == {"5": 2, "4": 0, "3": 0, "2": 0, "1": 0}
+    assert sum(body["distribution"].values()) == body["shop"]["rating_count"]
+
+
 async def test_soko_lists_a_five_star_shop_first(client):
     near_owner, far_owner, reviewer = (await _member(client, "snear"), await _member(client, "sfar"),
                                        await _member(client, "srev"))

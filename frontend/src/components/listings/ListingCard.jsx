@@ -11,6 +11,14 @@ import { TrustSignal } from "@/components/trust/TrustBadges";
 import { cn } from "@/lib/utils";
 import { distanceShort } from "@/lib/distance";
 
+/** A palette hex as the "r g b" triplet `--tint` drinks (docs/frameless-home.md). */
+function tintRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "23 30 26";
+  const n = parseInt(m[1], 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}
+
 /**
  * THE LISTING CARD — one card, everywhere.
  *
@@ -103,9 +111,10 @@ export default function ListingCard({ item, featured = false, onSavedChanged }) 
     <article
       data-testid={`content-card-${item.kind}`}
       data-listing-card="true"
+      style={{ "--tint": tintRgb(palette.from) }}
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-2xl border border-edge-1 bg-surface-1",
-        "transition-shadow duration-2 hover:shadow-md focus-within:ring-2 focus-within:ring-brand-500/40",
+        "group relative flex h-full flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-sm",
+        "card-lift transition-shadow duration-2 focus-within:ring-2 focus-within:ring-brand-500/40",
       )}
     >
       {/* ── Photograph ───────────────────────────────────────────────────── */}

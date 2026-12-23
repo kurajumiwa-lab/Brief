@@ -65,7 +65,7 @@ export default function ListingTerms({ item, onAskInvoice }) {
     <section
       data-testid="listing-terms"
       aria-label="What comes with it"
-      className="rounded-2xl border border-edge-1 bg-surface-1 p-4"
+      className="rounded-2xl bg-surface-1 p-4 shadow-sm"
     >
       <h2 className="text-2xs font-bold text-ink-1">What comes with it</h2>
       <p className="mt-0.5 text-micro text-ink-4">

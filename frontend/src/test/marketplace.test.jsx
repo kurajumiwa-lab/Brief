@@ -83,6 +83,7 @@ vi.mock("@/lib/api", () => {
       network: vi.fn((params) => ok([{ ...ITEM, _params: params }])),
       get: vi.fn((id) => ok({ ...ITEM, id })),
       alternatives: vi.fn(() => ok([])),
+      alsoSourced: vi.fn(() => ok([])),
       categories: vi.fn(() => ok(["Textiles", "Produce"])),
       movements: vi.fn(() => ok([MOVEMENT])),
       source: vi.fn((id, payload) => {
@@ -98,6 +99,16 @@ vi.mock("@/lib/api", () => {
     },
     vendorAPI: {
       byHandle: vi.fn(() => ok({ id: "v2", handle: "gikomba_textiles", business_name: "Gikomba Textiles" })),
+    },
+    shopReviewsAPI: {
+      read: vi.fn(() => ok({ shop: null, reviews: [], branches: [], mine: null, can_review: false })),
+    },
+    statusesAPI: {
+      shop: vi.fn(() => ok({ shop: null, statuses: [] })),
+    },
+    corridorAPI: {
+      priceHint: vi.fn(() => ok({ available: false })),
+      nextRun: vi.fn(() => ok({ available: false })),
     },
     chatAPI: { rooms: vi.fn(() => ok([])) },
   };

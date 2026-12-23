@@ -21,6 +21,25 @@ the necessary shake":
   basis: package size, repacking and payment terms are per-order.
 """
 
+# The parcel leg of a run order (docs/market-read-sharkninja.md, roadmap 3):
+# picked / in transit / delivered. These are the carrying states — what happens
+# between "your goods are allocated" and "the goods are in your hands".
+PARCEL_STATES = ("picked", "in_transit")
+
+# Where each parcel state may be entered from. The ladder never skips and
+# never walks backwards: goods are picked before they travel, and a handover
+# (collected/delivered) only happens from a state where the goods exist.
+PARCEL_ENTRY = {
+    "picked": ("allocated",),
+    "in_transit": ("picked",),
+}
+
+PARCEL_EXIT = {
+    "picked": ("in_transit", "ready", "collected", "delivered"),
+    "in_transit": ("ready", "collected", "delivered"),
+}
+
+
 # On-delivery orders at or above this estimated value are *flagged* with
 # a deposit recommendation. Flagged, not refused — the customer decides.
 LARGE_ORDER_FLAG_KES = 20000

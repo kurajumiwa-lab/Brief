@@ -38,7 +38,7 @@ export default function SearchInput({ value = "", onChange, placeholder = "Searc
             onChange?.("");
           }}
           aria-label="Clear search"
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-ink-4 hover:text-ink-1 hover:bg-surface-2"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-ink-4 hover:text-ink-1 hover:bg-surface-3"
         >
           <X size={14} />
         </button>

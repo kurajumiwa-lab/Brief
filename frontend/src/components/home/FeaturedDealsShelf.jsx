@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { BadgePercent, Store } from "lucide-react";
 import Media from "@/components/ui/Media";
+import TicketSeam from "@/components/ui/TicketSeam";
 import ShelfHeader from "@/components/home/ShelfHeader";
 import { parseApiDate } from "@/lib/formatters";
 
@@ -53,7 +54,9 @@ function DealCard({ deal }) {
           )}
         </div>
 
-        <div className="relative z-10 -mt-4 p-2.5 pt-4">
+        <div className="relative z-10 -mt-4 p-2.5 pt-5">
+          {/* Deals are vouchers — the card tears like one (frameless-home.md). */}
+          <TicketSeam />
           <p className="line-clamp-2 text-xs font-extrabold leading-snug text-ink-1">{deal.title}</p>
           {deal.discount_summary && (
             <p className="mt-1 line-clamp-1 text-2xs font-bold text-accent-700 dark:text-accent-400">

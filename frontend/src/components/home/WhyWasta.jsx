@@ -1,31 +1,31 @@
-import { BookOpen, FileText, ShieldCheck, Wallet } from "lucide-react";
-
 /**
  * WHY WASTA — the network's guarantees, in the "unlock premium benefits"
  * pattern (docs/market-read-sharkninja.md). Their block sells the official
  * channel (genuine goods, returns, warranty). Ours sells what this network
  * actually proves: trade-proven sellers, tax-ready invoices, pay-direct
  * honesty, and free reading. Real claims, plain lines — no numbers invented.
+ *
+ * The four guarantees are numbered like a manifesto and hang over the
+ * card's edge — the frameless house's badge language
+ * (docs/frameless-home.md, reference 4): numbers live in circles that hang
+ * half-off the card, never inside a box. This is editorial numbering of
+ * principles, not a fake sequence of steps.
  */
 
 const GUARANTEES = [
   {
-    icon: ShieldCheck,
     title: "Trade-proven sellers",
     body: "Ratings and confirmed trades from real deals, not paid badges.",
   },
   {
-    icon: FileText,
     title: "Tax-ready invoices",
     body: "Professional counters issue real invoices — PINs stay private.",
   },
   {
-    icon: Wallet,
     title: "You pay direct. The proof stays.",
     body: "No one holds your money; every trade leaves a record you can show.",
   },
   {
-    icon: BookOpen,
     title: "Free to read, free to publish",
     body: "No paywalls on the network's knowledge. Ever.",
   },
@@ -34,24 +34,35 @@ const GUARANTEES = [
 export default function WhyWasta() {
   return (
     <section data-testid="why-wasta" aria-label="Why Wasta">
-      <div className="rounded-card border border-ink-100 bg-white p-5">
-        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-400">
+      <div className="rounded-card bg-surface-1 p-5 sm:p-6 shadow-sm">
+        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-4">
           Why Wasta
         </p>
-        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-900">
+        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-1">
           Shop the network, unlock the real benefits.
         </h2>
-        <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
-          {GUARANTEES.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="flex gap-3">
-              <Icon className="mt-0.5 size-5 shrink-0 text-ink-900" aria-hidden="true" strokeWidth={1.75} />
+        <ol className="mt-3">
+          {GUARANTEES.map(({ title, body }, index) => (
+            <li
+              key={title}
+              className={`flex items-start gap-3 py-3 ${
+                index > 0 ? "border-t border-edge-2/60" : ""
+              }`}
+            >
+              {/* The hanging badge: half-off the card's edge on wide screens. */}
+              <span
+                aria-hidden="true"
+                className="-ml-7 flex size-7 shrink-0 items-center justify-center rounded-full bg-ink-1 text-2xs font-bold tabular-nums text-white sm:-ml-10 sm:size-9 sm:text-xs"
+              >
+                {String(index + 1).padStart(2, "0")}
+              </span>
               <div>
-                <p className="text-sm font-semibold leading-4 text-ink-900">{title}</p>
-                <p className="mt-1 text-xs leading-5 text-ink-500">{body}</p>
+                <p className="text-sm font-semibold leading-4 text-ink-1">{title}</p>
+                <p className="mt-1 text-xs leading-5 text-ink-3">{body}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

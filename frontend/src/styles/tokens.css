@@ -95,7 +95,9 @@
   --ink-inverse: 255 255 255;
 
   /* ── Edges ───────────────────────────────────────────────────────────── */
-  --edge-1: 232 228 219; /* #E7E4DC — a warm hairline */
+  --edge-1: 241 238 231; /* #F1EFE7 — a whisper. Frames are faint by design
+                            (docs/frameless-home.md); edge-2/3 keep the edges
+                            that carry function: inputs, buttons, chrome. */
   --edge-2: 213 207 195;
   --edge-3: 184 177 163;
 
@@ -300,12 +302,18 @@
   --section-gap: 1.5rem;
   --tap-target: 2.75rem;  /* 44px — the minimum touch target */
 
-  /* ── Elevation: quiet. Cards separate by line first, shadow second ──── */
-  --shadow-xs: 0 1px 2px 0 rgb(23 30 26 / 0.04);
-  --shadow-sm: 0 1px 3px 0 rgb(23 30 26 / 0.06), 0 1px 2px -1px rgb(23 30 26 / 0.05);
-  --shadow-md: 0 4px 12px -2px rgb(23 30 26 / 0.08), 0 2px 4px -2px rgb(23 30 26 / 0.04);
-  --shadow-lg: 0 12px 28px -8px rgb(23 30 26 / 0.12), 0 4px 10px -4px rgb(23 30 26 / 0.06);
-  --shadow-xl: 0 24px 56px -12px rgb(23 30 26 / 0.16), 0 8px 20px -8px rgb(23 30 26 / 0.08);
+  /* ── Elevation: quiet, but FIRST. Cards float on airy shadows; the
+        hairline is a whisper (docs/frameless-home.md). xs stays a contact
+        shadow so chips do not smudge; sm and up are the card floats. ──── */
+  --shadow-xs: 0 1px 2px 0 rgb(23 30 26 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(23 30 26 / 0.05), 0 8px 20px -10px rgb(23 30 26 / 0.10);
+  --shadow-md: 0 2px 4px rgb(23 30 26 / 0.05), 0 16px 36px -14px rgb(23 30 26 / 0.13);
+  --shadow-lg: 0 4px 8px rgb(23 30 26 / 0.06), 0 28px 56px -18px rgb(23 30 26 / 0.15);
+  --shadow-xl: 0 8px 16px rgb(23 30 26 / 0.07), 0 44px 88px -24px rgb(23 30 26 / 0.18);
+  /* The field: a dent in the paper (docs/frameless-home.md). Fill plus
+     recess carries the affordance — a tinted fill alone washes out in
+     market daylight (the v3 fields lesson); the shadow does not. */
+  --shadow-field: inset 0 1px 2px rgb(23 30 26 / 0.05), inset 0 0 0 1px rgb(23 30 26 / 0.05);
 
   /* ── Motion. Every duration here has a prefers-reduced-motion counterpart
      in index.css that sets it to 1ms ─────────────────────────────────── */
@@ -377,7 +385,7 @@
   --ink-secondary: 143 140 132;
   --ink-inverse: 18 20 19;
 
-  --edge-1: 46 51 47;
+  --edge-1: 40 45 41; /* whisper (docs/frameless-home.md) */
   --edge-2: 62 68 63;
   --edge-3: 85 92 86;
 
@@ -466,9 +474,11 @@
   --danger: 226 110 110; --danger-soft: 52 24 24;
   --info: 118 132 240;   --info-soft: 19 24 56;
 
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 4px 14px -2px rgb(0 0 0 / 0.5);
-  --shadow-lg: 0 14px 32px -10px rgb(0 0 0 / 0.6);
-  --shadow-xl: 0 28px 60px -14px rgb(0 0 0 / 0.7);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.40), 0 8px 20px -10px rgb(0 0 0 / 0.55);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.42), 0 16px 36px -14px rgb(0 0 0 / 0.62);
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.45), 0 28px 56px -18px rgb(0 0 0 / 0.70);
+  --shadow-xl: 0 8px 16px rgb(0 0 0 / 0.50), 0 44px 88px -24px rgb(0 0 0 / 0.80);
+  /* Night: the dent darkens and the whisper hairline turns to light. */
+  --shadow-field: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }

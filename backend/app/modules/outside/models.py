@@ -59,6 +59,7 @@ CONTENT_KINDS = (
     "person",       # vendors
     "place",        # public_places
     "market",       # market_zones
+    "run",          # market_runs — taking orders, before the trip
 )
 
 # What a post is. Deliberately small: a kind with its own record type already

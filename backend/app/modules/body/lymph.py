@@ -11,10 +11,15 @@ what is useful, and raises a fever when something must be fought. Same here:
               and names the exact fix
     resolved  the creator fixed or retired it
 
-v1 scans publications (`editions`) — the shelf signals (`stale_listing`,
-`quiet_shelf`) are declared in the schema and land when listings and stock
-join the scan. Every piece of advice is computed from real numbers; when
-nothing is wrong, the lymph says nothing at all.
+The scan covers publications (`editions`) and shelves (`stock_items`):
+
+    stale_listing   a visible line untouched for STALE_LISTING_DAYS — prices
+                    move; confirm the price or let the line rest
+    quiet_shelf     a shelf with visible lines, none touched for
+                    QUIET_SHELF_DAYS — one fresh line wakes a shelf
+
+Every piece of advice is computed from real numbers; when nothing is wrong,
+the lymph says nothing at all.
 """
 
 import logging
@@ -25,6 +30,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.stock import StockItem
 from app.modules.body.models import LymphReport
 from app.modules.editions.models import Edition
 
@@ -35,6 +41,8 @@ MATURE_HOURS = 48
 LOW_REACH_OPENS = 3
 MIN_SLIDES = 3
 STALE_DRAFT_DAYS = 7
+STALE_LISTING_DAYS = 30
+QUIET_SHELF_DAYS = 14
 
 
 def _slides(edition) -> int:
@@ -103,6 +111,43 @@ async def drain(db: AsyncSession) -> List[LymphReport]:
                 advice=(f"A draft for {STALE_DRAFT_DAYS}+ days. Finish it, or let it go — "
                         "half-published ideas weigh on a desk."),
             ))
+    # ── the shelf: what the network can actually source ──────────────────
+    items = (await db.execute(
+        select(StockItem).where(
+            StockItem.visible_to_network.is_(True),
+            StockItem.archived_at.is_(None),
+        )
+    )).scalars().all()
+
+    visible_by_vendor: dict = {}
+    for item in items:
+        visible_by_vendor.setdefault(item.vendor_id, []).append(item)
+        touched = item.updated_at or item.created_at or now
+        age_days = (now - touched).days
+        if age_days >= STALE_LISTING_DAYS:
+            findings.append(await _upsert(
+                db, vendor_id=item.vendor_id, subject_type="listing", subject_id=item.id,
+                signal="stale_listing",
+                headline=f"Untouched line: “{(item.name or '')[:60]}”",
+                advice=(f"Visible to the network and untouched for {age_days} days. "
+                        "Prices move — confirm the price, update the line, or let it rest "
+                        "by hiding it. A stale quote is worse than no quote."),
+            ))
+
+    for vendor_id, lines in visible_by_vendor.items():
+        latest = max((line.updated_at or line.created_at or now) for line in lines)
+        quiet_days = (now - latest).days
+        if quiet_days >= QUIET_SHELF_DAYS:
+            first = min(lines, key=lambda line: line.created_at or now)
+            findings.append(await _upsert(
+                db, vendor_id=vendor_id, subject_type="shelf", subject_id=first.id,
+                signal="quiet_shelf",
+                headline="Your shelf has been quiet",
+                advice=(f"{len(lines)} visible line{'s' if len(lines) != 1 else ''}, none touched "
+                        f"in {quiet_days} days. One fresh line wakes a shelf — add what you "
+                        "actually have today, even if it is one thing."),
+            ))
+
     await db.flush()
     log.info("lymph: drained — %d findings", len(findings))
     return findings

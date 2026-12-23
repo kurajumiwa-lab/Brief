@@ -227,9 +227,37 @@ async def read(db: AsyncSession, shop: Vendor, viewer: Optional[Vendor]) -> dict
         .order_by(TrustBranch.branch_name)
     )).scalars().all()
     mine = await _mine(db, shop.id, viewer.id) if viewer is not None and viewer.id != shop.id else None
+
+    # The honest histogram: every published review of this shop, member and
+    # till-code branch alike — the same rows refresh_rating() counts, so the
+    # bars can never disagree with the average.
+    distribution = {str(stars): 0 for stars in range(5, 0, -1)}
+    member_hist = (await db.execute(
+        select(ShopReview.rating, func.count(ShopReview.id))
+        .where(ShopReview.shop_vendor_id == shop.id, ShopReview.status == "published")
+        .group_by(ShopReview.rating)
+    )).all()
+    for stars, n in member_hist:
+        key = str(int(stars))
+        if key in distribution:
+            distribution[key] += int(n)
+    branch_ids = select(TrustBranch.id).where(
+        TrustBranch.vendor_id == shop.id, TrustBranch.status == "active")
+    branch_hist = (await db.execute(
+        select(BusinessReview.rating, func.count(BusinessReview.id))
+        .where(BusinessReview.branch_id.in_(branch_ids), BusinessReview.is_current.is_(True),
+               BusinessReview.status == "published")
+        .group_by(BusinessReview.rating)
+    )).all()
+    for stars, n in branch_hist:
+        key = str(int(stars))
+        if key in distribution:
+            distribution[key] += int(n)
+
     return {
         "shop": _shop_out(shop),
         "reviews": reviews[:REVIEW_LIMIT],
+        "distribution": distribution,
         "branches": [{"id": str(b.id), "name": b.branch_name} for b in branches],
         "mine": None if mine is None else {
             "id": str(mine.id), "rating": int(mine.rating), "comment": mine.comment,

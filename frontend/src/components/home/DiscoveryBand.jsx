@@ -95,7 +95,7 @@ export default function DiscoveryBand() {
               data-testid={key === "all" ? "explore-kind-all" : `explore-kind-${key === "goods" ? "listing" : key === "services" ? "service" : key === "rentals" ? "rental" : "event"}`}
               data-category={key}
               className={cn(
-                "ds-focus group flex h-full flex-col overflow-hidden rounded-2xl border border-edge-1 bg-surface-1 text-left transition-[border-color,box-shadow] duration-2 hover:border-edge-2 hover:shadow-sm",
+                "ds-focus group flex h-full flex-col overflow-hidden rounded-2xl bg-surface-1 text-left shadow-sm transition-[box-shadow] duration-2 hover:shadow-md",
                 wide && "sm:flex-row",
               )}
             >

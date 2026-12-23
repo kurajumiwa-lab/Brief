@@ -240,9 +240,28 @@
   /* Category doors: equal height, one shape, one icon plate. */
   /* `group` is applied by the caller in JSX: Tailwind refuses to @apply it. */
   .ds-category-card {
-    @apply flex h-full min-h-[7.5rem] flex-col overflow-hidden rounded-2xl border border-edge-1 bg-surface-1 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-2 ease-out hover:-translate-y-0.5 hover:border-edge-2 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60;
+    @apply flex h-full min-h-[7.5rem] flex-col overflow-hidden rounded-2xl bg-surface-1 text-left shadow-sm transition-[box-shadow,transform] duration-2 ease-out hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60;
   }
   .ds-category-icon {
     @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl;
+  }
+
+  /* ── FRAMELESS CARDS (docs/frameless-home.md). One --tint, a whole card
+        theme: the wash and the hue-matched lift shadow derive from a single
+        custom property, set inline from any category palette. --tint is an
+        "r g b" triplet. ───────────────────────────────────────────────── */
+  .card-lift:hover {
+    box-shadow:
+      0 1px 2px rgb(var(--tint, 23 30 26) / 0.10),
+      0 18px 40px -16px rgb(var(--tint, 23 30 26) / 0.30);
+  }
+  .tint-card {
+    /* background-image, not background — the surface colour must survive
+       underneath the wash. */
+    background-image: linear-gradient(180deg, rgb(var(--tint) / 0.10), rgb(var(--tint) / 0.03));
+    box-shadow:
+      0 1px 2px rgb(var(--tint) / 0.12),
+      0 18px 40px -18px rgb(var(--tint) / 0.38);
+    border-color: rgb(var(--tint) / 0.14);
   }
 }

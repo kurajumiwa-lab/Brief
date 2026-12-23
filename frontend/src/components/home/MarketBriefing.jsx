@@ -69,12 +69,12 @@ export default function MarketBriefing({ intent = null, capabilities = [] }) {
         </Link>
       </div>
       {state.status === "loading" && (
-        <p className="rounded-2xl border border-edge-1 bg-surface-1 px-4 py-5 text-sm text-ink-3">
+        <p className="rounded-2xl bg-surface-1 px-4 py-5 text-sm text-ink-3 shadow-sm">
           Loading market watch…
         </p>
       )}
       {state.status === "error" && (
-        <p className="rounded-2xl border border-edge-1 bg-surface-1 px-4 py-5 text-sm text-ink-3">
+        <p className="rounded-2xl bg-surface-1 px-4 py-5 text-sm text-ink-3 shadow-sm">
           Market watch is unavailable.{" "}
           <Link className="font-bold text-brand-700 underline" to="/market-opportunities">Try again</Link>.
         </p>

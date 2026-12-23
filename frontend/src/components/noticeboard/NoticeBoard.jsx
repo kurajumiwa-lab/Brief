@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, Sparkles, Filter, CalendarDays, MapPin, Users, Ticket, ArrowRight, Edit3, Trash2, Eye, Check } from "lucide-react";
+import { useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Search, Sparkles, MapPin, Users, Ticket, Edit3, Trash2, Eye, Check } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
@@ -179,7 +179,6 @@ function NoticeCreationModal({
   onClose,
   onCreate,
   loading = false,
-  aiDraft,
   onRequestAIDraft,
 }) {
   const [step, setStep] = useState(1);
@@ -197,7 +196,6 @@ function NoticeCreationModal({
     is_virtual: false,
     tags: [],
   });
-  const [selectedImage, setSelectedImage] = useState(null);
   const [isAIGenerating, setIsAIGenerating] = useState(false);
 
   const handleChange = useCallback((field, value) => {
@@ -307,7 +305,7 @@ function NoticeCreationModal({
             onChange={(e) => handleChange("message", e.target.value)}
             placeholder={`Describe your ${NOTICE_TYPES.find(t => t.value === formData.type)?.label || "notice"}...`}
             rows={4}
-            className="w-full px-3 py-2 rounded-xl bg-surface-0 text-xs text-ink-1 focus:outline-none focus:ring-1 focus:ring-brand-500/50 resize-none"
+            className="w-full px-3 py-2 rounded-xl bg-surface-2 text-xs text-ink-1 placeholder:text-ink-4 shadow-[var(--shadow-field)] transition-[box-shadow,background-color] duration-1 ease-out hover:shadow-[var(--shadow-field),var(--shadow-xs)] focus:outline-none focus:shadow-[var(--shadow-field),var(--shadow-sm)] focus:ring-4 focus:ring-brand-500/20 resize-none"
           />
         </div>
       ),
@@ -393,7 +391,7 @@ function NoticeCreationModal({
               value={formData.description || formData.message}
               onChange={(e) => handleChange("description", e.target.value)}
               rows={3}
-              className="w-full px-3 py-2 rounded-xl bg-surface-0 text-xs text-ink-1 focus:outline-none focus:ring-1 focus:ring-brand-500/50 resize-none"
+              className="w-full px-3 py-2 rounded-xl bg-surface-2 text-xs text-ink-1 placeholder:text-ink-4 shadow-[var(--shadow-field)] transition-[box-shadow,background-color] duration-1 ease-out hover:shadow-[var(--shadow-field),var(--shadow-xs)] focus:outline-none focus:shadow-[var(--shadow-field),var(--shadow-sm)] focus:ring-4 focus:ring-brand-500/20 resize-none"
             />
           </div>
           <div className="space-y-2">
@@ -584,7 +582,7 @@ export default function NoticeBoard({
     return matchesSearch && matchesType && matchesStatus;
   });
 
-  const handleRequestAIDraft = useCallback((draft) => {
+  const handleRequestAIDraft = useCallback((_draft) => {
     // In production, this would come from AI service
     toast.success("AI draft generated! Review and edit before publishing.");
   }, []);
@@ -751,7 +749,7 @@ export function useNoticeBoard() {
   const [error, setError] = useState(null);
 
   // In production, this would fetch from backend API
-  const fetchNotices = useCallback(async (params = {}) => {
+  const fetchNotices = useCallback(async (_params = {}) => {
     setLoading(true);
     setError(null);
     

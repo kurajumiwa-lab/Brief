@@ -79,7 +79,7 @@ export function EditionLead({ edition }) {
 
   return (
     <article
-      className="relative flex overflow-hidden rounded-2xl border border-edge-1 bg-surface-1"
+      className="relative flex overflow-hidden rounded-2xl bg-surface-1 shadow-sm"
       data-testid="story-lead"
     >
       <TonePlate edition={edition} />

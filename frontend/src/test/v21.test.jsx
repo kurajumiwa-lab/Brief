@@ -41,6 +41,13 @@ vi.mock("@/lib/api", () => {
   return {
     default: {},
     apiError,
+    bodyAPI: {
+      pulse: vi.fn(() => Promise.resolve({ data: { circulating: { opportunities: 0, requests: 0 }, last_24h: {} } })),
+      lymph: vi.fn(() => Promise.resolve({ data: [] })),
+      resolveLymph: vi.fn(() => Promise.resolve({ data: {} })),
+      reviewDuty: vi.fn(() => Promise.resolve({ data: { duty: "open", reason: "No great review came back from the customer yet.", draft_optional: false } })),
+      raiseAlarm: vi.fn(() => Promise.resolve({ data: { id: "a-1", status: "open" } })),
+    },
     authAPI: { login: vi.fn(), register: vi.fn(), refresh: vi.fn() },
     vendorAPI: { me: vi.fn(() => ok(ME)), connections: vi.fn(() => ok([{ id: "v-2", vendor_handle: "kibanda_kitchen", business_name: "Kibanda Kitchen" }])), network: vi.fn(() => ok([])), stats: vi.fn(() => ok({})), suggested: vi.fn(() => ok([])), patronStatus: vi.fn(() => ok({ is_patron: true, tier: "starter" })) },
     stockAPI: {

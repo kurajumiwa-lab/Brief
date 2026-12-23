@@ -111,11 +111,11 @@ export default function WorkspacePage() {
   const records = useMemo(
     () => [
       {
-        label: "Receipts",
+        label: "Trades & receipts",
         value: vendor?.movements_completed ?? "—",
         hint: "Trades you have completed and that are on the record.",
-        to: "/payments",
-        action: "Open the receipts",
+        to: "/orders/records",
+        action: "Open the record",
       },
     ],
     [vendor],

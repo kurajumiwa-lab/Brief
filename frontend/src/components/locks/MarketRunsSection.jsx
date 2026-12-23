@@ -18,6 +18,44 @@ const PAYMENTS = [
 ];
 const qty = (v) => (Number.isInteger(Number(v)) ? num(v) : Number(v).toFixed(1));
 
+// Codes are for the database; words are for people.
+const RUN_STATE_LABELS = {
+  buying: "Buying day",
+  allocating: "Sorting orders",
+  delivering: "Delivering",
+  completed: "Done",
+  cancelled: "Cancelled",
+};
+const ORDER_STATE_LABELS = {
+  requested: "Requested",
+  confirmed: "Confirmed",
+  purchased: "Bought at market",
+  allocated: "Allocated",
+  picked: "Picked & packed",
+  in_transit: "On the way",
+  ready: "Ready for collection",
+  collected: "Collected",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  refused: "Refused",
+};
+const fmtDate = (iso) => {
+  try { return new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); } catch { return iso; }
+};
+// "Taking orders" is a run that is open whose order deadline has not passed
+// (docs/market-read-sharkninja.md — "a traveller accepts orders before the
+// trip"). A deadline that was never declared hides nothing; one that has
+// passed closes the orders.
+const ordersClosed = (run) => !!run?.order_deadline && Number.isFinite(Date.parse(run.order_deadline)) && Date.parse(run.order_deadline) <= Date.now();
+const takingOrders = (run) => run?.status === "open" && !ordersClosed(run);
+const runStateLabel = (run) => {
+  if (run?.status === "open") {
+    if (!takingOrders(run)) return "Orders closed";
+    return run.order_deadline ? `Taking orders · closes ${fmtDate(run.order_deadline)}` : "Taking orders";
+  }
+  return RUN_STATE_LABELS[run?.status] || run?.status || "";
+};
+
 export default function MarketRunsSection({ currentHandle }) {
   const [templates, setTemplates] = useState([]);
   const [runs, setRuns] = useState([]);
@@ -41,6 +79,7 @@ export default function MarketRunsSection({ currentHandle }) {
   });
   const [expenseForm, setExpenseForm] = useState({ kind: "transport", amount_kes: "", receipt_ref: "", note: "" });
   const [payDraft, setPayDraft] = useState({}); // orderId -> amount
+  const [myOrders, setMyOrders] = useState([]);
 
   const loadLedger = useCallback(async (runId) => {
     if (!runId) { setLedger(null); return; }
@@ -54,6 +93,11 @@ export default function MarketRunsSection({ currentHandle }) {
       setTemplates(t.data.templates || []);
       setRuns(r.data || []);
       setSelectedId((prev) => prev || r.data?.[0]?.id || "");
+      // The buyer's own journey — silent when there is nothing on any run.
+      try {
+        const m = await locksAPI.myRunOrders?.();
+        setMyOrders(Array.isArray(m?.data) ? m.data : []);
+      } catch { setMyOrders([]); }
     } catch (err) {
       toast.error(apiError(err, "Could not load market runs"));
     }
@@ -127,6 +171,30 @@ export default function MarketRunsSection({ currentHandle }) {
         <Button size="xs" variant="secondary" icon={RefreshCw} loading={busy === "load"} onClick={load}>Refresh</Button>
       </CardHeader>
 
+      {/* Your orders on runs — the buyer's view of the carrying leg */}
+      {myOrders.length > 0 && (
+        <div data-testid="my-run-orders" className="rounded-xl border border-edge-1 p-3 space-y-2">
+          <p className="text-xs font-bold text-ink-1">Your orders on runs</p>
+          <ul className="divide-y divide-edge-1">
+            {myOrders.map((o) => (
+              <li key={o.id} className="py-2 text-xs flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-semibold text-ink-1">{o.product_name}</span>
+                <span className="text-ink-3">{qty(o.quantity)} {o.unit_of_measure} · {ORDER_STATE_LABELS[o.status] || o.status}</span>
+                <span className="flex items-center gap-1 text-2xs">
+                  {["Picked", "In transit", "Delivered"].map((step, i) => {
+                    const done = i === 0 ? !!o.picked_at : i === 1 ? !!o.in_transit_at : (o.status === "delivered" || o.status === "collected");
+                    return (
+                      <span key={step} className={`rounded-full px-1.5 py-0.5 ${done ? "bg-brand-50 text-brand-800 dark:bg-brand-500/10 dark:text-brand-200" : "bg-surface-2 text-ink-4"}`}>{step}</span>
+                    );
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-2xs text-ink-4">Picked → in transit → delivered. Each step is recorded by the person carrying your goods.</p>
+        </div>
+      )}
+
       {/* Templates */}
       <div className="grid gap-2 md:grid-cols-3">
         {templates.map((t) => (
@@ -179,7 +247,7 @@ export default function MarketRunsSection({ currentHandle }) {
             <button key={r.id} type="button" role="tab" aria-selected={r.id === selectedId} onClick={() => setSelectedId(r.id)}
               className={`rounded-xl border px-3 py-2 text-left text-xs ${r.id === selectedId ? "border-brand-500 bg-brand-50 dark:bg-brand-500/10" : "border-edge-1 bg-surface-0"}`}>
               <span className="font-semibold text-ink-1">{r.title}</span>
-              <span className="block text-2xs text-ink-3">{r.market_name} · {r.run_date} · {r.status} · funds: {r.funding_model.replaceAll("_", " ")}</span>
+              <span className="block text-2xs text-ink-3">{r.market_name} · {r.run_date} · {runStateLabel(r)} · funds: {r.funding_model.replaceAll("_", " ")}</span>
             </button>
           ))}
         </div>
@@ -191,10 +259,14 @@ export default function MarketRunsSection({ currentHandle }) {
             <Truck size={13} className="mt-0.5 shrink-0" />
             Buyer: {run.buyer_handle ? `@${run.buyer_handle}` : "—"} · {run.funding_note || "Each order records its own funding and payment choice."}
             {run.cold_chain_required && <> · Cold chain: {run.cold_chain_plan}</>}
+            {takingOrders(run) && <Badge variant="green" size="xs">Taking orders{run.order_deadline ? ` · closes ${fmtDate(run.order_deadline)}` : ""}</Badge>}
           </p>
 
-          {/* Order form — the customer decides */}
-          {run.status === "open" && (
+          {/* Order form — the customer decides, while orders are open */}
+          {run.status === "open" && ordersClosed(run) && (
+            <p className="text-2xs text-ink-3">Orders for this run have closed — the buying list is set. You can still follow your own order below.</p>
+          )}
+          {takingOrders(run) && (
             <form onSubmit={createOrder} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-edge-1 p-3">
               <Input label="Product" required value={orderForm.product_name} onChange={(e) => setOrderForm({ ...orderForm, product_name: e.target.value })} placeholder="Sugar / Fish / Chicken" />
               <Input label="Quantity" type="number" min="0.1" step="any" required value={orderForm.quantity} onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })} placeholder="2" />
@@ -263,7 +335,7 @@ export default function MarketRunsSection({ currentHandle }) {
                       {qty(o.quantity_allocated ?? o.quantity)} {o.unit_of_measure}
                       {o.package_size && <span className="text-ink-4"> · {o.package_size}</span>}
                       <span className="block text-2xs text-ink-3">
-                        @{o.vendor_handle} · {o.participant_type} · {o.status} · {o.payment_method.replaceAll("_", " ")} · money: {o.money_responsibility}
+                        @{o.vendor_handle} · {o.participant_type} · {ORDER_STATE_LABELS[o.status] || o.status} · {o.payment_method.replaceAll("_", " ")} · money: {o.money_responsibility}
                         {o.collection_point_handle && ` · collect @${o.collection_point_handle}`}
                         {o.delivery_area && ` · ${o.delivery_area}`}
                         {o.repack_required && " · repacked"}
@@ -284,6 +356,12 @@ export default function MarketRunsSection({ currentHandle }) {
                         <Button size="xs" variant="outline" onClick={() => act(`alloc-${o.id}`, () => locksAPI.allocateRunOrder(o.id, { quantity_allocated: Number(payDraft[`q-${o.id}`] || 0) }), "Allocation recorded")}>Allocate</Button>
                         <Button size="xs" variant="outline" onClick={() => act(`hand-${o.id}`, () => locksAPI.handoverRunOrder(o.id, o.delivery_mode === "home_delivery" ? "delivered" : "collected"), "Handed over")}>Hand over</Button>
                       </>
+                    )}
+                    {(isManager || o.collection_point_handle === currentHandle) && o.status === "allocated" && (
+                      <Button size="xs" variant="outline" loading={busy === `pick-${o.id}`} onClick={() => act(`pick-${o.id}`, () => locksAPI.advanceRunParcel(o.id, "picked"), "Marked picked — the goods are packed for the journey")}>Mark picked</Button>
+                    )}
+                    {(isManager || o.collection_point_handle === currentHandle) && o.status === "picked" && (
+                      <Button size="xs" variant="outline" loading={busy === `transit-${o.id}`} onClick={() => act(`transit-${o.id}`, () => locksAPI.advanceRunParcel(o.id, "in_transit"), "Marked in transit — the goods are on the way")}>Mark in transit</Button>
                     )}
                     {(isManager || mine || o.collection_point_handle === currentHandle) && o.balance_due_kes > 0 && o.status !== "cancelled" && (
                       <>

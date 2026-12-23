@@ -156,7 +156,9 @@ async def test_pulse_route_reports_real_counts(client):
     r = await client.get("/api/body/pulse", headers={"Authorization": auth["Authorization"]})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body["circulating"]) == {"opportunities", "requests"}
+    # The working-unit map (docs/physiology-map.md "what grows next"): hire/work
+    # vessels beyond business_requests — call-ups circulate too.
+    assert set(body["circulating"]) == {"opportunities", "requests", "call_ups"}
     assert set(body["last_24h"]) == {"near_home", "from_afar"}
 
 

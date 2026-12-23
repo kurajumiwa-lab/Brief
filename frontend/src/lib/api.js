@@ -234,6 +234,8 @@ export const stockAPI = {
   movements: (params) => api.get("/stock/movements", { params: noEmpty(params) }), // status, direction
   advance: (id, action, receiptCode) => api.post(`/stock/movements/${id}/${action}`, null, { params: noEmpty({ receipt_code: receiptCode }) }), // confirm | ship | receive | cancel
   alternatives: (id, limit = 6) => api.get(`/stock/${id}/alternatives`, { params: { limit } }),
+  /** Lines the same buyers sourced — counted from received movements only. */
+  alsoSourced: (id, limit = 6) => api.get(`/stock/${id}/also-sourced`, { params: { limit } }),
   /** Self-declare / lab-certify provenance. `fields`: batch_number*, origin_country, expiry_date, lab_certified, spec_sheet_url; `file`: spec sheet */
   verify: (id, fields, file) => {
     const form = new FormData();
@@ -361,6 +363,7 @@ export const locksAPI = {
   allocateRunOrder: (orderId, body) => api.post(`/locks/runs/orders/${orderId}/allocate`, body),
   recordRunPayment: (orderId, body) => api.post(`/locks/runs/orders/${orderId}/payments`, body),
   handoverRunOrder: (orderId, outcome) => api.post(`/locks/runs/orders/${orderId}/handover`, { outcome }),
+  advanceRunParcel: (orderId, state) => api.post(`/locks/runs/orders/${orderId}/parcel-state`, { state }),
   recordRunPurchase: (runId, body) => api.post(`/locks/runs/${runId}/purchases`, body),
   recordRunExpense: (runId, body) => api.post(`/locks/runs/${runId}/expenses`, body),
   myRunOrders: () => api.get("/locks/runs/orders/mine"),
@@ -1449,6 +1452,10 @@ export const corridorAPI = {
     api.get(`/corridors/${regionSlug}/price-hint`, {
       params: { category, ...(town ? { town } : {}) },
     }),
+  // The corridor delivery ETA: the next run taking orders that serves this
+  // corridor ("arrives via the Friday run"). Allowed to answer
+  // `{ available: false }`; callers stay silent rather than promise a date.
+  nextRun: (regionSlug) => api.get(`/corridors/${regionSlug}/next-run`),
 };
 
 

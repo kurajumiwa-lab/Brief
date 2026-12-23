@@ -16,7 +16,8 @@ import { SORT_OPTIONS } from "@/components/discover/SortOptions";
  *
  *   · A trust badge must be earned. A brand-new seller gets "New on Wasta",
  *     never a green tick and never a rating.
- *   · A rating and a response rate do not exist in this product. They are
+ *   · A response rate does not exist in this product (and a rating existed nowhere when this was written —
+ *     it has since graduated, from published shop reviews). Both are
  *     recorded as gaps, so no screen can quietly invent one.
  *   · Every sort option must be an ordering of data that exists.
  */
@@ -138,9 +139,13 @@ describe("trust is a record, not a decoration", () => {
   });
 
   it("names the trust signals the product does not have yet", () => {
-    // If a star rating or a response rate is ever added, it is added HERE —
-    // and this test is what makes quietly inventing one a failing build.
-    expect(Object.keys(TRUST_GAPS).sort()).toEqual(["rating_average", "response_rate", "reviews"]);
+    // The star rating graduated exactly where the old comment said it would:
+    // published shop reviews feed owner.rating_avg, and it is declared in
+    // trustFacts() — the full list, never the card signal. What is left is
+    // still declared here so a screen cannot quietly invent it.
+    expect(Object.keys(TRUST_GAPS).sort()).toEqual(["response_rate", "reviews"]);
+    const rating = trustFacts({ rating_avg: 4.5, rating_count: 2 }).find((f) => f.key === "rating_average");
+    expect(rating.label).toBe("4.5 · 2 reviews");
   });
 });
 
