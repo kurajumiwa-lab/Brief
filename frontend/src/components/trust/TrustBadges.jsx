@@ -10,8 +10,11 @@ import { cn } from "@/lib/utils";
  *
  * The design review asked for verified sellers, ratings, response rate, member
  * since and verified businesses on a listing. Five badges that appear on
- * everything are five badges that mean nothing — and two of them (a rating and
- * a response rate) do not exist in this product yet.
+ * everything are five badges that mean nothing — and when this was written,
+ * two of them (a rating and a response rate) did not exist in this product.
+ * The rating graduated: published shop reviews now feed the owner record, so
+ * it is shown below. The response rate still does not exist, so it is still
+ * only a declared gap.
  *
  * So this module does two things:
  *
@@ -25,12 +28,18 @@ import { cn } from "@/lib/utils";
  *                           which is a boolean — see `contactConfirmed`)
  *        trades on record    owner.movements_completed +
  *                           owner.confirmed_trade_proofs
+ *        rating              owner.rating_avg + owner.rating_count, from
+ *                           published shop reviews (members and till-code
+ *                           customers alike) — silent when the count is zero
  *        member since        owner.created_at
  *
  *   2. It keeps the ones that DO NOT EXIST as declared gaps (`TRUST_GAPS`),
- *      so a screen cannot quietly invent a star rating or a response rate. When
- *      the backend starts returning `rating_average` / `response_rate`, they
- *      are added here and nowhere else.
+ *      so a screen cannot quietly invent a response rate. The rating did not
+ *      stay a gap: the backend now returns `owner.rating_avg` /
+ *      `owner.rating_count` from published reviews, and it is declared below —
+ *      here and nowhere else. The listing page's review breakdown shows the
+ *      same published rows as a histogram; bars and average can never
+ *      disagree.
  *
  * The level a shop has is always `ownerRank()` — the real ladder — so a Level 1
  * trader is never painted like a Level 5 one.
@@ -41,9 +50,8 @@ export const TRUST_SIGNALS = ["verified_business", "verified_standing", "contact
 
 /** Signals the product does not have yet. Listed so no screen invents them. */
 export const TRUST_GAPS = {
-  rating_average: "No buyer rating exists in the data model yet, so no star score is shown.",
   response_rate: "No reply-time is recorded per seller, so no response rate is shown.",
-  reviews: "Reviews exist only where a completed trade wrote one; there is no listing-level review count.",
+  reviews: "Reviews are kept per shop, not per listing — the listing page shows the shop's own breakdown, never a listing-level count.",
 };
 
 const iconFor = (key) => ({
@@ -51,6 +59,7 @@ const iconFor = (key) => ({
   verified_standing: BadgeCheck,
   contact_confirmed: MessageCircle,
   trades: TrendingUp,
+  rating_average: Star,
   member_since: Clock3,
 }[key]);
 
@@ -83,6 +92,16 @@ export function trustFacts(owner) {
     facts.push({ key: "verified_standing", label: "Verified seller" });
   }
   if (trades > 0) facts.push({ key: "trades", label: `${trades} trade${trades === 1 ? "" : "s"} on record`, value: trades });
+  // The rating is a record too: published reviews, counted, never inflated.
+  // A shop with none says nothing rather than "0 reviews".
+  const ratingCount = Number(owner.rating_count || 0);
+  if (ratingCount > 0 && owner.rating_avg != null) {
+    facts.push({
+      key: "rating_average",
+      label: `${Number(owner.rating_avg).toFixed(1)} · ${ratingCount} review${ratingCount === 1 ? "" : "s"}`,
+      value: Number(owner.rating_avg),
+    });
+  }
   if (contactConfirmed(owner)) facts.push({ key: "contact_confirmed", label: "Contact confirmed" });
   // `created_at` is a date the account actually has; "member since" is derived
   // from it and never guessed when it is missing.

@@ -22,10 +22,11 @@ import StockCard from "@/components/stock/StockCard";
 import SourceDialog from "@/components/stock/SourceDialog";
 import { ReliabilityMeter, TrustRow } from "@/components/trust/TrustSignals";
 import { TrustFacts } from "@/components/trust/TrustBadges";
+import ReviewBreakdown from "@/components/reviews/ReviewBreakdown";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
 import { useStockStore } from "@/stores/stockStore";
-import { outsideAPI, stockAPI, vendorAPI, apiError } from "@/lib/api";
+import { outsideAPI, shopReviewsAPI, stockAPI, vendorAPI, apiError } from "@/lib/api";
 import { currency, num, relativeTime, shortDate } from "@/lib/formatters";
 import { numOrNull } from "@/lib/utils";
 import { QUALITY_STATUSES } from "@/config/constants";
@@ -63,10 +64,12 @@ export default function ListingPage() {
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shopReviews, setShopReviews] = useState(null);
 
   const load = useCallback(async () => {
     setError("");
     setItem(null);
+    setShopReviews(null);
     try {
       const { data } = await stockAPI.get(id);
       setItem(data);
@@ -79,6 +82,14 @@ export default function ListingPage() {
         .alternatives(id, 8)
         .then((r) => setAlternatives(r.data.filter((a) => a.id !== id)))
         .catch(() => setAlternatives([]));
+      // The seller's published reviews — public read, and the same rows the
+      // rating average is built from, so the breakdown cannot drift from it.
+      if (typeof shopReviewsAPI?.read === "function" && data.vendor_id) {
+        shopReviewsAPI
+          .read(data.vendor_id)
+          .then((r) => setShopReviews(r.data))
+          .catch(() => setShopReviews(null));
+      }
     } catch (e) {
       setError(apiError(e, "That listing is not available"));
     }
@@ -225,6 +236,21 @@ export default function ListingPage() {
               Available is in-stock minus everything currently reserved by pending requests — it is what can actually ship.
             </p>
           </section>
+
+          {/* listing details — declared fields only; a blank is simply not shown */}
+          {(item.category || item.subcategory || item.unit_of_measure || item.created_at) && (
+            <section aria-labelledby="details-heading" data-testid="listing-details">
+              <h2 id="details-heading" className="text-lg font-bold text-ink-1 mb-3">
+                Listing details
+              </h2>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {item.category && <Fact label="Category" value={item.category} />}
+                {item.subcategory && <Fact label="Kind" value={item.subcategory} />}
+                {item.unit_of_measure && <Fact label="Sold in" value={item.unit_of_measure} />}
+                {item.created_at && <Fact label="Listed" value={shortDate(item.created_at)} />}
+              </dl>
+            </section>
+          )}
 
           {/* provenance */}
           <section aria-labelledby="prov-heading" className="rounded-2xl border border-edge-1 bg-surface-1 p-5">
@@ -434,6 +460,8 @@ export default function ListingPage() {
                 movements_completed: vendor?.movements_completed,
                 confirmed_trade_proofs: vendor?.confirmed_trade_proofs,
                 is_verified: vendor?.is_verified,
+                rating_avg: shopReviews?.shop?.rating_avg ?? null,
+                rating_count: shopReviews?.shop?.rating_count ?? 0,
               }}
             />
 
@@ -442,6 +470,8 @@ export default function ListingPage() {
               rate={item.vendor_fulfillment_rate}
               completed={vendor?.movements_completed ?? vendor?.total_supplied}
             />
+
+            <ReviewBreakdown className="mt-4" data={shopReviews} handle={item.vendor_handle} />
 
             {vendor?.physical_location && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-2xs text-ink-3">

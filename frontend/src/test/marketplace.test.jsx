@@ -99,6 +99,9 @@ vi.mock("@/lib/api", () => {
     vendorAPI: {
       byHandle: vi.fn(() => ok({ id: "v2", handle: "gikomba_textiles", business_name: "Gikomba Textiles" })),
     },
+    shopReviewsAPI: {
+      read: vi.fn(() => ok({ shop: null, reviews: [], branches: [], mine: null, can_review: false })),
+    },
     chatAPI: { rooms: vi.fn(() => ok([])) },
   };
 });
