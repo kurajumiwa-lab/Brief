@@ -35,19 +35,19 @@ export default function WhyWasta() {
   return (
     <section data-testid="why-wasta" aria-label="Why Wasta">
       <div className="rounded-card bg-surface-1 p-5 shadow-sm">
-        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-400">
+        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-4">
           Why Wasta
         </p>
-        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-900">
+        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-1">
           Shop the network, unlock the real benefits.
         </h2>
         <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4">
           {GUARANTEES.map(({ icon: Icon, title, body }) => (
             <div key={title} className="flex gap-3">
-              <Icon className="mt-0.5 size-5 shrink-0 text-ink-900" aria-hidden="true" strokeWidth={1.75} />
+              <Icon className="mt-0.5 size-5 shrink-0 text-ink-1" aria-hidden="true" strokeWidth={1.75} />
               <div>
-                <p className="text-sm font-semibold leading-4 text-ink-900">{title}</p>
-                <p className="mt-1 text-xs leading-5 text-ink-500">{body}</p>
+                <p className="text-sm font-semibold leading-4 text-ink-1">{title}</p>
+                <p className="mt-1 text-xs leading-5 text-ink-3">{body}</p>
               </div>
             </div>
           ))}

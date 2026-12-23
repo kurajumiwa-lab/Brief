@@ -349,7 +349,7 @@ export default function StatusComposer({ open, onClose, onPosted, initialTab = "
             </p>
           )}
           {mine.map((status) => (
-            <article key={status.id} className="rounded-xl border border-edge-1 bg-surface-0 p-3">
+            <article key={status.id} className="rounded-xl bg-surface-1 p-3 shadow-sm">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-full bg-surface-2 px-2 py-0.5 text-micro font-bold uppercase tracking-wide text-ink-2">
                   {purposeLabel(status.purpose)}

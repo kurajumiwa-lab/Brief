@@ -470,9 +470,9 @@
   --danger: 226 110 110; --danger-soft: 52 24 24;
   --info: 118 132 240;   --info-soft: 19 24 56;
 
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 4px 14px -2px rgb(0 0 0 / 0.5);
-  --shadow-lg: 0 14px 32px -10px rgb(0 0 0 / 0.6);
-  --shadow-xl: 0 28px 60px -14px rgb(0 0 0 / 0.7);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.40), 0 8px 20px -10px rgb(0 0 0 / 0.55);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.42), 0 16px 36px -14px rgb(0 0 0 / 0.62);
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.45), 0 28px 56px -18px rgb(0 0 0 / 0.70);
+  --shadow-xl: 0 8px 16px rgb(0 0 0 / 0.50), 0 44px 88px -24px rgb(0 0 0 / 0.80);
 }

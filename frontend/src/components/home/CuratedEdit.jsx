@@ -30,17 +30,19 @@ export default function CuratedEdit({ items = [], active = "all", onChange, occa
   if (tabs.length < 2) return null;
   return (
     <section data-testid="curated-edit" aria-label="The near-you edit">
-      <div className="rounded-card bg-surface-1 p-4 shadow-sm">
-        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-400">
+      {/* The campaign card is the loud one (docs/frameless-home.md): one
+          --tint — the palette's merchandising voice — themes the whole card. */}
+      <div className="rounded-card bg-surface-1 p-4 tint-card" style={{ "--tint": "var(--accent-600)" }}>
+        <p className="text-micro font-semibold uppercase tracking-[0.22em] text-ink-3">
           The near-you edit
         </p>
-        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-900">
+        <h2 className="mt-1.5 font-serif text-2xl leading-none text-ink-1">
           Find your perfect match, near you.
         </h2>
         {/* The trade-calendar kicker (docs/market-read-sharkninja.md P2): a real
             upcoming event, named because it is real. Silent without one. */}
         {occasion ? (
-          <p data-testid="edit-occasion" className="mt-1.5 text-2xs font-semibold text-ink-500">
+          <p data-testid="edit-occasion" className="mt-1.5 text-2xs font-semibold text-ink-3">
             Ahead of {occasion}.
           </p>
         ) : null}
@@ -57,8 +59,8 @@ export default function CuratedEdit({ items = [], active = "all", onChange, occa
                 onClick={() => onChange?.(tab.key)}
                 className={
                   isActive
-                    ? "rounded-full bg-ink-900 px-3.5 py-1.5 text-2xs font-semibold text-white"
-                    : "rounded-full border border-ink-200 bg-white px-3.5 py-1.5 text-2xs font-semibold text-ink-600 hover:border-ink-300 hover:text-ink-900"
+                    ? "rounded-full bg-ink-1 px-3.5 py-1.5 text-2xs font-semibold text-white"
+                    : "rounded-full border border-edge-2 bg-surface-1 px-3.5 py-1.5 text-2xs font-semibold text-ink-2 hover:border-edge-3 hover:text-ink-1"
                 }
               >
                 {tab.label}
