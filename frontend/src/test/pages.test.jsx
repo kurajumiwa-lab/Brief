@@ -54,6 +54,13 @@ vi.mock("@/lib/api", () => {
       me: vi.fn(() => ok({ contact: { phone: "", email: "", show_phone: false, show_email: false }, capabilities: [] })),
       save: vi.fn(() => ok({})),
     },
+  bodyAPI: {
+    pulse: vi.fn(() => Promise.resolve({ data: { circulating: { opportunities: 0, requests: 0 }, last_24h: {} } })),
+    lymph: vi.fn(() => Promise.resolve({ data: [] })),
+    resolveLymph: vi.fn(() => Promise.resolve({ data: {} })),
+    reviewDuty: vi.fn(() => Promise.resolve({ data: { duty: "open", reason: "No great review came back from the customer yet.", draft_optional: false } })),
+    raiseAlarm: vi.fn(() => Promise.resolve({ data: { id: "a-1", status: "open" } })),
+  },
     stockAPI: {
       mine: vi.fn(() => ok(STOCK)), network: vi.fn(() => ok(NETWORK_STOCK)), movements: vi.fn(() => ok(MOVEMENTS)), categories: vi.fn(() => ok(["vegetables", "textiles"])),
       add: vi.fn(() => ok({ message: "Stock added", stock_id: "s-new" })), get: vi.fn(() => ok({ ...STOCK[0], id: "s-new", name: "Spinach" })),

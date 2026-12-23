@@ -10,6 +10,7 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import Badge from "@/components/ui/Badge";
 import { toast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import LymphDesk from "@/components/body/LymphDesk";
 import StockCard, { getStockVisibilityStatus } from "@/components/stock/StockCard";
 import StockForm from "@/components/stock/StockForm";
 import SourceDialog from "@/components/stock/SourceDialog";
@@ -164,6 +165,10 @@ export default function StockRoom() {
           </Button>
         </div>
       </div>
+
+      {/* The lymphatic report (docs/physiology-map.md) — advice in specifics,
+          silent when nothing is stagnant. */}
+      <LymphDesk />
 
       <Tabs tabs={tabsWithCounts} value={tab} onChange={(v) => setParam({ tab: v })} />
 

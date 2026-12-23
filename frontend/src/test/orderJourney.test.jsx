@@ -22,6 +22,13 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({
   apiError: (error, fallback = "Something went wrong") => error?.response?.data?.detail || fallback,
+  bodyAPI: {
+        pulse: vi.fn(() => Promise.resolve({ data: { circulating: { opportunities: 0, requests: 0 }, last_24h: {} } })),
+        lymph: vi.fn(() => Promise.resolve({ data: [] })),
+        resolveLymph: vi.fn(() => Promise.resolve({ data: {} })),
+        reviewDuty: vi.fn(() => Promise.resolve({ data: { duty: "open", reason: "No great review came back from the customer yet.", draft_optional: false } })),
+        raiseAlarm: vi.fn(() => Promise.resolve({ data: { id: "a-1", status: "open" } })),
+      },
   ordersAPI: {
     get: api.getOrder,
     supportDisputes: api.supportDisputes,
