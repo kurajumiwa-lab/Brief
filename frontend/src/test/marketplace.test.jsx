@@ -106,6 +106,9 @@ vi.mock("@/lib/api", () => {
     statusesAPI: {
       shop: vi.fn(() => ok({ shop: null, statuses: [] })),
     },
+    corridorAPI: {
+      priceHint: vi.fn(() => ok({ available: false })),
+    },
     chatAPI: { rooms: vi.fn(() => ok([])) },
   };
 });
