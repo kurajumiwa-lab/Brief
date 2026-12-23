@@ -310,6 +310,10 @@
   --shadow-md: 0 2px 4px rgb(23 30 26 / 0.05), 0 16px 36px -14px rgb(23 30 26 / 0.13);
   --shadow-lg: 0 4px 8px rgb(23 30 26 / 0.06), 0 28px 56px -18px rgb(23 30 26 / 0.15);
   --shadow-xl: 0 8px 16px rgb(23 30 26 / 0.07), 0 44px 88px -24px rgb(23 30 26 / 0.18);
+  /* The field: a dent in the paper (docs/frameless-home.md). Fill plus
+     recess carries the affordance — a tinted fill alone washes out in
+     market daylight (the v3 fields lesson); the shadow does not. */
+  --shadow-field: inset 0 1px 2px rgb(23 30 26 / 0.05), inset 0 0 0 1px rgb(23 30 26 / 0.05);
 
   /* ── Motion. Every duration here has a prefers-reduced-motion counterpart
      in index.css that sets it to 1ms ─────────────────────────────────── */
@@ -475,4 +479,6 @@
   --shadow-md: 0 2px 4px rgb(0 0 0 / 0.42), 0 16px 36px -14px rgb(0 0 0 / 0.62);
   --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.45), 0 28px 56px -18px rgb(0 0 0 / 0.70);
   --shadow-xl: 0 8px 16px rgb(0 0 0 / 0.50), 0 44px 88px -24px rgb(0 0 0 / 0.80);
+  /* Night: the dent darkens and the whisper hairline turns to light. */
+  --shadow-field: inset 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }

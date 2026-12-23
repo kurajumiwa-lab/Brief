@@ -6,7 +6,7 @@ import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
 import { TOPICS } from "@/lib/marketingDecks";
 
-const fileClass = "block w-full min-w-0 rounded-xl border border-edge-2 bg-surface-1 p-2 text-xs font-medium text-ink-2 file:mr-2 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-2 file:font-semibold file:text-ink-1";
+const fileClass = "block w-full min-w-0 rounded-xl bg-surface-2 p-2 text-xs font-medium text-ink-2 shadow-[var(--shadow-field)] file:mr-2 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-2 file:font-semibold file:text-ink-1";
 
 export default function AddDeckDialog({ initialCategory, onClose, onSave }) {
   const [file, setFile] = useState(null);

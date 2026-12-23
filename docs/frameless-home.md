@@ -20,9 +20,14 @@ app go faint or disappear; surfaces speak with elevation, spacing and tint.*
 4. **The page stays quiet so cards can be loud.** The ivory page and white
    surfaces hold the calm; one loud element at a time (the promo plate is the
    sanctioned one).
-5. **Faint ≠ gone where function needs an edge.** Inputs, buttons and window
-   chrome keep edge-2/3-level definition — a field must still look like a
-   field in market daylight. Only decorative card frames go whisper.
+5. **Faint ≠ gone where function needs an edge — and fields solved it
+   differently.** Buttons and window chrome keep edge-2/3-level definition.
+   Fields are **dents in the paper**: fill (surface-2 sand) plus a recess
+   shadow (`--shadow-field`) is the affordance — a tinted fill alone washes
+   out in market daylight (the v3 lesson), but a shadow reads in any light.
+   The states form a pull: rest is a dent, hover starts to lift it, focus
+   completes the lift with the brand halo. Errors speak as soft red halos.
+   A field must still look like a field in market daylight.
 
 ## Where it lands
 
@@ -31,10 +36,11 @@ app go faint or disappear; surfaces speak with elevation, spacing and tint.*
 | `tokens.css` | `--edge-1` becomes a whisper; shadows become airy floats; the philosophy comment flips; the `--tint` recipe arrives |
 | `windows.css` | `.desk-tile` is a wash of the window's own hue + hue-matched lift (`--tint` derived from the palette class, no duplicated colours); `.quick-chip` is a brand wash; folder/live rows join the frameless language; `.win-frame` chrome keeps a whisper |
 | Home + the standard card | card wrappers trade `border border-edge-1` for `shadow-sm` (+ hover lift); `ListingCard` gains a hue-matched hover shadow from its category palette (`--tint`) |
-| Controls | untouched: `edge-2/3` borders on inputs and buttons survive |
+| Controls | fields become dents (`--shadow-field` recess on sand fill; the `fieldBase` recipe covers input, select, textarea and search — plus the chat composer, notice forms and file inputs); buttons keep `edge-2/3` |
 
 ## What we did NOT take
 
-Borderless inputs (affordance dies), shadow-on-everything (chips stay
-contact-shadowed), and the ticket notches / hanging numbers (charm for a
-later pass, not frames).
+Shadow-on-everything (chips stay contact-shadowed); bare fill-only fields
+with no depth (that is the washout trap — the dent's recess is what makes
+the borderless look work in daylight); strokes on buttons and window
+chrome (function needs those edges).

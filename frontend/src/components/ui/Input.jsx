@@ -1,14 +1,20 @@
 import { forwardRef, useId } from "react";
 import { cn } from "@/lib/utils";
 
-// v3 fields: a drawn box again. In daylight a tinted fill alone disappears.
+// The pull toward (docs/frameless-home.md): fields are dents in the paper —
+// fill and shadow carry the affordance, never a drawn line. Daylight-proof:
+// an earlier "tinted fill alone" attempt washed out in bright light (the v3
+// lesson); the recess shadow reads in any light. The states form a pull —
+// rest is a dent, hover starts to lift it, focus completes the lift with the
+// brand halo. Errors speak as a soft red halo, not a red box.
 export const fieldBase =
-  "w-full rounded-xl bg-surface-0 text-sm text-ink-1 placeholder:text-ink-4 " +
-  "border border-edge-2 shadow-xs transition-[border-color,box-shadow,background-color] duration-1 ease-out " +
-  "hover:border-edge-3 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 " +
-  "disabled:opacity-50 disabled:bg-surface-2 disabled:cursor-not-allowed";
+  "w-full rounded-xl bg-surface-2 text-sm text-ink-1 placeholder:text-ink-4 " +
+  "shadow-[var(--shadow-field)] transition-[box-shadow,background-color] duration-1 ease-out " +
+  "hover:shadow-[var(--shadow-field),var(--shadow-xs)] " +
+  "focus:outline-none focus:shadow-[var(--shadow-field),var(--shadow-sm)] focus:ring-4 focus:ring-brand-500/20 " +
+  "disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed";
 
-export const fieldError = "border-red-500 focus:border-red-500 focus:ring-red-500/15";
+export const fieldError = "ring-2 ring-red-500/35 focus:ring-red-500/25";
 
 export function FieldLabel({ htmlFor, children, required }) {
   if (!children) return null;
