@@ -234,6 +234,8 @@ export const stockAPI = {
   movements: (params) => api.get("/stock/movements", { params: noEmpty(params) }), // status, direction
   advance: (id, action, receiptCode) => api.post(`/stock/movements/${id}/${action}`, null, { params: noEmpty({ receipt_code: receiptCode }) }), // confirm | ship | receive | cancel
   alternatives: (id, limit = 6) => api.get(`/stock/${id}/alternatives`, { params: { limit } }),
+  /** Lines the same buyers sourced — counted from received movements only. */
+  alsoSourced: (id, limit = 6) => api.get(`/stock/${id}/also-sourced`, { params: { limit } }),
   /** Self-declare / lab-certify provenance. `fields`: batch_number*, origin_country, expiry_date, lab_certified, spec_sheet_url; `file`: spec sheet */
   verify: (id, fields, file) => {
     const form = new FormData();

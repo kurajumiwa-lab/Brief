@@ -83,6 +83,7 @@ vi.mock("@/lib/api", () => {
       network: vi.fn((params) => ok([{ ...ITEM, _params: params }])),
       get: vi.fn((id) => ok({ ...ITEM, id })),
       alternatives: vi.fn(() => ok([])),
+      alsoSourced: vi.fn(() => ok([])),
       categories: vi.fn(() => ok(["Textiles", "Produce"])),
       movements: vi.fn(() => ok([MOVEMENT])),
       source: vi.fn((id, payload) => {

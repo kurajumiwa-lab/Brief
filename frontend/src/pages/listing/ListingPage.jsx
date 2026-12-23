@@ -24,6 +24,7 @@ import { ReliabilityMeter, TrustRow } from "@/components/trust/TrustSignals";
 import { TrustFacts } from "@/components/trust/TrustBadges";
 import ReviewBreakdown from "@/components/reviews/ReviewBreakdown";
 import MoreFromCounter from "@/components/listings/MoreFromCounter";
+import AlsoSourced from "@/components/listings/AlsoSourced";
 import ShopStatuses from "@/components/status/ShopStatuses";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
@@ -68,12 +69,14 @@ export default function ListingPage() {
   const [busy, setBusy] = useState(false);
   const [shopReviews, setShopReviews] = useState(null);
   const [moreFromShop, setMoreFromShop] = useState([]);
+  const [alsoSourced, setAlsoSourced] = useState([]);
 
   const load = useCallback(async () => {
     setError("");
     setItem(null);
     setShopReviews(null);
     setMoreFromShop([]);
+    setAlsoSourced([]);
     try {
       const { data } = await stockAPI.get(id);
       setItem(data);
@@ -101,6 +104,14 @@ export default function ListingPage() {
           .network({ vendor_handle: data.vendor_handle, category: data.category, limit: 12 })
           .then((r) => setMoreFromShop((r.data || []).filter((line) => line.id !== id).slice(0, 8)))
           .catch(() => setMoreFromShop([]));
+      }
+      // The shared buyer set: lines the same buyers actually sourced, from
+      // received movements only — never from a click or a view.
+      if (typeof stockAPI?.alsoSourced === "function") {
+        stockAPI
+          .alsoSourced(id)
+          .then((r) => setAlsoSourced(r.data || []))
+          .catch(() => setAlsoSourced([]));
       }
     } catch (e) {
       setError(apiError(e, "That listing is not available"));
@@ -327,6 +338,8 @@ export default function ListingPage() {
             category={item.category}
             shopName={item.vendor_business}
           />
+
+          <AlsoSourced className="mt-2" items={alsoSourced} />
 
           <section aria-labelledby="alt-heading">
             <div className="flex items-end justify-between gap-3 mb-3">

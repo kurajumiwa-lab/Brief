@@ -596,6 +596,35 @@ async def list_movements(
     return [_movement_out(m, item, frm, to, vendor, holds.get(m.id)) for m, item, frm, to in rows]
 
 
+class AlsoSourcedOut(BaseModel):
+    """A line the same buyers sourced, and how many of them shared it."""
+    item: StockItemOut
+    shared_buyers: int
+
+
+@router.get("/{stock_id}/also-sourced", response_model=List[AlsoSourcedOut])
+async def stock_also_sourced(
+    stock_id: UUID,
+    limit: int = Query(6, ge=1, le=20),
+    vendor: Vendor = Depends(get_current_vendor),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lines the same buyers sourced — the shared buyer set, honestly counted.
+
+    Built from received movements only; the buyer's shelf is the only state
+    that scores, so nothing here is inferred from a click or a view."""
+    if not await db.get(StockItem, stock_id):
+        raise HTTPException(404, "Stock item not found")
+    rows = await stock_engine.find_also_sourced(db, stock_id, for_vendor=vendor, limit=limit)
+    out: list[AlsoSourcedOut] = []
+    for item, owner, shared_buyers in rows:
+        try:
+            out.append(AlsoSourcedOut(item=stock_out(item, owner), shared_buyers=shared_buyers))
+        except Exception:  # the stock_out_many rule: a missing card, not a broken list
+            log.warning("also-sourced: could not describe stock item %s", item.id)
+    return out
+
+
 @router.get("/{stock_id}/alternatives", response_model=List[StockItemOut])
 async def stock_alternatives(
     stock_id: UUID,

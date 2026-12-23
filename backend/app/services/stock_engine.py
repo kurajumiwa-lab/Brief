@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -559,6 +559,44 @@ async def _settle_receipt(db: AsyncSession, movement: StockMovement, item: Stock
 
 
 # --- comparison ---------------------------------------------------------------------
+
+async def find_also_sourced(db: AsyncSession, stock_item_id: UUID, for_vendor: Optional[Vendor] = None,
+                            limit: int = 6) -> list:
+    """Lines the same buyers actually sourced — a shared buyer set, not a guess.
+
+    Only `received` movements count: the model's own rule is that the buyer's
+    shelf is the only state that scores, so a pending, cancelled or shipped
+    source is not evidence of anything. Each returned row carries how many of
+    this line's buyers also sourced it, most shared first. The viewer's own
+    shelf is left out (you can't source from yourself). Returns
+    (StockItem, Vendor, shared_buyers) rows."""
+    item = await db.get(StockItem, stock_item_id)
+    if not item:
+        return []
+    buyers = (
+        select(StockMovement.to_vendor_id)
+        .where(StockMovement.stock_item_id == stock_item_id)
+        .where(StockMovement.status == MovementStatus.RECEIVED.value)
+        .distinct()
+    )
+    shared = func.count(func.distinct(StockMovement.to_vendor_id))
+    query = (
+        select(StockItem, Vendor, shared.label("shared_buyers"))
+        .join(Vendor, StockItem.vendor_id == Vendor.id)
+        .join(StockMovement, StockMovement.stock_item_id == StockItem.id)
+        .where(StockMovement.to_vendor_id.in_(buyers))
+        .where(StockMovement.status == MovementStatus.RECEIVED.value)
+        .where(StockItem.id != stock_item_id)
+        .where(StockItem.visible_to_network.is_(True))
+        .where(StockItem.quantity_available > 0)
+        .group_by(StockItem.id, Vendor.id)
+        .order_by(shared.desc(), StockItem.created_at.desc())
+        .limit(limit)
+    )
+    if for_vendor is not None:
+        query = query.where(StockItem.vendor_id != for_vendor.id)
+    return [(row[0], row[1], int(row[2])) for row in (await db.execute(query)).all()]
+
 
 async def find_alternatives(db: AsyncSession, stock_item_id: UUID, for_vendor: Optional[Vendor] = None,
                             limit: int = 10) -> list:
