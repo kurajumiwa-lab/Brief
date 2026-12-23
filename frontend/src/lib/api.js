@@ -159,6 +159,10 @@ export const vendorAPI = {
   network: (params) => api.get("/vendors/network", { params: noEmpty(params) }),
   byHandle: (handle) => api.get(`/vendors/${handle}`),
   publicPortfolio: (handle) => api.get(`/profiles/${encodeURIComponent(handle)}`),
+  // The onboarding edge, counted (docs/onboarding-edge.md). Public: four real
+  // counts of things a business can join for free right now. Callers render a
+  // count only when it is above zero — no empty counters.
+  networkPulse: () => api.get("/profiles/network-pulse"),
   connect: (id) => api.post(`/vendors/connect/${id}`),
   disconnect: (id) => api.delete(`/vendors/connect/${id}`),
   connections: () => api.get("/vendors/connections"),

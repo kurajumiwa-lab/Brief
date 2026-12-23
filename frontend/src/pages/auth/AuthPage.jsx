@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, AtSign, Home, Lock, Mail, Phone, Receipt, Shield, UserRound,
 } from "lucide-react";
@@ -256,6 +256,16 @@ export default function AuthPage() {
                 ? "Use your email or @handle."
                 : "One account, open to everyone. No category to pick and no shop to open."}
             </p>
+            {/* The onboarding edge (docs/onboarding-edge.md): the door says
+                what is free before it asks for anything. */}
+            {mode === "register" && (
+              <p className="-mt-4 mb-6 text-2xs leading-5 text-ink-3" data-testid="register-free-line">
+                A business page, a shelf, an expo stand, your records and your reach — free.{" "}
+                <Link to="/for-business" className="font-semibold text-brand-700 dark:text-brand-400 hover:underline underline-offset-2">
+                  See what is free and why
+                </Link>
+              </p>
+            )}
 
             <form onSubmit={submit} className="space-y-4">
               {mode === "login" ? (

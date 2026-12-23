@@ -1,7 +1,9 @@
 """Minimal, public portfolio projection: never return account or private contact fields."""
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.vendor import Vendor, VendorProfile
@@ -9,6 +11,58 @@ from app.services.gallery_showcase import public_gallery_items, tag_counts
 from app.services.work_showcase import public_work_items
 
 router = APIRouter()
+
+
+@router.get('/network-pulse')
+async def network_pulse(db: AsyncSession = Depends(get_db)):
+    """The onboarding edge, counted (docs/onboarding-edge.md).
+
+    Public market information — counts only, never names, never a zero dressed
+    as a number the page will hide anyway. Each figure is a thing a business
+    can join for free right now: a visible shelf, a run taking orders, a free
+    expo stand ahead, a story published. Declared BEFORE `/{handle}` so a
+    business handle can never shadow this path.
+    """
+    from app.models.events import Event
+    from app.models.stock import StockItem
+    from app.modules.editions.models import Edition
+    from app.modules.runs.models import MarketRun
+
+    now = datetime.utcnow()
+
+    businesses = (await db.execute(
+        select(func.count(func.distinct(StockItem.vendor_id))).where(
+            StockItem.visible_to_network.is_(True),
+            StockItem.archived_at.is_(None),
+        )
+    )).scalar() or 0
+
+    runs_taking_orders = (await db.execute(
+        select(func.count(MarketRun.id)).where(
+            MarketRun.status == "open",
+            MarketRun.order_deadline > now,
+        )
+    )).scalar() or 0
+
+    free_expos_ahead = (await db.execute(
+        select(func.count(Event.id)).where(
+            Event.status.in_(("upcoming", "active")),
+            Event.start_date >= now,
+            func.coalesce(Event.entry_fee, 0) == 0,
+        )
+    )).scalar() or 0
+
+    stories_published = (await db.execute(
+        select(func.count(Edition.id)).where(Edition.status == "published")
+    )).scalar() or 0
+
+    return {
+        "businesses_with_visible_shelf": int(businesses),
+        "runs_taking_orders": int(runs_taking_orders),
+        "free_expos_ahead": int(free_expos_ahead),
+        "stories_published": int(stories_published),
+        "as_of": now.isoformat(),
+    }
 
 
 @router.get('/{handle}')
