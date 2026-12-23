@@ -36,6 +36,7 @@ const apiMocks = vi.hoisted(() => ({
   })),
   createRun: vi.fn(), createRunOrder: vi.fn(), confirmRunOrder: vi.fn(),
   allocateRunOrder: vi.fn(), recordRunPayment: vi.fn(), handoverRunOrder: vi.fn(),
+  advanceRunParcel: vi.fn(),
   recordRunPurchase: vi.fn(), recordRunExpense: vi.fn(), setRunStatus: vi.fn(),
   myRunOrders: vi.fn(() => Promise.resolve({ data: [] })),
 }));

@@ -143,7 +143,7 @@ export default function TodayPage() {
   // rounds belong to their own shelf, so they are excluded here rather than
   // appearing twice on one screen.
   const nearby = useMemo(() => {
-    const TRADE = new Set(["listing", "available", "service", "provider", "rental"]);
+    const TRADE = new Set(["listing", "available", "service", "provider", "rental", "run"]);
     const seen = new Set();
     return items
       .filter((item) => TRADE.has(item.kind))

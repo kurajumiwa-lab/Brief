@@ -123,7 +123,7 @@ class RunOrder(Base):
             "delivery_mode IN ('collect_at_hub','collect_at_shop','home_delivery')",
             name="ck_run_order_delivery_mode"),
         CheckConstraint(
-            "status IN ('requested','confirmed','purchased','allocated','ready','collected','delivered','cancelled','refused')",
+            "status IN ('requested','confirmed','purchased','allocated','picked','in_transit','ready','collected','delivered','cancelled','refused')",
             name="ck_run_order_status"),
         CheckConstraint(
             "payment_status IN ('unpaid','deposit_paid','paid','refunded')",
@@ -166,6 +166,8 @@ class RunOrder(Base):
     payment_status = Column(String(24), nullable=False, default="unpaid", server_default="unpaid")
     payment_note = Column(Text, nullable=True)
     confirmed_at = Column(DateTime, nullable=True)
+    picked_at = Column(DateTime, nullable=True)
+    in_transit_at = Column(DateTime, nullable=True)
     collected_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)

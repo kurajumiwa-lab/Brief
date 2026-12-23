@@ -20,8 +20,8 @@ from app.modules.runs import rules
 from app.modules.runs.models import MarketRun, RunExpense, RunOrder, RunPurchase
 from app.services.market_locks import minimum_bid_quantity
 
-ACTIVE_ORDER = ("requested", "confirmed", "purchased", "allocated", "ready", "collected", "delivered")
-CONFIRMED_ORDER = ("confirmed", "purchased", "allocated", "ready", "collected", "delivered")
+ACTIVE_ORDER = ("requested", "confirmed", "purchased", "allocated", "picked", "in_transit", "ready", "collected", "delivered")
+CONFIRMED_ORDER = ("confirmed", "purchased", "allocated", "picked", "in_transit", "ready", "collected", "delivered")
 
 
 def _kes(value) -> int:
@@ -80,6 +80,8 @@ def order_out(order: RunOrder, vendor: Optional[Vendor] = None,
         ),
         **amounts,
         "confirmed_at": order.confirmed_at.isoformat() if order.confirmed_at else None,
+        "picked_at": order.picked_at.isoformat() if order.picked_at else None,
+        "in_transit_at": order.in_transit_at.isoformat() if order.in_transit_at else None,
         "collected_at": order.collected_at.isoformat() if order.collected_at else None,
         "created_at": order.created_at.isoformat() if order.created_at else None,
     }
@@ -355,12 +357,41 @@ async def mark_handover(db: AsyncSession, run: MarketRun, order: RunOrder, vendo
     clean = (outcome or "").strip().lower()
     if clean not in ("collected", "delivered", "refused"):
         raise rules.RunRuleError("outcome must be collected, delivered or refused", status=400)
-    if order.status not in ("allocated", "ready", "purchased", "confirmed"):
+    if order.status not in ("allocated", "picked", "in_transit", "ready", "purchased", "confirmed"):
         raise rules.RunRuleError(f"Order is {order.status} and cannot be handed over", status=400)
     order.status = clean
     if clean in ("collected", "delivered"):
         order.collected_at = datetime.utcnow()
     order.updated_at = datetime.utcnow()
+    await db.commit()
+    owner = await db.get(Vendor, order.vendor_id)
+    return order_out(order, owner)
+
+
+async def advance_parcel(db: AsyncSession, run: MarketRun, order: RunOrder, vendor: Vendor,
+                           *, state: str) -> dict:
+    """Move a run order along the carrying leg: picked, then in transit.
+
+    The run's buyer/organiser (or market ops) records the step — the same
+    people who confirm, allocate and hand over. The transition is explicit:
+    goods are picked from an allocation, and travel only once picked. Nothing
+    here infers movement from silence; a state is a record of something a
+    person actually did."""
+    require_manager(run, vendor)
+    clean = (state or "").strip().lower()
+    if clean not in rules.PARCEL_STATES:
+        raise rules.RunRuleError("state must be picked or in_transit", status=400)
+    if order.status not in rules.PARCEL_ENTRY[clean]:
+        raise rules.RunRuleError(
+            f"Order is {order.status}; it can only become {clean} from "
+            f"{', '.join(rules.PARCEL_ENTRY[clean])}", status=400)
+    now = datetime.utcnow()
+    order.status = clean
+    if clean == "picked":
+        order.picked_at = now
+    else:
+        order.in_transit_at = now
+    order.updated_at = now
     await db.commit()
     owner = await db.get(Vendor, order.vendor_id)
     return order_out(order, owner)

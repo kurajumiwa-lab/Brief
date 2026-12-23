@@ -363,6 +363,7 @@ export const locksAPI = {
   allocateRunOrder: (orderId, body) => api.post(`/locks/runs/orders/${orderId}/allocate`, body),
   recordRunPayment: (orderId, body) => api.post(`/locks/runs/orders/${orderId}/payments`, body),
   handoverRunOrder: (orderId, outcome) => api.post(`/locks/runs/orders/${orderId}/handover`, { outcome }),
+  advanceRunParcel: (orderId, state) => api.post(`/locks/runs/orders/${orderId}/parcel-state`, { state }),
   recordRunPurchase: (runId, body) => api.post(`/locks/runs/${runId}/purchases`, body),
   recordRunExpense: (runId, body) => api.post(`/locks/runs/${runId}/expenses`, body),
   myRunOrders: () => api.get("/locks/runs/orders/mine"),

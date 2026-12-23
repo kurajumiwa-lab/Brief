@@ -9,6 +9,7 @@ the record and maps it onto ONE normalised shape.
     stock_items       → kind "listing"
     tool_listings     → kind "service" / "rental"
     business_requests → kind "opportunity"      (+ open hustle call-ups)
+    market_runs       → kind "run"               (taking orders, before the trip)
     vendor_groups     → kind "community"
     vendor_lists      → kind "collection"
     vendors           → kind "person"
@@ -42,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services import location_privacy
 from app.services.discovery_visibility import active_window, discoverable, scheduled_event_window
 from app.models.events import Event
+from app.modules.runs.models import MarketRun
 from app.models.groups import VendorGroup
 from app.models.hustle import HustleJobCall
 from app.models.stock import StockItem
@@ -258,6 +260,47 @@ async def _posts(db, viewer, pair, limit, now):
                   "owner_id": str(row.author_vendor_id)},
         ))
     return out
+
+
+def _run_item(run, org) -> dict:
+    """A run through the feed contract — the "taking orders" moment
+    (docs/market-read-sharkninja.md, roadmap 2: "a traveller accepts orders
+    before the trip"). Market information, like the corridor ranges: the card
+    never carries who ordered."""
+    deadline = run.order_deadline
+    return _item(
+        id=str(run.id), kind="run", to="/locks",
+        title=run.title,
+        summary=f"{run.market_name} · {run.market_city} · buying on {run.run_date}",
+        category=run.run_kind,
+        location=run.market_city,
+        created_at=run.created_at,
+        starts_at=datetime.combine(run.run_date, datetime.min.time()) if run.run_date else None,
+        expires_at=deadline,
+        status=run.status,
+        owner=_owner(org) if org is not None else None,
+        meta={"market_name": run.market_name, "market_city": run.market_city,
+              "run_date": run.run_date.isoformat() if run.run_date else None,
+              "order_deadline": deadline.isoformat() if deadline else None,
+              "taking_orders": True},
+    )
+
+
+async def _runs(db, viewer, pair, limit, now):
+    """Open runs whose order deadline has not passed — literally taking
+    orders before the trip. The deadline is the card's expiry, so a run whose
+    orders have closed falls out of the feed by itself."""
+    q = (
+        select(MarketRun, Vendor)
+        .outerjoin(Vendor, Vendor.id == MarketRun.created_by_vendor_id)
+        .where(MarketRun.status == "open", MarketRun.order_deadline > now,
+               or_(Vendor.id.is_(None), Vendor.fraud_suspended_at.is_(None)))
+        .order_by(MarketRun.created_at.desc())
+        .limit(limit)
+    )
+    q = _page_query(q, MarketRun.created_at, MarketRun.id, pair, limit, MarketRun.order_deadline)
+    rows = (await db.execute(q)).all()
+    return [_run_item(run, org) for run, org in rows]
 
 
 def _event_item(ev, org) -> dict:
@@ -712,6 +755,7 @@ SOURCES = {
     "community": _communities,
     "collection": _collections,
     "person": _people,
+    "run": _runs,
 }
 
 # Which source keys a requested `kind` needs. `service` and `rental` share the
@@ -729,10 +773,11 @@ KIND_TO_SOURCE = {
     "community": ["community"],
     "collection": ["collection"],
     "person": ["person"],
+    "run": ["run"],
 }
 
 DEFAULT_KINDS = ("available", "wanted", "scheduled", "post", "event",
-                 "opportunity", "community", "listing", "service", "rental", "collection")
+                 "opportunity", "community", "listing", "service", "rental", "collection", "run")
 
 
 # ── assembly ──────────────────────────────────────────────────────────────────
@@ -807,7 +852,7 @@ async def collect(db, viewer, *, kinds, pair, limit, now) -> list:
                          "service": ToolListing.__tablename__, "rental": ToolListing.__tablename__,
                          "opportunity": BusinessRequest.__tablename__, "callup": HustleJobCall.__tablename__,
                          "community": VendorGroup.__tablename__, "collection": VendorList.__tablename__,
-                         "person": Vendor.__tablename__}
+                         "person": Vendor.__tablename__, "run": MarketRun.__tablename__}
         for item in rows or []:
             item["__source"] = source_tables[src]
             # `service`/`rental` come from one query; keep only what was asked

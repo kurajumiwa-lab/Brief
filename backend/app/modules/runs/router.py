@@ -260,6 +260,25 @@ async def record_payment(order_id: UUID, body: PaymentIn,
         raise _err(exc)
 
 
+class ParcelStateIn(BaseModel):
+    state: str
+
+
+@router.post("/runs/orders/{order_id}/parcel-state")
+async def advance_parcel_state(order_id: UUID, body: ParcelStateIn,
+                               vendor: Vendor = Depends(get_current_vendor),
+                               db: AsyncSession = Depends(get_db)):
+    """The carrying leg of a run order: picked, then in transit
+    (docs/market-read-sharkninja.md, roadmap 3). The handover endpoint closes
+    the leg — collected or delivered — exactly as before."""
+    try:
+        order = await _order(db, order_id)
+        run = await service.get_run(db, order.run_id)
+        return await service.advance_parcel(db, run, order, vendor, state=body.state)
+    except rules.RunRuleError as exc:
+        raise _err(exc)
+
+
 @router.post("/runs/orders/{order_id}/handover")
 async def mark_handover(order_id: UUID, body: HandoverIn,
                         vendor: Vendor = Depends(get_current_vendor),
