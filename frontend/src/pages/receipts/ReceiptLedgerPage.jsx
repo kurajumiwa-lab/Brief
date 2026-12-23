@@ -10,10 +10,12 @@ import { regionFromPlace } from "@/config/regions";
 /**
  * `/receipts` — the ledger behind the home-feed scanner.
  *
- * Local-first: the rows live on this device until the server has a receipts
- * endpoint. That is a deliberate MVP boundary, not a claim of sync. The store
- * is the same one the home card and the scanner write to, so a scan appears in
- * all three places immediately.
+ * Local-first with server sync: the rows live on this device first, then
+ * push to the server's receipts ledger — pending rows submit, the server
+ * prices them, and the hydrate replaces provisional points with the
+ * authoritative ones (see useReceiptSync). The store is the same one the home
+ * card and the scanner write to, so a scan appears in all three places
+ * immediately, connected or not.
  */
 export default function ReceiptLedgerPage() {
   const receipts = useReceiptStore((s) => s.receipts);
