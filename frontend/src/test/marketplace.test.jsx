@@ -108,6 +108,7 @@ vi.mock("@/lib/api", () => {
     },
     corridorAPI: {
       priceHint: vi.fn(() => ok({ available: false })),
+      nextRun: vi.fn(() => ok({ available: false })),
     },
     chatAPI: { rooms: vi.fn(() => ok([])) },
   };

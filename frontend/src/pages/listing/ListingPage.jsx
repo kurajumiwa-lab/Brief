@@ -17,6 +17,7 @@ import { toast } from "@/components/ui/Toast";
 import ListingTerms from "@/components/listings/ListingTerms";
 import PriceContext from "@/components/listings/PriceContext";
 import CorridorPriceGap from "@/components/listings/CorridorPriceGap";
+import CorridorArrival from "@/components/listings/CorridorArrival";
 import QualityBadge from "@/components/stock/QualityBadge";
 import ProductGallery from "@/components/stock/ProductGallery";
 import StockCard from "@/components/stock/StockCard";
@@ -384,6 +385,10 @@ export default function ListingPage() {
               {/* Where this price sits — real listings only (docs/market-read-sharkninja.md P1). */}
               <PriceContext item={item} alternatives={alternatives} />
               <CorridorPriceGap className="mt-3" item={item} sellerPlace={vendor?.physical_location} />
+              {/* When the goods can travel to you — the run IS the logistics
+                  (docs/market-read-sharkninja.md, roadmap 1). Silent when no
+                  run is taking orders for the buyer's corridor. */}
+              <CorridorArrival className="mt-3" />
             </div>
 
             {own ? (

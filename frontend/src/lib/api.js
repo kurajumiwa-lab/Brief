@@ -1452,6 +1452,10 @@ export const corridorAPI = {
     api.get(`/corridors/${regionSlug}/price-hint`, {
       params: { category, ...(town ? { town } : {}) },
     }),
+  // The corridor delivery ETA: the next run taking orders that serves this
+  // corridor ("arrives via the Friday run"). Allowed to answer
+  // `{ available: false }`; callers stay silent rather than promise a date.
+  nextRun: (regionSlug) => api.get(`/corridors/${regionSlug}/next-run`),
 };
 
 
