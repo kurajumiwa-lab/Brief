@@ -1,5 +1,6 @@
 from app.models.vendor import Vendor, VendorProfile, VendorRole, vendor_connections
 from app.models.business_page import BusinessPage, BusinessPageOffering
+from app.models.business_presence import BusinessPresence, PresenceDispute
 from app.models.stock import (
     StockItem, StockMovement, StockSource, MovementStatus, QualityStatus, QualityVerificationStatus,
     PriceNegotiation, StockReservation,

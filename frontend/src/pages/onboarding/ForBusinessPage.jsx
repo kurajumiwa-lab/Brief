@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BadgeCheck, BookOpen, CalendarDays, Share2, Store, Truck, Wallet,
+  ArrowRight, BadgeCheck, BookOpen, CalendarDays, Share2, Store, Truck, UserPlus, Wallet,
 } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import Button from "@/components/ui/Button";
@@ -66,6 +66,7 @@ export default function ForBusinessPage() {
     pulse?.runs_taking_orders > 0 && `${pulse.runs_taking_orders} ${pulse.runs_taking_orders === 1 ? "run" : "runs"} taking orders right now`,
     pulse?.free_expos_ahead > 0 && `${pulse.free_expos_ahead} free expo ${pulse.free_expos_ahead === 1 ? "stand" : "stands"} ahead`,
     pulse?.stories_published > 0 && `${pulse.stories_published} ${pulse.stories_published === 1 ? "story" : "stories"} published by the network`,
+    pulse?.presences_claimed > 0 && `${pulse.presences_claimed} ${pulse.presences_claimed === 1 ? "business has" : "businesses have"} claimed their page through the network's own people`,
   ].filter(Boolean);
 
   return (
@@ -121,6 +122,21 @@ export default function ForBusinessPage() {
             </ul>
           </div>
         )}
+
+        {/* THE ASSISTED DOOR (2026-12-24, docs/assisted-onboarding.md): a trader
+            should not need digital expertise to become digitally visible. Five
+            facts — yours or a neighbour's — and the business has a page today. */}
+        <div className="mt-6 rounded-2xl border border-brand-200 bg-surface-1 p-4 dark:border-brand-500/30" data-testid="for-business-assisted">
+          <p className="text-sm font-bold text-ink-1">No smartphone habits? No time? Someone can start it for you.</p>
+          <p className="mt-1 text-xs leading-5 text-ink-3">
+            Any trader — or a patron, an organiser, a field representative helping them —
+            can add a business with five plain facts. It gets a shareable page immediately,
+            and the owner claims it when they are ready. Tomorrow's work is never required today.
+          </p>
+          <Link to="/add-business" className="mt-3 inline-flex">
+            <Button icon={UserPlus}>Add or claim a business — free</Button>
+          </Link>
+        </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link to="/auth?mode=register">

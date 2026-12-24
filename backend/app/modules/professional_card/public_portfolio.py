@@ -23,6 +23,7 @@ async def network_pulse(db: AsyncSession = Depends(get_db)):
     expo stand ahead, a story published. Declared BEFORE `/{handle}` so a
     business handle can never shadow this path.
     """
+    from app.models.business_presence import BusinessPresence
     from app.models.events import Event
     from app.models.stock import StockItem
     from app.modules.editions.models import Edition
@@ -56,11 +57,24 @@ async def network_pulse(db: AsyncSession = Depends(get_db)):
         select(func.count(Edition.id)).where(Edition.status == "published")
     )).scalar() or 0
 
+    # Assisted onboarding, counted as PARTICIPATION (docs/assisted-onboarding.md):
+    # claimed presences are businesses that showed up and took their place;
+    # waiting presences are businesses the network has already vouched for
+    # enough to write down. Registrations alone are never counted here.
+    presences_claimed = (await db.execute(
+        select(func.count(BusinessPresence.id)).where(BusinessPresence.status == "claimed")
+    )).scalar() or 0
+    presences_waiting = (await db.execute(
+        select(func.count(BusinessPresence.id)).where(BusinessPresence.status == "submitted")
+    )).scalar() or 0
+
     return {
         "businesses_with_visible_shelf": int(businesses),
         "runs_taking_orders": int(runs_taking_orders),
         "free_expos_ahead": int(free_expos_ahead),
         "stories_published": int(stories_published),
+        "presences_claimed": int(presences_claimed),
+        "presences_waiting": int(presences_waiting),
         "as_of": now.isoformat(),
     }
 

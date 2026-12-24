@@ -96,6 +96,8 @@ const DiscoverFavoritesPage = lazy(() => import("@/pages/discover/DiscoverFavori
 const ReceiptLedgerPage = lazy(() => import("@/pages/receipts/ReceiptLedgerPage"));
 const ReferralsPage = lazy(() => import("@/pages/referrals/ReferralsPage"));
 const ForBusinessPage = lazy(() => import("@/pages/onboarding/ForBusinessPage"));
+const AddBusinessPage = lazy(() => import("@/pages/onboarding/AddBusinessPage"));
+const ClaimBusinessPage = lazy(() => import("@/pages/onboarding/ClaimBusinessPage"));
 const ReferralLandingPage = lazy(() => import("@/pages/referrals/ReferralLandingPage"));
 const AffiliatesPage = lazy(() => import("@/pages/referrals/AffiliatesPage"));
 const AffiliateLandingPage = lazy(() => import("@/pages/referrals/AffiliateLandingPage"));
@@ -397,6 +399,8 @@ function AppRoutes() {
           account, because the businesses it invites have none yet — and the
           link travels through WhatsApp. */}
       <Route path="/for-business" element={<ForBusinessPage />} />
+      <Route path="/add-business" element={<AddBusinessPage />} />
+      <Route path="/claim/:token" element={<ClaimBusinessPage />} />
       {/* A referral link is shared in WhatsApp and must open before sign-up.
           The page stores the code, then sends the visitor through auth with
           `state.from` pointing back at the claim. */}

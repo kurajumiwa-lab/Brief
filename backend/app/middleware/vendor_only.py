@@ -113,9 +113,29 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         # submissions are POSTs and stay behind auth at the route.
                         "/api/digest/today", "/api/digest/items",
                         # The body's vitals: a network summary, no personal data.
-                        "/api/body/pulse")
+                        "/api/body/pulse",
+                        # Assisted onboarding: a pending presence, its journey and a
+                        # claim preview are public reads — a trader must be able to
+                        # see their own shop's page before owning an account.
+                        "/api/onboarding/")
 
 OFFICE_OPEN_POST = ("/api/office/links/accept",)
+
+
+def onboarding_front_door(request: Request) -> bool:
+    """The assisted-onboarding POSTs a stranger must be able to make.
+
+    Adding a business, sending its photograph, and reporting a wrongful
+    claim are exactly the acts the philosophy says cannot require an
+    account. Claiming itself is NOT here: ownership must attach to a real
+    account, so that POST still demands the bearer token.
+    """
+    if request.method != "POST":
+        return False
+    path = request.url.path
+    return (path == "/api/onboarding/presences"
+            or path == "/api/onboarding/photo"
+            or (path.startswith("/api/onboarding/presences/") and path.endswith("/dispute")))
 
 
 def editions_counter(request: Request) -> bool:
@@ -153,6 +173,7 @@ class VendorOnlyMiddleware(BaseHTTPMiddleware):
         if path.startswith("/api/") and not path.startswith(OPEN_PREFIXES) and not public_read \
                 and not office_link and not editions_counter(request) \
                 and not status_counter(request) \
+                and not onboarding_front_door(request) \
                 and request.method != "OPTIONS":
             auth = request.headers.get("authorization", "")
             # WebSocket upgrades authenticate with ?token= inside the handler.

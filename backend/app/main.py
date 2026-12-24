@@ -344,6 +344,8 @@ app.include_router(ratings_routes.router, prefix="/api/post-trade-ratings", tags
 app.include_router(professional_card_routes.router, prefix="/api/professional", tags=["Professional profile card"])
 from app.modules.business_pages.router import router as business_pages_router  # noqa: E402
 app.include_router(business_pages_router, prefix="/api/business-pages", tags=["Business pages"])
+from app.modules.onboarding.router import router as assisted_onboarding_router  # noqa: E402
+app.include_router(assisted_onboarding_router, prefix="/api/onboarding", tags=["Assisted onboarding"])
 app.include_router(receipt_routes.router, prefix="/api/receipts", tags=["Receipt rewards"])
 app.include_router(integrations_routes.router, prefix="/api/integrations", tags=["Ecosystem integrations"])
 app.include_router(integrations_routes.ops_router, prefix="/api/ops/integrations", tags=["Ecosystem integrations (operators)"])

@@ -549,6 +549,24 @@ export const newsAPI = {
 };
 
 // ── Onboarding — your shop page + your market radar ────────────────────────
+// Assisted onboarding (docs/assisted-onboarding.md): a business presence
+// before an account — submit (public), preview/claim (token), journey,
+// dispute, and the helper's own record. The trader never needs an account
+// to be made visible; claiming is the moment ownership attaches.
+export const presenceAPI = {
+  submit: (body) => api.post("/onboarding/presences", body),
+  uploadPhoto: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post("/onboarding/photo", form, { headers: { "Content-Type": "multipart/form-data" } });
+  },
+  journey: (handle) => api.get(`/onboarding/presences/${encodeURIComponent(handle)}/journey`),
+  previewClaim: (token) => api.get(`/onboarding/claim/${encodeURIComponent(token)}`),
+  claim: (token) => api.post(`/onboarding/claim/${encodeURIComponent(token)}`),
+  dispute: (handle, body) => api.post(`/onboarding/presences/${encodeURIComponent(handle)}/dispute`, body),
+  assistedMine: () => api.get("/onboarding/assisted/mine"),
+};
+
 export const onboardingAPI = {
   get: () => api.get("/onboarding"),
   getActivities: () => api.get("/onboarding/activities"),

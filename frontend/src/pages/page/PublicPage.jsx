@@ -14,7 +14,7 @@ import Media from "@/components/ui/Media";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { toast } from "@/components/ui/Toast";
 import SocialTrustCard from "@/components/social/SocialTrustCard";
-import { professionalAPI, socialTrustAPI, apiError } from "@/lib/api";
+import { professionalAPI, socialTrustAPI, presenceAPI, apiError } from "@/lib/api";
 import { formatWindow } from "@/lib/businessHours";
 import { num } from "@/lib/formatters";
 import { categoryIcon } from "@/config/businessCategories";
@@ -89,7 +89,119 @@ export default function PublicPage() {
   }
   if (!card) return <PageSpinner />;
 
+  // A PENDING PRESENCE (assisted onboarding, docs/assisted-onboarding.md):
+  // this exact URL was shared while the business had no account yet. It says
+  // what it honestly is, offers the claim, and carries the report door.
+  if (typeof card.pending === "boolean" && card.journey) {
+    return <PendingPresenceView card={card} />;
+  }
+
   return <PageView card={card} trustCard={trustCard} />;
+}
+
+export function PendingPresenceView({ card }) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const [report, setReport] = useState({ reporter_name: "", reporter_contact: "", reason: "" });
+  const [reported, setReported] = useState(false);
+  const [reportError, setReportError] = useState(null);
+  const [sending, setSending] = useState(false);
+
+  async function sendReport(e) {
+    e.preventDefault();
+    setSending(true);
+    setReportError(null);
+    try {
+      await presenceAPI.dispute(card.handle, report);
+      setReported(true);
+    } catch (err) {
+      setReportError(apiError(err, "The report could not be sent just now."));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Shell>
+      <div data-testid="pending-presence">
+        {card.cover_url && (
+          <Media src={card.cover_url} alt={card.name} className="mb-4 h-40 w-full rounded-xl object-cover" />
+        )}
+        <p className="text-2xs font-bold uppercase tracking-wide text-ink-4">
+          {card.pending ? "A pending business page" : "A claimed business"}
+        </p>
+        <h1 className="mt-1 text-xl font-bold text-ink-1">{card.name}</h1>
+        {(card.area || card.category) && (
+          <p className="mt-1 text-xs text-ink-3">{[card.category, card.area].filter(Boolean).join(" · ")}</p>
+        )}
+        {card.description && <p className="mt-2 text-sm leading-6 text-ink-2">{card.description}</p>}
+
+        {card.disputed && (
+          <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300" data-testid="presence-disputed">
+            Ownership of this business is being reviewed. Claiming is paused while a person
+            looks at it — nothing has been deleted.
+          </p>
+        )}
+
+        {!card.disputed && card.claim_available && (
+          <div className="mt-4 rounded-xl bg-brand-700 px-4 py-4 text-white" data-testid="presence-claim-hint">
+            <p className="text-sm font-bold">Is this your business?</p>
+            <p className="mt-1 text-xs leading-5 text-white/90">
+              Someone who knows this shop added it so it could be found. The claim link is
+              with them — ask for it, open it, sign in, and this same link becomes your
+              real page, free. If you cannot reach them, use &ldquo;This is my
+              business&rdquo; below and a person will help you claim it.
+            </p>
+          </div>
+        )}
+
+        {/* The journey, as the facts it is — public, honest, timestamps only. */}
+        <ol className="mt-5 space-y-1.5" data-testid="presence-journey">
+          {card.journey.steps.map((step) => (
+            <li key={step.key} className="flex items-center gap-2 text-xs">
+              <span className={step.at
+                ? "flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
+                : "flex h-5 w-5 items-center justify-center rounded-full border border-edge-2 text-ink-4"}>
+                {step.at ? "✓" : "·"}
+              </span>
+              <span className={step.at ? "font-semibold text-ink-1" : "text-ink-3"}>{step.label}</span>
+            </li>
+          ))}
+        </ol>
+
+        {/* The report door: "this is my business" — recorded, never swallowed. */}
+        <div className="mt-6 border-t border-edge-1 pt-4">
+          {reported ? (
+            <p className="text-xs font-semibold text-ink-2" data-testid="report-recorded">
+              Your report is recorded. This page now says ownership is under review.
+            </p>
+          ) : reportOpen ? (
+            <form onSubmit={sendReport} className="space-y-2" data-testid="dispute-form">
+              <p className="text-xs font-bold text-ink-1">This is my business</p>
+              <input required minLength={2} placeholder="Your name" value={report.reporter_name}
+                onChange={(e) => setReport((r) => ({ ...r, reporter_name: e.target.value }))}
+                className="w-full rounded-lg border border-edge-1 bg-surface-1 px-3 py-2 text-xs" />
+              <input required minLength={4} placeholder="How to reach you (phone)" value={report.reporter_contact}
+                onChange={(e) => setReport((r) => ({ ...r, reporter_contact: e.target.value }))}
+                className="w-full rounded-lg border border-edge-1 bg-surface-1 px-3 py-2 text-xs" />
+              <textarea required minLength={4} rows={2} placeholder="What should we know?" value={report.reason}
+                onChange={(e) => setReport((r) => ({ ...r, reason: e.target.value }))}
+                className="w-full rounded-lg border border-edge-1 bg-surface-1 px-3 py-2 text-xs" />
+              {reportError && <p className="text-2xs font-semibold text-red-600" role="alert">{reportError}</p>}
+              <button type="submit" disabled={sending}
+                className="rounded-lg bg-surface-2 px-3 py-2 text-xs font-bold text-ink-2">
+                {sending ? "Sending…" : "Send the report"}
+              </button>
+            </form>
+          ) : (
+            <button type="button" onClick={() => setReportOpen(true)}
+              className="text-2xs font-bold text-ink-4 underline underline-offset-2" data-testid="report-door">
+              This is my business — report this page
+            </button>
+          )}
+        </div>
+      </div>
+    </Shell>
+  );
 }
 
 export function PageView({ card, trustCard = null, preview = false, onBack }) {
