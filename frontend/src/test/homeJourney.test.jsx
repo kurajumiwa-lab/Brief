@@ -237,13 +237,14 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     expect(within(you).getByRole("link", { name: /view my activity/i })).toHaveAttribute("href", "/you");
   });
 
-  it("keeps the find-anything sweep to the desktop's one search", () => {
+  it("keeps search off Home entirely — the Explore tab is the one search", () => {
+    // THE DECLUTTER (2026-12-24, the person's own markup): no search field on
+    // Home; the windows keep their own search-in when opened, and the Explore
+    // tab carries the app's search.
     renderHome();
-    // The header keeps the one search; the windows keep their own search-in
-    // when opened. The feed adds none.
-    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
-    const feed = screen.getByTestId("discover-feed");
-    expect(within(feed).queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("quick-search")).not.toBeInTheDocument();
+    expect(screen.getByTestId("discover-feed")).toBeInTheDocument();
   });
 
   it("rarely used places live in drawers and the My Wasta window", () => {

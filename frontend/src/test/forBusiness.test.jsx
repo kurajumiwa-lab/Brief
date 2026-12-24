@@ -7,7 +7,7 @@ const portfolio = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  portfolioAPI: portfolio,
+  vendorAPI: portfolio,
 }));
 
 import ForBusinessPage from "@/pages/onboarding/ForBusinessPage";

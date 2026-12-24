@@ -71,46 +71,52 @@ describe("The desktop opens on discovery", () => {
   it("leads with the greeting and keeps inbox shortcuts in the global header", () => {
     renderHome({ attention: { chats: 1, notifications: 2, waiting: 0 } });
     expect(screen.getByRole("heading", { name: /Amina/ })).toBeInTheDocument();
-    expect(screen.getByTestId("home-hero")).toHaveTextContent(/the power of the right connections/i);
+    // THE DECLUTTER (2026-12-24, the person's own markup): the greeting is
+    // the whole header — no slogan kicker, no date line.
+    expect(screen.getByTestId("home-hero")).not.toHaveTextContent(/the power of the right connections/i);
+    expect(screen.queryByText(/Thursday|December/)).not.toBeInTheDocument();
     // Chats and Notifications are persistent actions in AppHeader. Home must
     // not repeat the same controls or counts inside a second header surface.
     expect(screen.queryByTestId("home-chats")).not.toBeInTheDocument();
     expect(screen.queryByTestId("home-notifications")).not.toBeInTheDocument();
   });
 
-  it("puts one compact location control under the greeting", () => {
+  it("keeps location out of the glass entirely — ambient, not displayed", () => {
+    // THE DECLUTTER (2026-12-24): Tinder-style location — aware in the
+    // background, never a pill the eye must step over. The controls live on
+    // the Regions screen; the store keeps the intelligence in the code.
     renderHome();
-    const indicator = screen.getByTestId("location-indicator");
-    expect(indicator).toBeInTheDocument();
-    expect(screen.getByTestId("location-indicator-toggle")).toHaveAttribute("aria-expanded", "false");
-    // The full controls are one press away, never permanently on screen.
+    expect(screen.queryByTestId("location-indicator")).not.toBeInTheDocument();
     expect(screen.queryByTestId("location-bar")).not.toBeInTheDocument();
   });
 
-  it("says plainly when no area is known, instead of naming one", () => {
+  it("never claims a town in the greeting, known or not", () => {
+    // The greeting names the person, never a place — with a location or
+    // without one, no town appears in the header.
     renderHome();
-    expect(screen.getByTestId("location-indicator-label")).toHaveTextContent(/Location unavailable/i);
-    // The location control may not claim a town the app was never told.
-    expect(screen.getByTestId("location-indicator")).not.toHaveTextContent(/Nyanza|Nairobi|Kisumu/);
+    expect(screen.getByTestId("home-hero")).not.toHaveTextContent(/Nyanza|Nairobi|Kisumu|Location unavailable/);
   });
 
-  it("names the area it was actually given, and no other", () => {
+  it("holds the area it was given in the code, not on the screen", () => {
     useOutsideStore.setState({
       location: { lat: -0.095, lng: 34.77, label: "Kondele, Kisumu", radius_km: 15, source: "manual" },
       loadLocation: vi.fn(),
     });
     renderHome();
-    const label = screen.getByTestId("location-indicator-label");
-    expect(label).toHaveTextContent("Kondele, Kisumu");
-    // A named area is not permission to invent a second one.
-    expect(label).not.toHaveTextContent(/Nairobi/);
+    // The store still knows; the glass stays quiet. Nothing invented, nothing
+    // displayed — discovery below is centred by the point, silently.
+    expect(useOutsideStore.getState().location.label).toBe("Kondele, Kisumu");
+    expect(screen.queryByTestId("location-indicator")).not.toBeInTheDocument();
+    expect(screen.getByTestId("home-hero")).not.toHaveTextContent(/Kondele|Kisumu|Nairobi/);
   });
 
-  it("has ONE search, and it is the app's search", () => {
+  it("has NO search on Home — search lives once, on Explore", () => {
+    // THE DECLUTTER (2026-12-24, the person's own markup): the big search bar
+    // and the duplicated Search shortcut are gone from Home. The Explore tab
+    // is the one search.
     renderHome();
-    const fields = screen.getAllByRole("searchbox");
-    expect(fields).toHaveLength(1);
-    expect(fields[0]).toHaveAttribute("aria-label", "Search everything");
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("quick-search")).not.toBeInTheDocument();
   });
 
   it("opens the marketplace categories through the one Marketplace window", () => {
@@ -189,7 +195,7 @@ describe("The desktop opens on discovery", () => {
 
   it("orders the page: hero, quick access, windows, then the discovery feed", () => {
     renderHome();
-    const hero = screen.getByTestId("location-indicator");
+    const hero = screen.getByTestId("home-hero");
     const quick = screen.getByTestId("quick-access");
     const desktop = screen.getByTestId("wasta-desktop");
     const feed = screen.getByTestId("discover-feed");

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Compass, Heart, MapPin, ShieldCheck, Store, X } from "lucide-react";
+import { Compass, Heart, ShieldCheck, Store, X } from "lucide-react";
 import MarketplaceSearch, { CategoryRow } from "@/components/search/MarketplaceSearch";
-import LocationBar from "@/components/outside/LocationBar";
-import RegionPicker from "@/components/regions/RegionPicker";
 import ResultDeck from "@/components/discover/ResultDeck";
 import ListingCard from "@/components/listings/ListingCard";
 import BusinessDirectory from "@/components/business/BusinessDirectory";
@@ -16,7 +14,7 @@ import {
   DEFAULT_REGION, REGION_BY_SLUG, REGION_SCOPE_RADIUS_KM, regionAnchor, regionFromPlace,
 } from "@/config/regions";
 import { categoryByKey, categoryForKind, kindsForCategory } from "@/config/searchCategories";
-import { locationLabel, useOutsideStore } from "@/stores/outsideStore";
+import { useOutsideStore } from "@/stores/outsideStore";
 import { ownerLevel } from "@/lib/standing";
 import { cn } from "@/lib/utils";
 
@@ -131,9 +129,8 @@ export default function ExplorePage({ demo = null }) {
   const [spottedOpen, setSpottedOpen] = useState(false);
   const [nearby, setNearby] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [scopeOpen, setScopeOpen] = useState(false);
   const [sort, setSort] = useState("popular");
-  const [savedRegion, setSavedRegion] = useState(() => {
+  const [savedRegion] = useState(() => {
     try { return localStorage.getItem(REGION_KEY); } catch { return null; }
   });
 
@@ -197,21 +194,28 @@ export default function ExplorePage({ demo = null }) {
   }, [params, setParams]);
 
   // ── the region, and the point the feed is centred on ──────────────────────
-  // Precedence: the URL (shareable) → the last region this device chose → the
-  // region the saved location belongs to → the largest corridor we serve. A
-  // market name is never the answer.
+  // THE AMBIENT RULE (2026-12-24 declutter — "Tinder-style location"): the
+  // location selector is gone from the screen, so the location must be right
+  // in the code. A live point — the device's own fix, or an area the person
+  // chose on the Regions screen — outranks a remembered corridor: move to
+  // Kisii and the results follow, without touching anything. A remembered
+  // region only holds while the device has nothing to say, and a region in
+  // the URL (a deliberate, shareable act now) always wins. No point and no
+  // memory means general results — nothing is ever invented.
+  const hasOwnPoint = location?.lat != null && location?.lng != null && location?.source !== "unset";
   const region = useMemo(() => {
-    const slug = params.get("region") || savedRegion;
-    return REGION_BY_SLUG[slug] || demo?.region || regionFromPlace(location?.label) || DEFAULT_REGION;
-  }, [params, savedRegion, demo?.region, location?.label]);
+    const urlSlug = params.get("region");
+    if (urlSlug && REGION_BY_SLUG[urlSlug]) return REGION_BY_SLUG[urlSlug];
+    if (demo?.region) return demo.region;
+    if (hasOwnPoint) return regionFromPlace(location?.label) || REGION_BY_SLUG[savedRegion] || DEFAULT_REGION;
+    return REGION_BY_SLUG[savedRegion] || regionFromPlace(location?.label) || DEFAULT_REGION;
+  }, [params, savedRegion, demo?.region, hasOwnPoint, location?.label]);
 
-  // A region that was *chosen* — in the URL or remembered on this device —
-  // becomes the point the feed looks from. A region that was merely inferred
-  // from where the person already is does NOT: it would move the search away
-  // from them, which is the opposite of "around you".
+  // Only a region in the URL still centres the feed away from the person —
+  // a remembered corridor no longer can.
   const regionChosen = useMemo(
-    () => Boolean(params.get("region") || savedRegion),
-    [params, savedRegion],
+    () => Boolean(params.get("region")),
+    [params],
   );
   const anchor = useMemo(() => (regionChosen ? regionAnchor(region) : null), [regionChosen, region]);
   const feedScope = useMemo(
@@ -316,20 +320,6 @@ export default function ExplorePage({ demo = null }) {
   }, [isServices, demo, region?.slug, q, providerReload]);
 
   const providerItems = useMemo(() => providers.map(providerToCard), [providers]);
-
-  const chooseRegion = useCallback((next) => {
-    try { localStorage.setItem(REGION_KEY, next.slug); } catch { /* private mode */ }
-    setSavedRegion(next.slug);
-    patchParams({ region: next.slug });
-  }, [patchParams]);
-
-  // "Around me" — the person puts the search back where they are. The region
-  // stops being a scope and the feed returns to their own point.
-  const centreOnMe = useCallback(() => {
-    try { localStorage.removeItem(REGION_KEY); } catch { /* private mode */ }
-    setSavedRegion(null);
-    patchParams({ region: "" });
-  }, [patchParams]);
 
   const radius = Math.round(location?.radius_km ?? 15);
   // Every filter that is actually on, counted in one place. A filter that
@@ -467,12 +457,6 @@ export default function ExplorePage({ demo = null }) {
   // The sentence LEADS WITH THE PLACE, not the radius. "Within 15 km of
   // Kondele" makes a person read a number before a neighbourhood; the radius
   // is still there, in the panel, when they go to change it.
-  const scopeDetail = useMemo(() => {
-    if (anchor) return `Centred on ${anchor.hub}`;
-    if (!location || location.source === "unset") return "No area set — showing everything the network has";
-    return `Near ${locationLabel(location)}`;
-  }, [anchor, location]);
-
   // The filter door: everything that is not the search and not the category.
   const filterControls = (
     <div className="space-y-2.5">
@@ -627,66 +611,12 @@ export default function ExplorePage({ demo = null }) {
           </div>
         </div>
 
-        {/* THE SCOPE, directly under the heading. One knob and one sentence:
-            the knob chooses a corridor, the sentence says what the results are
-            actually looking from and opens the full controls (GPS, typed area,
-            radius). A person whose device refuses a location never has to hunt
-            for the alternative. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <RegionPicker
-            region={region}
-            onSelect={chooseRegion}
-            avoidSelector='[data-testid="discover-toolbar"]'
-          />
-          {anchor && (
-            <button
-              type="button"
-              onClick={centreOnMe}
-              data-testid="regions-scope-toggle"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-edge-2 px-2.5 text-2xs font-bold text-ink-3 transition-colors hover:border-ink-4 hover:text-ink-1"
-            >
-              <X size={10} aria-hidden="true" />
-              Look around me
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setScopeOpen((value) => !value)}
-            aria-expanded={scopeOpen}
-            aria-controls="explore-scope-panel"
-            data-testid="regions-scope-label"
-            title="Change the area the results are looking from"
-            className={cn(
-              "inline-flex max-w-full items-center gap-1 text-left text-2xs transition-colors",
-              scopeOpen ? "text-brand-700 dark:text-brand-300" : "text-ink-4 hover:text-ink-2",
-            )}
-          >
-            <MapPin size={10} aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{scopeDetail}</span>
-            <span className="shrink-0 font-bold underline underline-offset-2">Change</span>
-          </button>
-        </div>
-
-        {scopeOpen && (
-          <div
-            id="explore-scope-panel"
-            data-testid="explore-scope-panel"
-            className="space-y-2 rounded-xl border border-edge-1 bg-surface-1 p-2.5"
-          >
-            <p className="text-2xs text-ink-3">
-              {anchor
-                ? `Results are centred on ${anchor.hub}. Switch to your own point, or type an area below.`
-                : "Results are looking from your own point. Type an area to move them, or use the device location."}
-            </p>
-            <LocationBar showRadius />
-          </div>
-        )}
+        {/* THE SCOPE ROW IS GONE (2026-12-24, the person's own markup): no
+            region pill, no "Near … Change", no second selector. Location is
+            ambient — the device's fix or the area chosen on the Regions
+            screen (the "All regions" door above) — and it works in the code,
+            not on the glass. */}
       </header>
-
-      {/* ── 1b · what the shops are saying today ─────────────────────────
-          First thing on the screen, above the search: a lunch price at 12.30
-          is worth more to a buyer than anything further down the page. */}
-      {!demo && <StatusCarousel scope={statusScope} className="mb-1" />}
 
       {/* ── 2 · the one search, and the one filter door ──────────────────── */}
       <div
@@ -738,6 +668,12 @@ export default function ExplorePage({ demo = null }) {
           </button>
         </div>
       )}
+
+      {/* ── 2c · what the shops are saying today ─────────────────────────────
+          The person's own order (2026-12-24): Explore starts with the title,
+          then immediately the search and the category filters — the status
+          row follows them rather than leading the page. */}
+      {!demo && <StatusCarousel scope={statusScope} className="mb-1" />}
 
       {!demo && !isServices && !isPages && (
         <>

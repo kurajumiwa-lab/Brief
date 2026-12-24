@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import Button from "@/components/ui/Button";
-import { portfolioAPI } from "@/lib/api";
+import { vendorAPI } from "@/lib/api";
 
 /**
  * FOR YOUR BUSINESS — the onboarding edge (docs/onboarding-edge.md).
@@ -51,7 +51,7 @@ export default function ForBusinessPage() {
 
   useEffect(() => {
     let live = true;
-    portfolioAPI?.networkPulse?.()
+    vendorAPI?.networkPulse?.()
       ?.then((res) => { if (live) setPulse(res.data || null); })
       ?.catch(() => { if (live) setPulse(null); });
     return () => { live = false; };

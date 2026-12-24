@@ -78,10 +78,10 @@ export default function DesktopHome({
   page = {},
   institution = null,
 }) {
-  // Typing on Home narrows what is already on the screen — the honest rule
-  // from the old journey: no second feed, just the records loaded above.
-  const [term, setTerm] = useState("");
-  const needle = term.trim().toLowerCase();
+  // The declutter (2026-12-24): the home search field is gone — search
+  // lives once, on Explore — so the local needle is empty and the filter
+  // below is the identity it honestly is.
+  const needle = "";
   const matches = useCallback(
     (item) =>
       !needle
@@ -167,14 +167,12 @@ export default function DesktopHome({
       data-testid="desktop-home"
     >
       {/* ── UPPER · WASTA'S OPERATING SYSTEM ──────────────────────────── */}
-      {/* 01 · greeting, location, the one search */}
+      {/* 01 · the greeting, and nothing overhead (2026-12-24 declutter) */}
       <HomeHero
         name={name}
         firstName={firstName}
         attention={attention || { chats: 0, notifications: unread, waiting: 0 }}
         unread={unread}
-        term={term}
-        onTermChange={setTerm}
         now={now}
       />
 

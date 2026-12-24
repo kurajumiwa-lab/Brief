@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import RegionsView from "@/components/regions/RegionsView";
+import LocationBar from "@/components/outside/LocationBar";
 import { REGIONS, regionFromPlace } from "@/config/regions";
 
 /**
@@ -39,7 +40,25 @@ export default function RegionsIndexPage() {
   }, [search]);
 
   return (
-    <RegionsView
+    <div className="space-y-4">
+      {/* THE DISCREET DOOR FOR MANUAL LOCATION (2026-12-24 declutter): the
+          visible selector is gone from Explore — location is ambient there —
+          but a person must still be able to say where they are. This is that
+          place: "All regions" from Explore, then set your area — GPS, a
+          typed area, or the radius. */}
+      <section
+        data-testid="regions-manual-location"
+        aria-label="Set your area"
+        className="rounded-xl border border-edge-1 bg-surface-1 p-3"
+      >
+        <h2 className="text-2xs font-bold uppercase tracking-[0.14em] text-ink-4">Your area</h2>
+        <p className="mt-1 text-2xs text-ink-3">
+          Wasta follows your location in the background. To set it yourself — or if your
+          device cannot share it — do it here.
+        </p>
+        <LocationBar showRadius className="mt-2" />
+      </section>
+      <RegionsView
       country={country}
       onCountry={(code) => update({ country: code })}
       regions={regions}
@@ -48,6 +67,7 @@ export default function RegionsIndexPage() {
         setSearch(value);
         update({ q: value });
       }}
-    />
+      />
+    </div>
   );
 }

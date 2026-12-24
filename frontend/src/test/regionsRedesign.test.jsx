@@ -221,8 +221,11 @@ describe("3 · a chosen region is a real scope", () => {
       expect(mocks.feed).toHaveBeenCalledWith(expect.objectContaining({
         lat: -0.0917, lng: 34.768, radius_km: 50,
       })));
-    // And the screen says where the results are looking from.
-    expect(await screen.findByTestId("regions-scope-label")).toHaveTextContent(/Centred on Kisumu/i);
+    // THE DECLUTTER (2026-12-24): the scope still works — in the code. No
+    // label sits on the glass saying so.
+    await screen.findByTestId("discover-masthead");
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("region-picker")).not.toBeInTheDocument();
   });
 
   it("leaves an inferred region alone — it must not move the search away from you", async () => {
@@ -232,70 +235,73 @@ describe("3 · a chosen region is a real scope", () => {
     const params = mocks.feed.mock.calls[0][0];
     expect(params.lat).toBeUndefined();
     expect(params.lng).toBeUndefined();
-    // The sentence says the truth about a scope nobody chose.
-    expect(await screen.findByTestId("regions-scope-label")).toHaveTextContent(/Kondele, Kisumu/i);
+    // Nobody chose a scope, so nothing claims one — and the masthead names
+    // no town even though the store holds Kondele, Kisumu (ambient location).
+    const masthead = await screen.findByTestId("discover-masthead");
+    expect(masthead).not.toHaveTextContent(/Kondele|Kisumu/);
   });
 
-  it("puts the search back on you when you ask for your own location", async () => {
-    await renderRegions("/regions?region=nyanza");
-    await waitFor(() =>
-      expect(screen.getByTestId("regions-scope-label")).toHaveTextContent(/Centred on Kisumu/i));
-
-    fireEvent.click(screen.getByTestId("regions-scope-toggle"));
-    // The region stops being a scope: it is no longer in the URL, and the
-    // feed is no longer centred on the hub.
-    await waitFor(() => expect(screen.getByTestId("location")).not.toHaveTextContent("region=nyanza"));
-    await waitFor(() => {
-      const calls = mocks.feed.mock.calls;
-      const last = calls[calls.length - 1][0];
-      expect(last.radius_km).not.toBe(50);
+  it("lets a live device point outrank a remembered region — the Kisii rule", async () => {
+    // THE AMBIENT RULE (2026-12-24, "Tinder-style location"): with the visible
+    // selector gone, the CODE must follow the person. A region remembered on
+    // this device used to centre the feed on its hub forever; now a live
+    // point — the device's own fix — outranks it. Move to Kisii and the
+    // results follow, without touching anything.
+    localStorage.setItem("brief-discovery-region", "coast");
+    const { useOutsideStore } = await import("@/stores/outsideStore");
+    useOutsideStore.setState({
+      location: { lat: -0.68, lng: 34.77, label: "Kisii town", radius_km: 15, source: "gps" },
+      loadLocation: vi.fn(),
     });
+    await renderRegions();
+    await waitFor(() => expect(mocks.feed).toHaveBeenCalled());
+    const last = mocks.feed.mock.calls[mocks.feed.mock.calls.length - 1][0];
+    // The feed is NOT anchored on Mombasa's hub (the remembered coast region)…
+    expect(last.lat).toBeUndefined();
+    expect(last.lng).toBeUndefined();
+    // …and no scope label or picker exists to say anything at all.
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
   });
 });
 
 /* ────────────────────────────────────────────────────────────────────────── */
 
 describe("4 · a refused location does not break the screen", () => {
-  it("reports the refusal and keeps the region scope and the typed area", async () => {
+  it("survives a refused permission without inventing anything", async () => {
+    // THE DECLUTTER (2026-12-24): the refusal notice and the typed fallback
+    // live with the controls on the All regions screen. Here on Explore a
+    // refusal changes nothing visible: the URL region still scopes the
+    // feed, and no town is ever invented.
     await renderRegions("/regions?region=nyanza");
     await waitFor(() =>
-      expect(screen.getByTestId("regions-scope-label")).toHaveTextContent(/Centred on Kisumu/i));
+      expect(mocks.feed).toHaveBeenCalledWith(expect.objectContaining({ lat: -0.0917, lng: 34.768 })));
 
     const { useOutsideStore } = await import("@/stores/outsideStore");
-    // The device refuses the permission: the region scope must survive it.
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
       value: { getCurrentPosition: (_ok, fail) => fail({ code: 1 }) },
     });
+    useOutsideStore.setState({ location: null, locationStatus: "denied", loadLocation: vi.fn() });
 
-    // The scope sentence is the door: the refused person must not have to
-    // hunt for the typed fallback.
-    fireEvent.click(screen.getByTestId("regions-scope-label"));
-    fireEvent.click(await screen.findByRole("button", { name: /use my location/i }));
-
-    await waitFor(() => expect(useOutsideStore.getState().locationStatus).toBe("denied"));
-    expect(await screen.findByText(/permission declined/i)).toBeInTheDocument();
-    // The screen still has a scope, and it is still the region.
-    expect(screen.getByTestId("regions-scope-label")).toHaveTextContent(/Centred on Kisumu/i);
-    // …and the typed area is right there.
-    expect(screen.getByTestId("location-input")).toBeInTheDocument();
+    await screen.findByTestId("discover-masthead");
+    // The scope still works, the screen still stands, nothing is invented.
+    expect(screen.queryByText(/permission declined/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /all regions/i })).toBeInTheDocument();
   });
 
-  it("says so when the device cannot share a location at all", async () => {
+  it("stays alive when the device cannot share a location at all", async () => {
     await renderRegions();
     await screen.findByTestId("discover-masthead");
 
     const { useOutsideStore } = await import("@/stores/outsideStore");
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
+    useOutsideStore.setState({ location: null, locationStatus: "unavailable", loadLocation: vi.fn() });
 
-    fireEvent.click(screen.getByTestId("regions-scope-label"));
-    fireEvent.click(await screen.findByRole("button", { name: /use my location/i }));
-
-    await waitFor(() => expect(useOutsideStore.getState().locationStatus).toBe("unavailable"));
-    expect(await screen.findByText(/can.t share a location/i)).toBeInTheDocument();
-    // The typed area is still there: a refusal is a change of route, not a
-    // dead end.
-    expect(screen.getByTestId("location-input")).toBeInTheDocument();
+    // GPS unavailable → general results, no invented location (the person's
+    // own rule). The screen stands and the feed was asked without a point.
+    await waitFor(() => expect(mocks.feed).toHaveBeenCalled());
+    expect(screen.queryByText(/can.t share a location/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("explore-categories")).toBeInTheDocument();
   });
 });
 
@@ -314,9 +320,8 @@ describe("5 · a failed nearby list says why, and stays alive", () => {
     expect(within(panel).getByText(/technical note/i)).toBeInTheDocument();
     expect(within(panel).getByTestId("explore-retry")).toBeInTheDocument();
 
-    // The scope, the categories and the search are all still on screen: one
-    // broken list does not take the screen with it.
-    expect(screen.getByTestId("regions-scope-label")).toBeInTheDocument();
+    // The categories and the search are all still on screen: one broken
+    // list does not take the screen with it.
     expect(screen.getByTestId("explore-categories")).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: /search everything/i })).toBeInTheDocument();
   });
