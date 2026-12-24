@@ -71,7 +71,11 @@ function TonePlate({ edition }) {
   );
 }
 
-export function EditionLead({ edition }) {
+export function EditionLead({ edition, compact = false }) {
+  // `compact` (the unified home, 2026-12-24): the redesign's horizontal
+  // image-and-text story card — same facts (label, headline, trust
+  // distinction, slides), one line less of summary. The story still stands
+  // out in the feed; it simply stops spending a banner's height on it.
   const disclosure = disclosureFor(edition);
   const publication = PUBLICATION_BY_KEY[edition.section];
   const subject = edition.subject;
@@ -83,7 +87,7 @@ export function EditionLead({ edition }) {
       data-testid="story-lead"
     >
       <TonePlate edition={edition} />
-      <div className="min-w-0 flex-1 px-3.5 py-3">
+      <div className={compact ? "min-w-0 flex-1 px-3 py-2.5" : "min-w-0 flex-1 px-3.5 py-3"}>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="rounded-full bg-brand-50 px-2 py-0.5 text-micro font-bold uppercase tracking-[0.12em] text-brand-800">
             {categoryLabel(edition.category)}
@@ -102,7 +106,7 @@ export function EditionLead({ edition }) {
             </span>
           )}
         </p>
-        <h3 className="mt-1.5 text-base font-bold leading-snug text-ink-1">
+        <h3 className={`mt-1.5 font-bold leading-snug text-ink-1 ${compact ? "text-sm" : "text-base"}`}>
           <Link
             to={`/editions/${edition.slug}`}
             className="ds-focus after:absolute after:inset-0"
@@ -112,7 +116,7 @@ export function EditionLead({ edition }) {
           </Link>
         </h3>
         {edition.summary && (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-3">
+          <p className={`mt-1 text-xs leading-relaxed text-ink-3 ${compact ? "line-clamp-1" : "line-clamp-2"}`}>
             {edition.summary}
           </p>
         )}

@@ -68,15 +68,24 @@ function renderHome(extra = {}) {
 }
 
 describe("the desktop navigation", () => {
-  it("shows the eight windows once each, with icons and real destinations", () => {
+  it("shows the six workspace tiles once each, with icons and real destinations", () => {
+    // The unified home (2026-12-24): the workspace is the redesign's six —
+    // Marketplace, Around You, Work & Earn, My Business, Community, Rewards &
+    // Wallet. Wasta Editions lives in the Stories section below; My Wasta
+    // lives in the fixed bottom navigation. All eight windows keep their
+    // registry entries and /apps routes (pinned below).
     renderHome();
     const desktop = screen.getByTestId("wasta-desktop");
-    for (const win of WINDOWS) {
-      const tiles = desktop.querySelectorAll(`[data-testid="window-${win.slug}"]`);
-      expect(tiles, `window-${win.slug} should appear once`).toHaveLength(1);
-      expect(tiles[0]).toHaveAttribute("href", `/apps/${win.slug}`);
+    const six = ["marketplace", "around-you", "work-and-earn", "my-business", "community", "rewards-and-wallet"];
+    for (const slug of six) {
+      const tiles = desktop.querySelectorAll(`[data-testid="window-${slug}"]`);
+      expect(tiles, `window-${slug} should appear once`).toHaveLength(1);
+      expect(tiles[0]).toHaveAttribute("href", `/apps/${slug}`);
       expect(tiles[0].querySelectorAll("svg").length).toBeGreaterThan(0);
     }
+    expect(desktop.querySelectorAll("[data-testid^=\"window-\"]")).toHaveLength(6);
+    // The registry itself still names all eight windows.
+    expect(WINDOWS).toHaveLength(8);
   });
 
   it("has ONE map, and the Around You window owns it", () => {
@@ -92,13 +101,14 @@ describe("the desktop navigation", () => {
 
   it("keeps room for the real application workspace under the navigation", () => {
     renderHome();
-    // The navigation is a grid of tiles that opens into the real window
-    // workspace (title bar, toolbar, folder search) — the workspace tests
-    // live in appWindowPage. Here the promise is the shape: eight tiles in a
-    // compact grid, never full-page sections.
+    // The workspace is a grid of compact tiles that opens into the real
+    // window workspace (title bar, toolbar, folder search) — the workspace
+    // tests live in appWindowPage. Here the promise is the shape: six compact
+    // cards in a two-column grid, never full-page sections.
     const list = screen.getByTestId("wasta-desktop").querySelector("ul");
     expect(list).toHaveClass("grid");
-    expect(list.querySelectorAll("li")).toHaveLength(8);
+    expect(list).toHaveClass("grid-cols-2");
+    expect(list.querySelectorAll("li")).toHaveLength(6);
   });
 
   it("routes every window and quick action to a real page", () => {
@@ -126,13 +136,13 @@ describe("the desktop navigation", () => {
 });
 
 describe("the lower home is Wasta's living neighbourhood", () => {
-  it("reads as six movements in order: stories, near you, events, work, community, you", () => {
+  it("reads in the redesign's order: stories, reads, community, work, events, near you, diaspora, you", () => {
     renderHome();
     const feed = screen.getByTestId("discover-feed");
 
-    // One flow, met on the scroll: the story layer leads, the person's own
-    // movement comes last among the six.
-    const order = ["feed-stories", "feed-nearby", "feed-events", "feed-opportunities", "feed-community", "feed-you"];
+    // THE UNIFIED HOME (2026-12-24): the exact order the specification names.
+    // The story layer leads; the person's own movement still closes the feed.
+    const order = ["feed-stories", "feed-reads", "feed-community", "feed-opportunities", "feed-events", "feed-nearby", "feed-diaspora", "feed-you"];
     for (let index = 1; index < order.length; index += 1) {
       const before = within(feed).getByTestId(order[index - 1]);
       const after = within(feed).getByTestId(order[index]);
@@ -201,10 +211,15 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     // the drawer or any dashboards of counters.
     expect(screen.queryByTestId("live-activity")).not.toBeInTheDocument();
     expect(screen.queryByTestId("week-band")).not.toBeInTheDocument();
-    for (const win of WINDOWS) {
-      // Exactly one tile per window on the whole page — the navigation one.
-      expect(document.querySelectorAll(`[data-testid="window-${win.slug}"]`)).toHaveLength(1);
+    // The workspace's six tiles appear exactly once each — and the two
+    // windows covered elsewhere (Editions by Stories, My Wasta by the bottom
+    // navigation) are not tiled at all. One destination, one door.
+    const six = ["marketplace", "around-you", "work-and-earn", "my-business", "community", "rewards-and-wallet"];
+    for (const slug of six) {
+      expect(document.querySelectorAll(`[data-testid="window-${slug}"]`)).toHaveLength(1);
     }
+    expect(document.querySelectorAll("[data-testid=\"window-wasta-editions\"]")).toHaveLength(0);
+    expect(document.querySelectorAll("[data-testid=\"window-my-wasta\"]")).toHaveLength(0);
     // The blocks expose one way out each, not a grid of doors.
     const feed = screen.getByTestId("discover-feed");
     expect(within(feed).queryByTestId("quick-launch")).not.toBeInTheDocument();
@@ -251,9 +266,11 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     renderHome();
     // Settings appears exactly once in navigation (drawer row) and never on Home.
     expect(screen.queryByRole("link", { name: /^settings$/i })).not.toBeInTheDocument();
-    // Legal appears only as the My Wasta window folder.
-    const myWasta = screen.getByTestId("window-my-wasta");
-    expect(myWasta).toHaveAttribute("href", "/apps/my-wasta");
+    // My Wasta keeps its registry entry and route — but the unified home
+    // (2026-12-24) tiles it nowhere: Profile lives in the fixed bottom
+    // navigation, one door for the person's own place.
+    expect(windowBySlug("my-wasta")).toBeTruthy();
+    expect(screen.queryByTestId("window-my-wasta")).not.toBeInTheDocument();
   });
 });
 
@@ -337,12 +354,14 @@ describe("the lower home consolidates what used to be live counters", () => {
       page: { counts: { offers: 5 } },
       taskData: { days: [{ available: 4 }] },
     });
-    const myWasta = screen.getAllByTestId("window-my-wasta").at(-1);
-    expect(myWasta).toHaveTextContent("5"); // chats + notifications
+    // The unified home (2026-12-24): badges live on the workspace tiles that
+    // exist. Inbox counts belong to the bottom navigation now; the tiled
+    // windows still wear only real numbers.
     const work = screen.getAllByTestId("window-work-and-earn").at(-1);
     expect(work).toHaveTextContent("4"); // tasks available
     const business = screen.getAllByTestId("window-my-business").at(-1);
     expect(business).toHaveTextContent("1"); // trades waiting, not offers
+    expect(screen.queryByTestId("window-my-wasta")).not.toBeInTheDocument();
   });
 });
 
@@ -393,9 +412,12 @@ describe("the quick access lane", () => {
     }
   });
 
-  it("includes the receipt scanner one tap away", () => {
+  it("keeps the scanner's door in its own window, not in the lane", () => {
     renderHome();
-    const scan = screen.getByTestId("quick-scan");
-    expect(scan).toHaveAttribute("href", "/receipts");
+    // The unified home (2026-12-24): the quick lane is three actions; the
+    // scanner's real door is the Rewards & Wallet window's own folder.
+    expect(screen.queryByTestId("quick-scan")).not.toBeInTheDocument();
+    const rewards = windowBySlug("rewards-and-wallet");
+    expect(rewards.shelves.some((folder) => folder.to === "/receipts")).toBe(true);
   });
 });

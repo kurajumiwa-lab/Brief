@@ -76,11 +76,15 @@ describe("the Wasta desktop registry", () => {
     expect(windowBySlug("")).toBe(null);
   });
 
-  it("offers five quick actions, all real routes, no repeated key", () => {
+  it("offers three quick actions, all real routes, no repeated key", () => {
     // The declutter (2026-12-24): the Search tile is gone — search lives
-    // once, on Explore. The five that remain each open a real place.
-    expect(QUICK_ACTIONS).toHaveLength(5);
+    // once, on Explore. The unified home (same day): exactly the three the
+    // redesign names. Scan a receipt keeps its door in the Rewards & Wallet
+    // window; Inbox lives in the fixed bottom navigation.
+    expect(QUICK_ACTIONS).toHaveLength(3);
     expect(QUICK_ACTIONS.some((action) => action.key === "search")).toBe(false);
+    expect(QUICK_ACTIONS.some((action) => action.key === "scan")).toBe(false);
+    expect(QUICK_ACTIONS.some((action) => action.key === "inbox")).toBe(false);
     const keys = new Set();
     const targets = new Set();
     for (const action of QUICK_ACTIONS) {

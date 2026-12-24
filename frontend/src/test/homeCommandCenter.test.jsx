@@ -128,19 +128,19 @@ describe("The desktop as a command centre", () => {
     expect(within(feed).getByRole("link", { name: /publish something/i })).toHaveAttribute("href", "/create");
   });
 
-  it("keeps the receipt scanner one tap away and names the wallet", () => {
+  it("keeps the receipt scanner one tap away in the Rewards & Wallet window", () => {
     renderHome();
-    // One tap from the desktop to the receipt ledger, where the scanner
-    // lives — and the same window names the wallet it fills.
-    const scan = screen.getByTestId("quick-scan");
-    expect(scan).toHaveAttribute("href", "/receipts");
-    expect(scan).toHaveTextContent(/scan receipt/i);
-    fireEvent.click(scan);
-    // The wallet is a folder of the Rewards & Wallet window — the counter row
-    // that used to sit under Home lives in its window now, only when real.
+    // The unified home (2026-12-24): the scanner left the quick lane — it
+    // keeps its real door in the window whose question it answers, and the
+    // window itself is one tap from the workspace.
     const rewards = WINDOWS.find((item) => item.slug === "rewards-and-wallet");
+    const scanner = rewards.shelves.find((folder) => folder.to === "/receipts");
+    expect(scanner).toBeTruthy();
+    expect(scanner.title).toMatch(/scan a receipt/i);
     const wallet = rewards.shelves.find((folder) => folder.to === "/receipts#voucher-wallet");
     expect(wallet).toBeTruthy();
     expect(screen.getByTestId("window-rewards-and-wallet")).toHaveAttribute("href", "/apps/rewards-and-wallet");
+    // And the quick lane no longer carries a duplicated shortcut to it.
+    expect(screen.queryByTestId("quick-scan")).not.toBeInTheDocument();
   });
 });

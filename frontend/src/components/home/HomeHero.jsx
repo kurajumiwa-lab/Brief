@@ -55,6 +55,11 @@ export default function HomeHero({
       <h1 className="max-w-2xl font-display text-2xl font-semibold leading-tight tracking-tight text-ink-1 sm:text-3xl">
         {greetingFor(hour)}, {displayName}.
       </h1>
+      {/* The unified home's welcome line (2026-12-24): one sentence that says
+          what this place is — the network, the opportunities, the business. */}
+      <p className="mt-1 text-xs font-medium text-ink-3" data-testid="home-welcome-line">
+        Your network. Your opportunities. Your business.
+      </p>
 
       {counts.waiting > 0 && (
         <p className="mt-2 text-2xs font-semibold text-ink-2">

@@ -1,3 +1,4 @@
+import { windowBySlug } from "@/config/windows";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -150,8 +151,12 @@ describe("The desktop home puts nearby trade, rounds and deals in one discovery 
     // ...and the window that carries them is one tap away.
     const business = screen.getByTestId("window-my-business");
     expect(business).toHaveAttribute("href", "/apps/my-business");
-    // Editorial discovery has its own window now, not a shelf.
-    expect(screen.getByTestId("window-wasta-editions")).toHaveAttribute("href", "/apps/wasta-editions");
+    // The unified home (2026-12-24): editorial discovery is the Stories
+    // section right here in the feed — and the Wasta Editions window keeps
+    // its registry entry and route, one tap from the drawer.
+    expect(screen.getByTestId("feed-stories")).toBeInTheDocument();
+    const editions = windowBySlug("wasta-editions");
+    expect(editions).toBeTruthy();
   });
 
   it("puts nearby trade and deals on the Nearby cover, dated rounds on their own", () => {
