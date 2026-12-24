@@ -112,38 +112,30 @@ const renderExplore = async (path = "/explore") => {
   );
 };
 
-describe("1 · the location card is compacted, not removed", () => {
-  it("shows where you are as a pill and keeps the full controls one press away", async () => {
+describe("1 · location is ambient, never displayed", () => {
+  // THE DECLUTTER (2026-12-24, the person's own markup): the whole location
+  // shelf — the region pill, "Near … Change", the panel — is gone from
+  // Explore. The location works in the code: the device's fix or the area
+  // set on the All regions screen centres the results, silently.
+  it("shows no location selector at all on Explore", async () => {
     await renderExplore();
+    await screen.findByTestId("discover-masthead");
 
-    // First paint: ONE pill that says what the results are looking from, and
-    // no location card. The knob beside it chooses a region; the pill is the
-    // sentence about the scope, and it is the door to the full controls.
-    const pill = await screen.findByTestId("regions-scope-label");
-    await waitFor(() => expect(pill).toHaveTextContent(/Kondele, Kisumu/i));
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("regions-scope-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("region-picker")).not.toBeInTheDocument();
     expect(screen.queryByTestId("location-bar")).not.toBeInTheDocument();
-    expect(pill).toHaveAttribute("aria-expanded", "false");
-
-    // One press: the SAME location control as before, with its own testids.
-    fireEvent.click(pill);
-    expect(pill).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByTestId("location-bar")).toBeInTheDocument();
+    expect(screen.queryByText(/^Near /)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change/i })).not.toBeInTheDocument();
   });
 
-  it("keeps the radius one press away, on one line instead of a row of large buttons", async () => {
+  it("names no town in the masthead, even when the store holds one", async () => {
     await renderExplore();
-    fireEvent.click(await screen.findByTestId("regions-scope-label"));
-
-    await waitFor(() =>
-      expect(screen.getByTestId("radius-15")).toHaveAttribute("aria-pressed", "true"));
-
-    fireEvent.click(screen.getByTestId("radius-50"));
-    // Only the radius travels: neither point is sent, so neither can move.
-    await waitFor(() => expect(mocks.setLocation).toHaveBeenCalledWith(
-      { search_radius_km: 50 },
-    ));
-    // The radius lives in the location store, so Explore does not keep a copy.
-    expect(screen.queryByTestId("radius-15")).toHaveAttribute("aria-pressed", "false");
+    const masthead = await screen.findByTestId("discover-masthead");
+    // The store was given Kondele, Kisumu — the glass stays quiet anyway.
+    expect(masthead).not.toHaveTextContent(/Kondele|Kisumu|Nairobi/);
+    // The discreet door for manual location survives, top right.
+    expect(screen.getByRole("link", { name: /all regions/i })).toHaveAttribute("href", "/regions/all");
   });
 });
 

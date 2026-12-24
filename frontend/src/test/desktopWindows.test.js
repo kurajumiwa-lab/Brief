@@ -76,8 +76,11 @@ describe("the Wasta desktop registry", () => {
     expect(windowBySlug("")).toBe(null);
   });
 
-  it("offers six quick actions, all real routes, no repeated key", () => {
-    expect(QUICK_ACTIONS).toHaveLength(6);
+  it("offers five quick actions, all real routes, no repeated key", () => {
+    // The declutter (2026-12-24): the Search tile is gone — search lives
+    // once, on Explore. The five that remain each open a real place.
+    expect(QUICK_ACTIONS).toHaveLength(5);
+    expect(QUICK_ACTIONS.some((action) => action.key === "search")).toBe(false);
     const keys = new Set();
     const targets = new Set();
     for (const action of QUICK_ACTIONS) {

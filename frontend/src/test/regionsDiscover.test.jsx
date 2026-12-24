@@ -81,6 +81,19 @@ beforeEach(() => {
   try { localStorage.clear(); } catch { /* no storage */ }
 });
 
+async function renderIndex(path = "/regions/all") {
+  const { default: RegionsIndexPage } = await import("@/pages/regions/RegionsIndexPage");
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/regions/all" element={<RegionsIndexPage />} />
+        <Route path="/regions" element={<div>Explore</div>} />
+      </Routes>
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
 function LocationProbe() {
   const { pathname, search } = useLocation();
   return <output data-testid="location">{pathname}{search}</output>;
@@ -129,67 +142,59 @@ describe("1 · the discovery layout, rebuilt", () => {
 });
 
 describe("2 · the knob is a region", () => {
-  it("names the region the person is in, not a market", async () => {
+  it("keeps the region in the code, never a knob on the glass", async () => {
+    // THE DECLUTTER (2026-12-24): no region picker on Explore at all. The
+    // region still scopes the results — silently — and a market is never
+    // the answer.
     await renderRegions();
-    const knob = await screen.findByTestId("region-picker");
-    await waitFor(() =>
-      expect(screen.getByTestId("region-picker-label")).toHaveTextContent(/Nyanza · Kisumu/i));
-    expect(knob).toHaveAttribute("aria-expanded", "false");
+    await screen.findByTestId("discover-masthead");
+    expect(screen.queryByTestId("region-picker")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
     expect(screen.queryByText(/gikomba/i)).not.toBeInTheDocument();
-    // The full location card is never on the screen: it is one press away,
-    // and a market is never the answer.
     expect(screen.queryByTestId("location-bar")).not.toBeInTheDocument();
   });
 
-  it("offers every region, searchable, and picks one from the list", async () => {
-    await renderRegions();
-    fireEvent.click(await screen.findByTestId("region-picker"));
-
-    const panel = await screen.findByTestId("region-picker-panel");
-    expect(within(panel).getByRole("link", { name: /all regions/i })).toHaveAttribute("href", "/regions/all");
-    expect(within(panel).getByTestId("region-option-nyanza")).toHaveAttribute("aria-pressed", "true");
-    expect(within(panel).getByTestId("region-option-coast")).toBeInTheDocument();
-
-    fireEvent.change(within(panel).getByRole("searchbox"), { target: { value: "mombasa" } });
-    await waitFor(() => expect(within(panel).queryByTestId("region-option-nyanza")).not.toBeInTheDocument());
-
-    fireEvent.click(within(panel).getByTestId("region-option-coast"));
-    await waitFor(() =>
-      expect(screen.getByTestId("region-picker-label")).toHaveTextContent(/Coast · Mombasa/i));
-    expect(screen.getByTestId("location")).toHaveTextContent("/regions?region=coast");
-    // The scope line says what the region actually did to the search.
-    expect(screen.getByTestId("regions-scope-label")).toHaveTextContent(/Centred on Mombasa/i);
+  it("offers every region on the directory, with the manual location door", async () => {
+    // The knob moved behind "All regions" (2026-12-24): the directory keeps
+    // every region, searchable — and now also hosts the one discreet place
+    // to set your area by hand.
+    renderIndex();
+    expect(await screen.findByTestId("regions-manual-location")).toBeInTheDocument();
+    expect(screen.getByTestId("location-input")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /use my location/i })).toBeInTheDocument();
   });
 
   it("honours a shared region in the URL over the device's last choice", async () => {
+    // The URL still wins (a deliberate, shareable act now) — the feed is
+    // anchored on the shared region's hub, and no label says so out loud.
     localStorage.setItem("brief-discovery-region", "coast");
     await renderRegions("/regions?region=western");
     await waitFor(() =>
-      expect(screen.getByTestId("region-picker-label")).toHaveTextContent(/Western · Kakamega/i));
+      expect(mocks.feed).toHaveBeenCalledWith(expect.objectContaining({
+        lat: expect.any(Number), lng: expect.any(Number), radius_km: 50,
+      })));
+    expect(screen.queryByTestId("region-picker-label")).not.toBeInTheDocument();
   });
 });
 
 describe("3 · no market surface survives", () => {
   it("renders no market strip and never asks for markets", async () => {
     await renderRegions();
-    await screen.findByTestId("region-picker");
+    await screen.findByTestId("discover-masthead");
     expect(screen.queryByTestId("market-strip")).not.toBeInTheDocument();
     expect(mocks.market).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: /markets around you/i })).not.toBeInTheDocument();
   });
 
   it("keeps the region as a scope, not a gate", async () => {
+    // A region in the URL is a real scope: the feed is asked for the
+    // region's hub and a wide radius around it — in the code, with nothing
+    // on the glass. It is still the network's feed — records with no
+    // position are never hidden by a radius.
     await renderRegions("/regions?region=nyanza");
-    // The scope line says what the region did to the search…
-    const scope = await screen.findByTestId("regions-scope-label");
-    expect(scope).toHaveTextContent(/Centred on Kisumu/i);
-    // …and the region's own page is one press away, from the same knob.
-    fireEvent.click(screen.getByTestId("region-picker"));
-    const panel = await screen.findByTestId("region-picker-panel");
-    expect(within(panel).getByRole("link", { name: /open nyanza/i })).toHaveAttribute("href", "/regions/nyanza");
-    // A chosen region is a real scope: the feed is asked for the region's hub
-    // and a wide radius around it. It is still the network's feed — records
-    // with no position are never hidden by a radius.
+    await screen.findByTestId("discover-masthead");
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("region-picker")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(mocks.feed).toHaveBeenCalledWith(
         expect.objectContaining({ lat: expect.any(Number), lng: expect.any(Number), radius_km: 50 }),
@@ -214,7 +219,8 @@ describe("4 · the design preview renders the same screen without a network", ()
     );
 
     expect(await screen.findByTestId("content-card-listing")).toBeInTheDocument();
-    expect(screen.getByTestId("region-picker-label")).toHaveTextContent(/Nyanza · Kisumu/i);
+    // The demo region scopes the preview in the code — no knob names it.
+    expect(screen.queryByTestId("region-picker-label")).not.toBeInTheDocument();
     expect(mocks.feed).not.toHaveBeenCalled();
   });
 });
@@ -234,94 +240,30 @@ describe("5 · old entry points still drive the one feed", () => {
 });
 
 /**
- * 6 · THE SEARCH BAR IS PERMANENT WHILE THE KNOB IS OPEN.
+ * 6 · THE SCREEN STARTS WITH THE SEARCH (2026-12-24 declutter).
  *
- * On a 412 × 915 phone the region list used to be an absolutely positioned
- * child of the scrolling masthead. It landed on top of the sticky search bar
- * and the TRY chips, so the one control the knob exists to narrow became
- * unusable. jsdom cannot see paint, but it can see the two things that caused
- * it: the panel's containing context and the coordinates it is given.
+ * The region list this suite once guarded is gone — with the whole location
+ * shelf. What the person asked for in its place is pinned here: Explore
+ * opens on its title and sentence, then immediately the search and the
+ * category filters, and no location control may sit above or between them.
  */
-describe("6 · the region list never covers the permanent search", () => {
-  const rect = (extra = {}) => ({
-    top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0,
-    toJSON: () => ({}), ...extra,
-  });
-
-  function stubPhoneGeometry() {
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 412 });
-    Object.defineProperty(window, "innerHeight", { configurable: true, value: 915 });
-    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function mockRect() {
-      const id = this.getAttribute?.("data-testid");
-      // The search bar, in flow just under the masthead: 60px header + two rows.
-      if (id === "discover-toolbar") {
-        return rect({ top: 132, bottom: 224, height: 92, left: 0, right: 412, width: 412 });
-      }
-      // The knob: up in the masthead, above the bar, right-aligned.
-      if (id === "region-picker") {
-        return rect({ top: 84, bottom: 116, height: 32, left: 250, right: 398, width: 148 });
-      }
-      return rect();
-    });
-    return () => {
-      spy.mockRestore();
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: viewport.width });
-      Object.defineProperty(window, "innerHeight", { configurable: true, value: viewport.height });
-    };
-  }
-
-  it("opens below the sticky search bar, inside the viewport, out of the masthead", async () => {
+describe("6 · the search leads the screen", () => {
+  it("puts the search and the categories directly under the masthead", async () => {
     await renderRegions();
-    const restore = stubPhoneGeometry();
-    try {
-      fireEvent.click(await screen.findByTestId("region-picker"));
-      const panel = await screen.findByTestId("region-picker-panel");
+    const masthead = await screen.findByTestId("discover-masthead");
+    const toolbar = screen.getByTestId("discover-toolbar");
+    const categories = screen.getByTestId("explore-categories");
 
-      // Portalled out of the masthead, so the sticky bar can never paint under it.
-      expect(panel.parentElement).toBe(document.body);
-      expect(screen.getByTestId("discover-masthead")).not.toContainElement(panel);
-      expect(panel.className).toMatch(/\bfixed\b/);
-      // …and it loses to the bar if the geometry is ever a frame stale.
-      expect(panel.className).toMatch(/z-\[25\]/);
+    const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after(masthead, toolbar)).toBeTruthy();
+    expect(after(toolbar, categories)).toBeTruthy();
 
-      // It starts at or below the bar's bottom edge (224px), never over it —
-      // even though the knob itself sits 108px higher up the page.
-      const top = Number.parseFloat(panel.style.top);
-      expect(top).toBeGreaterThanOrEqual(224);
-
-      // It stays on the phone: right edge inside 412, and it scrolls internally.
-      const width = Number.parseFloat(panel.style.width);
-      const left = Number.parseFloat(panel.style.left);
-      expect(width).toBeLessThanOrEqual(412 - 16);
-      expect(left + width).toBeLessThanOrEqual(412 - 8);
-      expect(Number.parseFloat(panel.style.maxHeight)).toBeGreaterThan(0);
-      expect(panel.className).toMatch(/overflow-y-auto/);
-
-      // The permanent search and the category grid are still on screen and
-      // usable while the region list is open.
-      expect(screen.getByRole("searchbox", { name: /search everything/i })).toBeVisible();
-      expect(screen.getByTestId("explore-categories")).toBeInTheDocument();
-    } finally {
-      restore();
-    }
-  });
-
-  it("closes on Escape and on a press outside, returning focus to the knob", async () => {
-    await renderRegions();
-    const knob = await screen.findByTestId("region-picker");
-
-    fireEvent.click(knob);
-    await screen.findByTestId("region-picker-panel");
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByTestId("region-picker-panel")).not.toBeInTheDocument());
-    expect(knob).toHaveAttribute("aria-expanded", "false");
-    expect(knob).toHaveFocus();
-
-    fireEvent.click(knob);
-    await screen.findByTestId("region-picker-panel");
-    fireEvent.mouseDown(document.body);
-    await waitFor(() => expect(screen.queryByTestId("region-picker-panel")).not.toBeInTheDocument());
+    // The search is visible and usable, and no location control precedes it.
+    expect(screen.getByRole("searchbox", { name: /search everything/i })).toBeVisible();
+    expect(masthead.compareDocumentPosition(toolbar)).toBeTruthy();
+    expect(screen.queryByTestId("region-picker")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("regions-scope-label")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("location-bar")).not.toBeInTheDocument();
   });
 });
 

@@ -5,7 +5,7 @@ import {
   ShoppingBag, Receipt, BookCheck, BarChart3, MessagesSquare, Trees,
   Network, Ticket, Truck, Newspaper, PenLine, BookOpen, Globe, Wallet,
   ScanLine, PiggyBank, UserRound, Inbox, MessageCircle, Bell, Bookmark,
-  Award, Settings, LockKeyhole, CreditCard, Search, ShieldCheck,
+  Award, Settings, LockKeyhole, CreditCard, ShieldCheck,
 } from "lucide-react";
 
 /**
@@ -540,14 +540,9 @@ export function windowBySlug(slug) {
 }
 
 /** Quick access — the six actions a person reaches for without browsing. */
+// The declutter (2026-12-24): the Search tile is gone — search lives once,
+// on Explore (the person's own markup: no duplicated search shortcuts).
 export const QUICK_ACTIONS = [
-  {
-    key: "search",
-    label: "Search",
-    icon: Search,
-    to: "/search",
-    hint: "Goods, services, rentals, events and people.",
-  },
   {
     key: "create",
     label: "Create",

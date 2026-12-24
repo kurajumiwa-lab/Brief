@@ -1,9 +1,11 @@
-import { useNavigate } from "react-router-dom";
-import MarketplaceSearch from "@/components/search/MarketplaceSearch";
-import LocationIndicator from "@/components/location/LocationIndicator";
-import GlossaryButton from "@/components/home/GlossaryButton";
-import { resultsHref } from "@/config/searchCategories";
-import { BRAND } from "@/config/brand";
+/*
+ * THE DECLUTTER (2026-12-24, the person's own markup of the live app): the
+ * slogan kicker, the date line, the location pill with its info control and
+ * the big search field are gone from the home header. Search lives once, on
+ * Explore; location works in the background (see outsideStore) and is never
+ * a pill the eye must step over. What stays is what a greeting is: a name,
+ * an hour, and any trade actually waiting.
+ */
 
 /**
  * SHELF 01 — WELCOME AND SEARCH.
@@ -42,64 +44,23 @@ export default function HomeHero({
   firstName,
   attention,
   unread = 0,
-  term = "",
-  onTermChange,
   now = new Date(),
 }) {
-  const navigate = useNavigate();
   const hour = now instanceof Date ? now.getHours() : new Date(now).getHours();
-  const dateLabel = now instanceof Date
-    ? now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })
-    : "";
   const displayName = firstName || name;
   const counts = attention || { chats: 0, notifications: unread, waiting: 0 };
 
   return (
     <header className="home-hero" data-testid="home-hero">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-micro font-bold uppercase tracking-[0.14em] text-ink-4">
-            {BRAND.name}
-            <span className="mx-1 text-ink-4/60" aria-hidden="true">·</span>
-            {BRAND.tagline}
-          </p>
-          <p className="mt-1 text-2xs font-semibold text-ink-4">{dateLabel}</p>
-          <h1 className="mt-1.5 max-w-2xl font-display text-2xl font-semibold leading-tight tracking-tight text-ink-1 sm:text-3xl">
-            {greetingFor(hour)}, {displayName}.
-          </h1>
-        </div>
-
-        {/* `min-w-0 max-w-full`, not `shrink-0`: with a long area name this row
-            used to be wider than a phone, which made the whole page wider than
-            the screen and pushed half of it out of view. The pill shortens its
-            label instead. */}
-        <div className="flex min-w-0 max-w-full items-center gap-1">
-          {/* The location control stays honest: no area is named until the
-              person chooses one or the device provides it. */}
-          <LocationIndicator className="min-w-0" />
-          <GlossaryButton />
-        </div>
-      </div>
+      <h1 className="max-w-2xl font-display text-2xl font-semibold leading-tight tracking-tight text-ink-1 sm:text-3xl">
+        {greetingFor(hour)}, {displayName}.
+      </h1>
 
       {counts.waiting > 0 && (
         <p className="mt-2 text-2xs font-semibold text-ink-2">
           {counts.waiting} trade{counts.waiting === 1 ? "" : "s"} waiting on your confirmation
         </p>
       )}
-
-      {/* Search is the shortest path from a thought to something real, so it
-          gets the width and the one filled surface in this shelf. */}
-      <div className="mt-4">
-        <MarketplaceSearch
-          variant="hero"
-          value={term}
-          onChange={onTermChange}
-          onSubmit={(text) => navigate(resultsHref({ q: text }))}
-          showCategories={false}
-          placeholder="Search goods, services, rentals and events"
-          aria-label="Search everything"
-        />
-      </div>
     </header>
   );
 }

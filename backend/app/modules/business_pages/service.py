@@ -677,7 +677,14 @@ async def _card_for(db: AsyncSession, page: BusinessPage, owner: Vendor, *,
 async def public_card(db: AsyncSession, handle: str, *, point=None, radius_km=None) -> Optional[dict]:
     """The page a stranger sees. A draft is not one: it answers with nothing."""
     page = await _find_page(db, handle)
-    if page is None or page.status == "draft":
+    if page is None:
+        # No real page at this address — but a PENDING PRESENCE may hold it
+        # (assisted onboarding, docs/assisted-onboarding.md). The URL is the
+        # same before and after the claim, so a link shared on WhatsApp keeps
+        # working through the whole journey.
+        from app.modules.onboarding.service import presence_card_by_handle
+        return await presence_card_by_handle(db, handle)
+    if page.status == "draft":
         return None
     owner = await db.get(Vendor, page.owner_vendor_id)
     if owner is None or owner.fraud_suspended_at is not None or owner.vendor_handle.startswith("closed_"):
