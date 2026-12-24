@@ -542,6 +542,10 @@ export function windowBySlug(slug) {
 /** Quick access — the six actions a person reaches for without browsing. */
 // The declutter (2026-12-24): the Search tile is gone — search lives once,
 // on Explore (the person's own markup: no duplicated search shortcuts).
+// The unified home (2026-12-24, same day): three remain, exactly the three
+// the redesign names. Scan a receipt keeps its real door in the Rewards &
+// Wallet window ("Scan a receipt" → /receipts) and Inbox lives in the fixed
+// bottom navigation — one destination, one door, nothing lost.
 export const QUICK_ACTIONS = [
   {
     key: "create",
@@ -563,19 +567,5 @@ export const QUICK_ACTIONS = [
     icon: Briefcase,
     to: "/scout",
     hint: "Jobs near you, paid by the shop.",
-  },
-  {
-    key: "scan",
-    label: "Scan receipt",
-    icon: ScanLine,
-    to: "/receipts",
-    hint: "Points are highest while you are still in the shop.",
-  },
-  {
-    key: "inbox",
-    label: "Inbox",
-    icon: Inbox,
-    to: "/inbox",
-    hint: "Chats, notifications and trades.",
   },
 ];

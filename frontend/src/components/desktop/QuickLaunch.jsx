@@ -2,13 +2,13 @@ import { Link } from "react-router-dom";
 import { QUICK_ACTIONS } from "@/config/windows";
 
 /**
- * QUICK ACCESS — the fast lane under the greeting.
+ * QUICK ACCESS — the fast lane under the greeting (unified home, 2026-12-24).
  *
- * Six actions a person reaches for without browsing: search, create, post an
- * offer, find work, scan a receipt, inbox. Each one is a plain link to a real
- * screen — no menus, no half-built shortcuts. Compact by design: the desktop
- * below is the discovery surface, this row is for people who already know
- * what they came to do.
+ * Three actions a person reaches for without browsing: create, post an offer,
+ * find work — exactly the three the redesign names. Each one is a plain link
+ * to a real screen. What left kept its real door: search lives once, on
+ * Explore; the receipt scanner lives in the Rewards & Wallet window; Inbox
+ * lives in the fixed bottom navigation. One destination, one door.
  */
 export default function QuickLaunch() {
   return (
@@ -19,7 +19,7 @@ export default function QuickLaunch() {
       >
         Quick access
       </h2>
-      <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <ul className="mt-2 grid grid-cols-3 gap-2">
         {QUICK_ACTIONS.map(({ key, label, icon: Icon, to, hint }) => (
           <li key={key}>
             <Link to={to} className="quick-chip h-full w-full" title={hint} data-testid={`quick-${key}`}>

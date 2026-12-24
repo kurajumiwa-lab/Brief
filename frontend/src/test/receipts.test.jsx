@@ -252,21 +252,14 @@ describe("the ledger screen", () => {
 });
 
 describe("the home quick action", () => {
-  it("keeps the scanner one tap away from the desktop", async () => {
-    const { default: DesktopHome } = await import("@/components/desktop/DesktopHome");
-    const { rankFor } = await import("@/config/identity");
-    const rank = rankFor({ vendor: { business_name: "Ogallo", vendor_handle: "ogallo" }, identity: {} });
-
-    render(
-      <MemoryRouter>
-        <DesktopHome name="Ogallo" rank={rank} region={null} />
-      </MemoryRouter>,
-    );
-
-    // The desktop's quick-access row is the shortest path to a scan: one tap
-    // from Home, landing on the receipt ledger where the scanner lives.
-    const scan = await screen.findByTestId("quick-scan");
-    expect(scan).toHaveAttribute("href", "/receipts");
-    expect(scan).toHaveTextContent(/scan receipt/i);
+  it("keeps the scanner one tap away in the Rewards & Wallet window", async () => {
+    const { windowBySlug } = await import("@/config/windows");
+    // The unified home (2026-12-24): the quick lane carries three actions,
+    // and the scanner keeps its real door — the "Scan a receipt" folder of
+    // the Rewards & Wallet window, one tap from the workspace tiles.
+    const rewards = windowBySlug("rewards-and-wallet");
+    const scanner = rewards.shelves.find((folder) => folder.to === "/receipts");
+    expect(scanner).toBeTruthy();
+    expect(scanner.title).toMatch(/scan a receipt/i);
   });
 });

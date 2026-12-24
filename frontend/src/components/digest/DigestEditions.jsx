@@ -38,7 +38,7 @@ export default function DigestEditions() {
             className="rounded-2xl border border-stone-200 bg-white p-3.5 transition-colors hover:border-zinc-400"
           >
             <h4 className="text-[13.5px] font-bold leading-snug text-zinc-900">{item.title}</h4>
-            <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-zinc-500">{item.body}</p>
+            <p className="mt-1 line-clamp-1 text-[12px] leading-relaxed text-zinc-500">{item.body}</p>
             <p className="mt-1.5 text-2xs text-zinc-400">Source: {item.source_name} · Read</p>
           </Link>
         ))}

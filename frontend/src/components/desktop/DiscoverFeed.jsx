@@ -14,7 +14,6 @@ import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import StatusCarousel from "@/components/status/StatusCarousel";
 import CuratedEdit from "@/components/home/CuratedEdit";
 import WhyWasta from "@/components/home/WhyWasta";
-import PromoBanner from "@/components/home/PromoBanner";
 import IdentityStrip from "@/components/home/IdentityStrip";
 import WeekBand from "@/components/home/WeekBand";
 import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
@@ -159,12 +158,18 @@ export default function DiscoverFeed({
 
   return (
     <section aria-label="Discovery feed" data-testid="discover-feed" className="space-y-6">
-      {/* ── STORIES — the editorial layer leads the feed ───────────────── */}
+{/* ── STORIES — the editorial layer leads the feed ───────────────── */}
       <section data-testid="feed-stories" aria-label="Stories">
         <SectionMark cover={covers.stories} live={live} doorHref={doorHref} />
+        <div className="mt-1 flex items-center justify-between px-0.5">
+          <p className="text-2xs font-medium text-ink-4">The African Stories Network</p>
+          <Link to="/editions" className="text-2xs font-bold text-brand-700 dark:text-brand-300" data-testid="stories-see-all">
+            See all →
+          </Link>
+        </div>
         {stories.length > 0 ? (
           <div className="mt-2.5 space-y-2">
-            <EditionLead edition={stories[0]} />
+            <EditionLead edition={stories[0]} compact />
             {stories.length > 1 && (
               <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
                 {stories.slice(1, 3).map((edition) => (
@@ -190,19 +195,100 @@ export default function DiscoverFeed({
             </div>
           </div>
         )}
-        {/* The digestive system in the editorial movement: today's brief and the
-            Business Power question stand with the stories, the condensed reads
-            close the movement, and the desk invites the network to write. */}
+        {/* Today's brief and the Business Power question stand with the
+            stories — editorial content in the editorial movement. The
+            condensed reads move to their own place in the order below. */}
         <DailyBriefCard />
         <BusinessPowerCard />
-        <DigestEditions />
-        <SubmitStoryCard />
-        {/* Marketing outreach in the feed (the home-feed rule): the diaspora
-            gifting line, our version of their "Gift Your Loved Ones in Kenya". */}
-        <PromoBanner plate="diaspora" className="mt-4" />
       </section>
 
-      {/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}
+      {/* ── CONDENSED READS — compact preview cards (spec position 6) ──── */}
+      <section data-testid="feed-reads" aria-label="Condensed reads">
+        <DigestEditions />
+        <SubmitStoryCard />
+      </section>
+
+{/* ── COMMUNITY — the neighbourhood talk and the people layer ───── */}
+      <section data-testid="feed-community" aria-label="Community">
+        <SectionMark cover={covers.community} live={live} doorHref={doorHref} />
+        <div className="mt-2.5">
+          <CommunityShelf items={community} embedded limit={3} />
+          {/* THE PEOPLE LAYER — one banner, one action, and the privacy
+              promise kept in one sentence. */}
+          <div
+            data-testid="meet-nearby"
+            className="mt-3 rounded-2xl bg-brand-700 px-4 py-4 text-white"
+          >
+            <p className="text-micro font-bold uppercase tracking-[0.14em] text-gold-300">
+              Meet nearby
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {["Co-buy", "Delivery", "Meetups"].map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-full border border-white/25 px-2.5 py-1 text-2xs font-semibold text-white/90"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+            <p className="mt-2.5 text-2xs leading-relaxed text-white/85">
+              Approximate area until you both agree to meet. Report and block controls
+              are on every row.
+            </p>
+            <Link
+              to="/network?tab=suggested"
+              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-brand-800 transition-colors hover:bg-brand-50"
+            >
+              Explore connections
+              <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+{/* ── WORK — the two honest destinations ────────────────────────── */}
+      <section data-testid="feed-opportunities" aria-label="Work">
+        <SectionMark cover={covers.work} live={live} doorHref={doorHref} />
+        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
+          <FeedRow
+            icon={Briefcase}
+            tint="bg-gold-50 text-gold-700"
+            title="Local work and tasks"
+            blurb="Jobs, errands, deliveries and paid assignments."
+            count={workCount > 0 ? workCount : null}
+            countLabel="open now"
+            to="/tasks"
+          />
+          <FeedRow
+            icon={Store}
+            tint="bg-brand-50 text-brand-800"
+            title="Business opportunities"
+            blurb="Local suppliers, customers and business connections."
+            to="/market-opportunities"
+          />
+        </div>
+      </section>
+
+{/* ── EVENTS — dated rounds and what's on ───────────────────────── */}
+      <section data-testid="feed-events" aria-label="Events">
+        <SectionMark cover={covers.events} live={live} doorHref={doorHref} />
+        <div className="mt-2.5">
+          {happening.length > 0 ? (
+            <HappeningShelf items={happening} region={region} embedded />
+          ) : (
+            <div className="rounded-xl border border-dashed border-edge-2 bg-surface-0 px-4 py-3.5">
+              <p className="text-sm font-bold text-ink-1">Nothing scheduled near you yet</p>
+              <p className="mt-0.5 text-2xs leading-relaxed text-ink-3">
+                A round starts with one person setting a time and a meeting place.
+              </p>
+              <Link to="/create" className="ds-cta mt-2.5 min-h-9 px-3 text-2xs">Publish a round or event</Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+{/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}
       <section data-testid="feed-nearby" aria-label="Near you">
         <SectionMark cover={covers.nearby} live={live} doorHref={doorHref} />
         <div className="mt-2.5">
@@ -265,88 +351,34 @@ export default function DiscoverFeed({
         </div>
       </section>
 
-      {/* ── EVENTS — dated rounds and what's on ───────────────────────── */}
-      <section data-testid="feed-events" aria-label="Events">
-        <SectionMark cover={covers.events} live={live} doorHref={doorHref} />
-        <div className="mt-2.5">
-          {happening.length > 0 ? (
-            <HappeningShelf items={happening} region={region} embedded />
-          ) : (
-            <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-              <p className="text-sm font-bold text-ink-1">Nothing scheduled near you yet</p>
-              <p className="mt-1 text-2xs leading-relaxed text-ink-3">
-                A round starts with one person setting a time and a meeting place.
-              </p>
-              <Link to="/create" className="ds-cta mt-3 min-h-10 px-4 text-xs">Publish a round or event</Link>
-            </div>
-          )}
-          <p className="mt-2.5 text-2xs text-ink-4">Nearest first. Nothing here is paid placement.</p>
-        </div>
-      </section>
-
-      {/* ── WORK — the two honest destinations ────────────────────────── */}
-      <section data-testid="feed-opportunities" aria-label="Work">
-        <SectionMark cover={covers.work} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
-          <FeedRow
-            icon={Briefcase}
-            tint="bg-gold-50 text-gold-700"
-            title="Local work and tasks"
-            blurb="Jobs, errands, deliveries and paid assignments."
-            count={workCount > 0 ? workCount : null}
-            countLabel="open now"
-            to="/tasks"
-          />
-          <FeedRow
-            icon={Store}
-            tint="bg-brand-50 text-brand-800"
-            title="Business opportunities"
-            blurb="Local suppliers, customers and business connections."
-            to="/market-opportunities"
-          />
-        </div>
-      </section>
-
-      {/* ── COMMUNITY — the neighbourhood talk and the people layer ───── */}
-      <section data-testid="feed-community" aria-label="Community">
-        <SectionMark cover={covers.community} live={live} doorHref={doorHref} />
-        <div className="mt-2.5">
-          <CommunityShelf items={community} embedded limit={3} />
-          {/* THE PEOPLE LAYER — one banner, one action, and the privacy
-              promise kept in one sentence. */}
-          <div
-            data-testid="meet-nearby"
-            className="mt-3 rounded-2xl bg-brand-700 px-4 py-4 text-white"
+      {/* ── DIASPORA — a compact card, not an oversized banner (spec 11) ── */}
+      <section data-testid="feed-diaspora" aria-label="Diaspora offers">
+        <div className="flex items-center gap-3 rounded-xl border border-edge-1 bg-surface-1 p-3.5 shadow-sm">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-50 text-gold-700">
+            <Store size={17} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-micro font-bold uppercase tracking-[0.12em] text-gold-700 dark:text-gold-300">
+              From the diaspora
+            </span>
+            <span className="mt-0.5 block truncate text-sm font-bold text-ink-1">
+              Gift your loved ones in Kenya
+            </span>
+            <span className="mt-0.5 block truncate text-2xs text-ink-3">
+              Sellers deliver within Kenya — you pay them directly.
+            </span>
+          </span>
+          <Link
+            to="/browse?search=diaspora-gift"
+            className="shrink-0 text-2xs font-bold text-brand-700 dark:text-brand-300"
+            data-testid="diaspora-link"
           >
-            <p className="text-micro font-bold uppercase tracking-[0.14em] text-gold-300">
-              Meet nearby
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {["Co-buy", "Delivery", "Meetups"].map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-full border border-white/25 px-2.5 py-1 text-2xs font-semibold text-white/90"
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
-            <p className="mt-2.5 text-2xs leading-relaxed text-white/85">
-              Approximate area until you both agree to meet. Report and block controls
-              are on every row.
-            </p>
-            <Link
-              to="/network?tab=suggested"
-              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-bold text-brand-800 transition-colors hover:bg-brand-50"
-            >
-              Explore connections
-              <ArrowRight size={13} aria-hidden="true" />
-            </Link>
-          </div>
+            See diaspora gifts →
+          </Link>
         </div>
       </section>
 
-      {/* ── YOU — identity, honest facts, the week when there is one ──── */}
+{/* ── YOU — identity, honest facts, the week when there is one ──── */}
       <section data-testid="feed-you" aria-label="You">
         <SectionMark cover={covers.you} live={live} doorHref={doorHref} />
         <div className="mt-2.5 rounded-2xl bg-surface-1 p-4 shadow-sm">
@@ -406,7 +438,7 @@ export default function DiscoverFeed({
         </div>
       </section>
 
-      {/* ── YOUR BOOKMARKS — the reader's own covers, direct doors ────── */}
+{/* ── YOUR BOOKMARKS — the reader's own covers, direct doors ────── */}
       <section aria-label="Your bookmarks" data-testid="your-bookmarks">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-micro font-bold uppercase tracking-[0.14em] text-ink-4">
@@ -456,8 +488,8 @@ export default function DiscoverFeed({
         )}
       </section>
 
-      <div className="mt-4">
-        <WhyWasta />
+      <div className="mt-1">
+        <WhyWasta compact />
       </div>
 
       <BookmarkSheet
