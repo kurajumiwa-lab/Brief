@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, FolderOpen, ShieldCheck, ShoppingBag } from "lucide-react";
 import WindowWorkspace from "@/components/desktop/WindowWorkspace";
+import IdentityStrip from "@/components/home/IdentityStrip";
+import { useOffice } from "@/hooks/useOffice";
 import AppIcon from "@/components/desktop/AppIcon";
 import EmptyState from "@/components/ui/EmptyState";
 import { WINDOWS, windowBySlug } from "@/config/windows";
@@ -23,7 +25,11 @@ import { useStockStore } from "@/stores/stockStore";
  * dashboards, so the two things that genuinely wait on a person live inside
  * the windows that own them — and only when something real is there:
  *
- *   · My Wasta     the next setup step (the rank's one next action)
+ *   · My Wasta     the identity strip — the page you hand out, the office
+ *                  you belong to, the WhatsApp share — plus the next setup
+ *                  step when one waits. (The strip lived in the home feed's
+ *                  "You" movement until the 2026-12-24 declutter moved the
+ *                  identity to where it belongs: its own window.)
  *   · My Business  trades waiting on confirmation
  *
  * Both are the same real records the old home cards showed; neither is a
@@ -75,6 +81,7 @@ function useWindowNotice(slug) {
   const loadIdentity = useIdentityStore((s) => s.load);
   const movements = useStockStore((s) => s.movements);
   const fetchMovements = useStockStore((s) => s.fetchMovements);
+  const { office } = useOffice();
 
   useEffect(() => {
     if (slug === "my-wasta") loadIdentity();
@@ -84,10 +91,24 @@ function useWindowNotice(slug) {
 
   if (slug === "my-wasta") {
     const rank = rankFor({ vendor, identity });
-    if (rank && rank.level < 5 && rank.nextAction) {
-      return <SetupPrompt rank={rank} />;
-    }
-    return null;
+    const name = vendor?.business_name || vendor?.vendor_handle || "there";
+    const institution = office
+      ? {
+          name: office.name,
+          line: `${office.my_role || "Member"}${office.area ? ` · ${office.area}` : ""}`,
+        }
+      : null;
+    const page = {
+      published: Boolean(vendor?.vendor_handle) && identity?.intent !== "explore",
+      url: vendor?.vendor_handle ? `/p/${vendor.vendor_handle}` : null,
+      href: vendor?.vendor_handle ? `/p/${vendor.vendor_handle}` : null,
+    };
+    return (
+      <div className="space-y-3">
+        <IdentityStrip name={name} page={page} institution={institution} />
+        {rank && rank.level < 5 && rank.nextAction ? <SetupPrompt rank={rank} /> : null}
+      </div>
+    );
   }
 
   if (slug === "my-business") {

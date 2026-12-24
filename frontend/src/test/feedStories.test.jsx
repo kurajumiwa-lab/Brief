@@ -157,21 +157,27 @@ describe("stories lead the home feed", () => {
 });
 
 describe("no movement hides under a cover", () => {
-  it("has every section in the document at first render", () => {
+  it("has every fixed section in the document at first render — the week only when it is real", () => {
     renderFeed({
       stories: [editorial],
       nearby: [{ id: "n-1", kind: "listing", title: "Maize flour", price: "KES 180" }],
     });
+    // No movement hides under a cover: every fixed section is visible at
+    // first render, even empty. The one exception is Your week (the
+    // 2026-12-24 declutter): with no agenda, no tasks and no error it is
+    // an empty shell, and shells do not render.
     for (const id of [
       "feed-stories",
+      "feed-reads",
       "feed-nearby",
       "feed-events",
       "feed-opportunities",
       "feed-community",
-      "feed-you",
+      "feed-diaspora",
     ]) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }
+    expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
   });
 
   it("keeps each cover as its section's one named door", () => {

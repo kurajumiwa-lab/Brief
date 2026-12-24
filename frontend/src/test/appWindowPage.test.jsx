@@ -17,7 +17,7 @@ import { WINDOWS, windowBySlug } from "@/config/windows";
 // are mocked here so the notices can be asserted by state: mid-setup shows the
 // one next step in My Wasta; waiting trades show in My Business; nothing real
 // shows nothing at all.
-const { identityState, stockState } = vi.hoisted(() => ({
+const { identityState, stockState, officeState } = vi.hoisted(() => ({
   identityState: {
     contact: null,
     affiliation: null,
@@ -28,6 +28,7 @@ const { identityState, stockState } = vi.hoisted(() => ({
     movements: [],
     fetchMovements: () => Promise.resolve(),
   },
+  officeState: { office: null },
 }));
 
 vi.mock("@/stores/authStore", () => ({
@@ -41,6 +42,10 @@ vi.mock("@/stores/identityStore", () => ({
 
 vi.mock("@/stores/stockStore", () => ({
   useStockStore: (selector) => (selector ? selector(stockState) : stockState),
+}));
+
+vi.mock("@/hooks/useOffice", () => ({
+  useOffice: () => ({ office: officeState.office, loading: false, error: false }),
 }));
 
 function openWindow(slug, { path } = {}) {
@@ -60,6 +65,7 @@ beforeEach(() => {
   identityState.affiliation = null;
   identityState.licence = null;
   stockState.movements = [];
+  officeState.office = null;
 });
 
 describe("the opened window", () => {
@@ -200,6 +206,22 @@ describe("a window surfaces what is waiting inside it — only when something is
     expect(prompt).toHaveTextContent(/next step/i);
     const link = within(prompt).getByRole("link");
     expect(link.getAttribute("href")).toBeTruthy();
+  });
+
+  it("carries the identity strip in the My Wasta window — the page and its WhatsApp share", () => {
+    // The 2026-12-24 declutter took the identity card out of the home feed
+    // ("You" movement). Nothing was lost: it lives here, in the window that
+    // owns the person — page address, office, and the one-tap WhatsApp share.
+    officeState.office = { name: "Kisumu Hospitality Association", my_role: "Member", area: "Kisumu" };
+    openWindow("my-wasta");
+    const strip = screen.getByTestId("identity-strip");
+    expect(within(strip).getByText(/\/p\/amina/)).toBeInTheDocument();
+    expect(within(strip).getByText("Kisumu Hospitality Association")).toBeInTheDocument();
+    expect(within(strip).getByTestId("identity-share").getAttribute("href")).toMatch(
+      /^https:\/\/wa\.me\/\?text=/,
+    );
+    expect(within(strip).getByTestId("identity-share").getAttribute("href"))
+      .toContain(encodeURIComponent("/p/amina"));
   });
 
   it("shows waiting trades in the My Business window, and nothing when none wait", () => {

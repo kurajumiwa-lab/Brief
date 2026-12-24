@@ -42,6 +42,9 @@ vi.mock("@/components/onboarding/useSetupProgress", () => ({
 
 vi.mock("@/components/home/WeekBand", () => ({ default: () => null }));
 vi.mock("@/components/home/IdentityStrip", () => ({ default: () => null }));
+vi.mock("@/hooks/useOffice", () => ({
+  useOffice: () => ({ office: null, loading: false, error: false }),
+}));
 
 const rank = {
   level: 2,
@@ -107,10 +110,12 @@ describe("the counters are gone from Home and the next step moved with them", ()
     expect(screen.queryByTestId("live-activity")).not.toBeInTheDocument();
     expect(screen.queryByText("Get verified")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /next step/i })).not.toBeInTheDocument();
-    // The progress that IS personal stays, as a compact summary on the
-    // reader's own cover.
-    fireEvent.click(screen.getByTestId("bookmark-you"));
-    expect(screen.getByTestId("feed-you")).toHaveTextContent(/level 2 of 5/i);
+    // The declutter (2026-12-24): the identity card and the level facts
+    // left the feed entirely — rank lives on /you and in the My Wasta
+    // window. The feed shows Your week only when there is a real week.
+    expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("identity-strip")).not.toBeInTheDocument();
+    expect(screen.queryByText(/level 2 of 5/i)).not.toBeInTheDocument();
   });
 
   it("carries the next step inside the My Wasta window as a setup prompt", () => {

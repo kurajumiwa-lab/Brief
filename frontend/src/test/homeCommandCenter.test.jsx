@@ -68,11 +68,13 @@ describe("The desktop as a command centre", () => {
     try {
       renderHome();
       // A broken upstream must not empty the page: the desktop and the
-      // person's own identity all still render.
+      // discovery feed still render. (The identity strip left the feed in
+      // the 2026-12-24 declutter — it lives in the My Wasta window, pinned
+      // in appWindowPage, so the home stays honest without it.)
       expect(screen.getByTestId("home-hero")).toBeInTheDocument();
       expect(screen.getByTestId("wasta-desktop")).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId("bookmark-you"));
-      expect(screen.getByTestId("identity-strip")).toBeInTheDocument();
+      expect(screen.getByTestId("discover-feed")).toBeInTheDocument();
+      expect(screen.queryByTestId("identity-strip")).not.toBeInTheDocument();
       // Selling tools are not on Home at all — they live behind the My
       // Business window, so an upstream failure cannot strand them here.
       expect(screen.queryByRole("navigation", { name: "Business tools" })).not.toBeInTheDocument();
@@ -81,17 +83,16 @@ describe("The desktop as a command centre", () => {
     }
   });
 
-  it("merges page and home office into one identity strip with a WhatsApp share", () => {
+  it("keeps the identity out of the feed — page, office and WhatsApp share live in My Wasta", () => {
+    // The merged identity strip (page + home office + WhatsApp share) used
+    // to close the home feed's "You" movement. The 2026-12-24 declutter
+    // moved it whole into the My Wasta window — the pin for its content
+    // now lives in appWindowPage.test. Home itself must stay clean of it:
+    // one identity, one place, no duplicated navigation in the feed.
     renderHome();
-    fireEvent.click(screen.getByTestId("bookmark-you"));
-    const strip = screen.getByTestId("identity-strip");
-    expect(within(strip).getByText(/\/p\/ogallo/)).toBeInTheDocument();
-    expect(within(strip).getByText("Kisumu Hospitality Association")).toBeInTheDocument();
-    expect(within(strip).getByTestId("identity-share").getAttribute("href")).toMatch(
-      /^https:\/\/wa\.me\/\?text=/,
-    );
-    expect(within(strip).getByTestId("identity-share").getAttribute("href"))
-      .toContain(encodeURIComponent("/p/ogallo"));
+    expect(screen.queryByTestId("identity-strip")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("bookmark-you")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
   });
 
   it("shows dated rounds as a compact shelf with real join counts, not a second feed", () => {
