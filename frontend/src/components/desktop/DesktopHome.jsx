@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import HomeHero from "@/components/home/HomeHero";
 import PulseStrip from "@/components/body/PulseStrip";
 import QuickLaunch from "./QuickLaunch";
-import WorkspaceTile from "./WorkspaceTile";
+import AppWindowTile from "./AppWindowTile";
 import DiscoverFeed from "./DiscoverFeed";
+import ShelfHeader from "@/components/home/ShelfHeader";
 import { WINDOWS } from "@/config/windows";
 import { useReceiptStore } from "@/stores/receiptStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -16,13 +17,12 @@ import { editionsAPI } from "@/lib/api";
  *
  * Home has two identities now, and the line between them is the product:
  *
- *   UPPER — WASTA'S OPERATING SYSTEM (unified home, 2026-12-24)
- *     welcome · quick access (three) · the Wasta workspace (six compact
- *     tiles). Navigation architecture. Compact. It does not repeat itself.
- *     The workspace shows the six the redesign names; Wasta Editions is
- *     covered by the Stories section directly below and Profile lives in the
- *     fixed bottom navigation — the registry and every /apps route keep all
- *     eight windows exactly as they were.
+ *   UPPER — WASTA'S OPERATING SYSTEM
+ *     welcome · quick access · the eight windows. Navigation architecture.
+ *     Compact. It does not repeat itself.
+ *     (The workspace went back to the person's own "older version" on
+ *     2026-12-24 — the eight application tiles, exactly as they were. The
+ *     lower feed keeps the unified order, further decluttered.)
  *
  *   LOWER — WASTA'S LIVING NEIGHBOURHOOD
  *     One editorial flow, nothing hidden under a cover: the network's stories
@@ -51,14 +51,6 @@ import { editionsAPI } from "@/lib/api";
  * The props are the contract TodayPage has always passed; every one of them is
  * real data from a real endpoint. Nothing here invents a count.
  */
-// The unified home's workspace, exactly as the redesign names it. Wasta
-// Editions and My Wasta keep their registry entries and routes; the Stories
-// section directly below carries the editions, and the bottom navigation
-// carries Profile.
-const HOME_WORKSPACE_SLUGS = [
-  "marketplace", "around-you", "work-and-earn", "my-business", "community", "rewards-and-wallet",
-];
-
 export default function DesktopHome({
   name = "there",
   firstName,
@@ -171,13 +163,6 @@ export default function DesktopHome({
     return map;
   }, [dealMatches.length, nearbyMatches.length, taskData, attention, page, vouchersReady]);
 
-  // The six workspace tiles the redesign names, in its order. The registry
-  // (WINDOWS) stays the single source of destinations — this is a home
-  // presentation choice, not a new map.
-  const workspaceTiles = HOME_WORKSPACE_SLUGS
-    .map((slug) => WINDOWS.find((win) => win.slug === slug))
-    .filter(Boolean);
-
   return (
     <div
       className="mx-auto w-full max-w-5xl space-y-5 sm:space-y-6"
@@ -204,20 +189,20 @@ export default function DesktopHome({
       {/* 02 · the fast lane */}
       <QuickLaunch />
 
-      {/* 04 · the Wasta workspace — compact application doors (the redesign's
-          order and shape: a two-column grid of horizontal cards, the window's
-          own colour, no caption repeating what the folder says inside). */}
+      {/* 03 · the desktop itself — the product's whole map. Back to the
+          person's own "older version" (2026-12-24): eight application tiles,
+          exactly as they were. */}
       <section aria-labelledby="desktop-heading" data-testid="wasta-desktop">
-        <h2
+        <ShelfHeader
           id="desktop-heading"
-          className="text-base font-bold tracking-tight text-ink-1 sm:text-lg"
-        >
-          Your Wasta workspace
-        </h2>
-        <ul className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {workspaceTiles.map((win) => (
+          eyebrow="The desktop"
+          title="Your Wasta desktop"
+          sentence="Eight windows. Tap one to open it — every folder inside works."
+        />
+        <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+          {WINDOWS.map((win, index) => (
             <li key={win.slug}>
-              <WorkspaceTile window={win} badge={badges[win.slug] || null} />
+              <AppWindowTile window={win} index={index} badge={badges[win.slug] || null} />
             </li>
           ))}
         </ul>

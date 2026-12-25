@@ -14,7 +14,6 @@ import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
 import StatusCarousel from "@/components/status/StatusCarousel";
 import CuratedEdit from "@/components/home/CuratedEdit";
 import WhyWasta from "@/components/home/WhyWasta";
-import IdentityStrip from "@/components/home/IdentityStrip";
 import WeekBand from "@/components/home/WeekBand";
 import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
 import DailyBriefCard from "@/components/digest/DailyBriefCard";
@@ -56,7 +55,8 @@ import { useOutsideStore } from "@/stores/outsideStore";
  *   EVENTS     dated rounds and what's on
  *   WORK       the two honest destinations, counts or no counts
  *   COMMUNITY  the neighbourhood talk and the meet-nearby layer
- *   YOU        identity, honest facts, and the week when there is one
+ *   YOUR WEEK  the agenda, the tasks, the trade confirmations — slim, and
+ *              only when it is real (identity and facts live in My Wasta)
  *
  * Below them, Your bookmarks keeps the reader's own collection of covers —
  * authored through the "+", each one a direct door. That is the only shelf
@@ -84,10 +84,6 @@ export default function DiscoverFeed({
   deals = [],
   community = [],
   region = null,
-  name = "there",
-  page = {},
-  institution = null,
-  rank = null,
   workCount = 0,
   stories = [],
   agenda = [],
@@ -116,17 +112,13 @@ export default function DiscoverFeed({
       return hub ? { lat: hub.lat, lng: hub.lng, radius_km: REGION_SCOPE_RADIUS_KM } : null;
     })();
 
-  // Honest progress facts — each one shown only when it is true.
-  const facts = [];
-  if (rank) facts.push(`Level ${rank.level} of 5`);
-  if (page?.counts?.trades) facts.push(`${page.counts.trades} trade${page.counts.trades === 1 ? "" : "s"} completed`);
-  if (page?.counts?.offers) facts.push(`${page.counts.offers} offer${page.counts.offers === 1 ? "" : "s"} live`);
-  if (page?.counts?.verified) facts.push("Verified");
-
-  // The week is OPTIONAL: its disclosure exists only when there is something
-  // in it to disclose. An empty "Your week" shell is an empty counter.
+  // The week is OPTIONAL, and the declutter tightened what "something" means
+  // (2026-12-24): a booked agenda, a real task, a load in flight, or an error
+  // worth saying. "Nothing booked" with nothing else is a shell — and a shell
+  // is an empty counter.
+  const weekHasWork = (taskData?.days || []).some((day) => (day.available || 0) > 0);
   const hasWeek =
-    agenda.length > 0 || agendaLoading || Boolean(agendaError) || Boolean(taskData);
+    agenda.length > 0 || agendaLoading || Boolean(agendaError) || weekHasWork;
 
   // THE MOVEMENTS — system covers as section marks, in the order the
   // neighbourhood moves. The story layer leads: that is the drift.
@@ -277,12 +269,12 @@ export default function DiscoverFeed({
           {happening.length > 0 ? (
             <HappeningShelf items={happening} region={region} embedded />
           ) : (
-            <div className="rounded-xl border border-dashed border-edge-2 bg-surface-0 px-4 py-3.5">
-              <p className="text-sm font-bold text-ink-1">Nothing scheduled near you yet</p>
-              <p className="mt-0.5 text-2xs leading-relaxed text-ink-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-edge-2 bg-surface-0 px-3.5 py-2.5">
+              <p className="min-w-0 text-2xs leading-relaxed text-ink-3">
+                <span className="font-bold text-ink-1">Nothing scheduled near you yet.</span>{" "}
                 A round starts with one person setting a time and a meeting place.
               </p>
-              <Link to="/create" className="ds-cta mt-2.5 min-h-9 px-3 text-2xs">Publish a round or event</Link>
+              <Link to="/create" className="shrink-0 text-2xs font-bold text-brand-700 dark:text-brand-300">Publish a round or event</Link>
             </div>
           )}
         </div>
@@ -332,16 +324,14 @@ export default function DiscoverFeed({
               <FeaturedDealsShelf deals={deals} embedded />
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-5">
-              <p className="text-sm font-bold text-ink-1">
-                Nothing is listed {region ? `in ${region.name}` : "near you"} yet
-              </p>
-              <p className="mt-1 text-2xs leading-relaxed text-ink-3">
+            <div className="rounded-xl border border-dashed border-edge-2 bg-surface-0 px-3.5 py-2.5">
+              <p className="text-2xs leading-relaxed text-ink-3">
+                <span className="font-bold text-ink-1">Nothing is listed {region ? `in ${region.name}` : "near you"} yet.</span>{" "}
                 Be the first — a listing, a service, a round or a request all appear here.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link to="/create" className="ds-cta min-h-10 px-4 text-xs">Publish something</Link>
-                <Link to={moreHref} className="ds-cta-secondary min-h-10 px-4 text-xs">Look further out</Link>
+              <div className="mt-1.5 flex flex-wrap gap-3">
+                <Link to="/create" className="text-2xs font-bold text-brand-700 dark:text-brand-300">Publish something</Link>
+                <Link to={moreHref} className="text-2xs font-bold text-ink-3">Look further out</Link>
               </div>
             </div>
           )}
@@ -378,23 +368,16 @@ export default function DiscoverFeed({
         </div>
       </section>
 
-{/* ── YOU — identity, honest facts, the week when there is one ──── */}
-      <section data-testid="feed-you" aria-label="You">
-        <SectionMark cover={covers.you} live={live} doorHref={doorHref} />
-        <div className="mt-2.5 rounded-2xl bg-surface-1 p-4 shadow-sm">
-          <IdentityStrip name={name} page={page} institution={institution} />
-          {facts.length > 0 && (
-            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-semibold text-ink-3">
-              <UserRound size={12} className="text-ink-4" aria-hidden="true" />
-              {facts.map((fact) => (
-                <span key={fact} className="rounded-full bg-surface-2 px-2.5 py-1 text-ink-2">
-                  {fact}
-                </span>
-              ))}
-            </p>
-          )}
-          {/* THE WEEK, OPTIONAL. Nothing booked, no shell. */}
-          {hasWeek && (
+      {/* ── YOUR WEEK — slim, and only when it is real (declutter, 2026-12-24).
+          The identity card, the level facts and the My Wasta / Saved / Inbox
+          chips that used to live here duplicated the desktop tile directly
+          above and the bottom navigation below — one destination, one door.
+          What genuinely lives here is the week: the agenda, the tasks, the
+          trade confirmations. When there is none of that, this movement does
+          not render at all — no empty shell. ──────────────────────────── */}
+      {hasWeek && (
+      <section data-testid="feed-you" aria-label="Your week">
+          {(
             <details className="group mt-3 rounded-xl bg-surface-2/60 px-3.5 py-3" data-testid="your-week-details">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-ink-1 marker:hidden">
                 <span>
@@ -435,8 +418,8 @@ export default function DiscoverFeed({
               </div>
             </details>
           )}
-        </div>
       </section>
+      )}
 
 {/* ── YOUR BOOKMARKS — the reader's own covers, direct doors ────── */}
       <section aria-label="Your bookmarks" data-testid="your-bookmarks">
@@ -509,6 +492,11 @@ export default function DiscoverFeed({
  * sit beside the label: options above the browse, always (rule 3).
  */
 function SectionMark({ cover, live, doorHref }) {
+  // NO DUPLICATED NAVIGATION (declutter, 2026-12-24): a chip that opens the
+  // same destination as the cover's own door is a repeat — "The network",
+  // "What's on", "Groups" all simply re-opened the link beside them. The
+  // door stays; the echo goes.
+  const options = cover.options.filter((option) => option.to !== doorHref(cover));
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <Link
@@ -539,7 +527,7 @@ function SectionMark({ cover, live, doorHref }) {
       </Link>
         <span className="flex flex-wrap gap-1.5">
           {/* The Work cover's rows ARE its options — chips would repeat them. */}
-          {cover.key !== "work" && cover.options.map((option) => (
+          {cover.key !== "work" && options.map((option) => (
           <Link
             key={option.to + option.label}
             to={option.to}

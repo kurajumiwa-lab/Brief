@@ -63,7 +63,7 @@ describe("the unified home keeps the specification's order", () => {
     );
   });
 
-  it("walks the exact order: welcome, quick access, workspace, then the feed in its named sequence", () => {
+  it("walks the order: welcome, quick access, workspace, then the feed in its named sequence", () => {
     renderHome();
     const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
     const hero = screen.getByTestId("home-hero");
@@ -74,13 +74,16 @@ describe("the unified home keeps the specification's order", () => {
     expect(after(quick, workspace)).toBeTruthy();
     expect(after(workspace, feed)).toBeTruthy();
 
+    // The fixed sequence — Your week joins the end only when it is real
+    // (the declutter, 2026-12-24).
     const order = ["feed-stories", "feed-reads", "feed-community", "feed-opportunities",
-                   "feed-events", "feed-nearby", "feed-diaspora", "feed-you"];
+                   "feed-events", "feed-nearby", "feed-diaspora"];
     for (let index = 1; index < order.length; index += 1) {
       const before = screen.getByTestId(order[index - 1]);
       const next = screen.getByTestId(order[index]);
       expect(after(before, next), `${order[index]} should follow ${order[index - 1]}`).toBeTruthy();
     }
+    expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
   });
 });
 
@@ -97,18 +100,27 @@ describe("the compact shapes the specification draws", () => {
     expect(screen.queryByTestId("quick-inbox")).not.toBeInTheDocument();
   });
 
-  it("the workspace is six compact horizontal cards, no captions repeating the folders", () => {
+  it("the workspace is back to the eight application tiles, the person's own older version", () => {
     renderHome();
+    // RESTORED (2026-12-24, the person's explicit word): the desktop tiles —
+    // "Your Wasta desktop / Eight windows. Tap one to open it — every folder
+    // inside works." — exactly as they were before the compact experiment.
     const workspace = screen.getByTestId("wasta-desktop");
-    expect(workspace).toHaveTextContent("Your Wasta workspace");
-    // The old heading and its explanatory sentence are gone.
-    expect(workspace).not.toHaveTextContent(/eight windows/i);
+    expect(workspace).toHaveTextContent("Your Wasta desktop");
+    expect(workspace).toHaveTextContent(/eight windows\. tap one to open it/i);
     const tiles = workspace.querySelectorAll("[data-testid^='window-']");
-    expect(tiles).toHaveLength(6);
+    expect(tiles).toHaveLength(8);
     for (const tile of tiles) {
       expect(tile).toHaveAttribute("href", expect.stringMatching(/^\/apps\//));
-      expect(tile.textContent.split(" ").length).toBeLessThan(6); // a name, not a caption
     }
+  });
+
+  it("the week is a slim movement that exists only when it is real", () => {
+    renderHome();
+    // No agenda, no tasks, no error → no week section at all. The identity
+    // card and level facts live in the My Wasta window, not in the feed.
+    expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("identity-strip")).not.toBeInTheDocument();
   });
 
   it("prints the paid-placement disclosure once, not under every section", () => {

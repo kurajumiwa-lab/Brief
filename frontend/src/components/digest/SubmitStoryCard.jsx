@@ -19,7 +19,9 @@ const DESKS = [
  * money) plus a byline and the desk's editing. Lives in the feed; expands
  * inline; no new destination.
  */
-export default function SubmitStoryCard() {
+export default function SubmitStoryCard({ compact = false }) {
+  // `compact` (the home declutter, 2026-12-24): one quieter row until opened —
+  // the same desk, the same rewards, less height on the scroll.
   const token = useAuthStore((s) => s.token);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ desk: "enterprise", title: "", body: "" });
@@ -46,7 +48,9 @@ export default function SubmitStoryCard() {
   return (
     <article
       data-testid="submit-story"
-      className="mt-4 rounded-2xl border border-dashed border-zinc-300 bg-stone-50 p-4"
+      className={compact
+        ? "mt-3 rounded-xl border border-dashed border-zinc-300 bg-stone-50 px-3.5 py-2.5"
+        : "mt-4 rounded-2xl border border-dashed border-zinc-300 bg-stone-50 p-4"}
     >
       <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
         <PenLine size={13} aria-hidden="true" />
