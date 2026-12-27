@@ -151,10 +151,10 @@ describe("The desktop home puts nearby trade, rounds and deals in one discovery 
     // ...and the window that carries them is one tap away.
     const business = screen.getByTestId("window-my-business");
     expect(business).toHaveAttribute("href", "/apps/my-business");
-    // The unified home (2026-12-24): editorial discovery is the Stories
-    // section right here in the feed — and the Wasta Editions window keeps
-    // its registry entry and route, one tap from the drawer.
-    expect(screen.getByTestId("feed-stories")).toBeInTheDocument();
+    // The unified home: editorial discovery is the Wasta Magazine movement
+    // right here in the feed — and the Wasta Editions window keeps its registry
+    // entry and route, one tap from the drawer.
+    expect(screen.getByTestId("feed-magazine-wrap")).toBeInTheDocument();
     const editions = windowBySlug("wasta-editions");
     expect(editions).toBeTruthy();
   });

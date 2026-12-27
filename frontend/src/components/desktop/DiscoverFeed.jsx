@@ -15,11 +15,11 @@ import StatusCarousel from "@/components/status/StatusCarousel";
 import CuratedEdit from "@/components/home/CuratedEdit";
 import WhyWasta from "@/components/home/WhyWasta";
 import WeekBand from "@/components/home/WeekBand";
-import { EditionLead, EditionRow } from "@/components/editions/EditionLead";
 import DailyBriefCard from "@/components/digest/DailyBriefCard";
 import BusinessPowerCard from "@/components/digest/BusinessPowerCard";
 import DigestEditions from "@/components/digest/DigestEditions";
 import SubmitStoryCard from "@/components/digest/SubmitStoryCard";
+import WastaMagazineShelf from "@/components/magazine/WastaMagazineShelf";
 import {
   addCustomBookmark,
   bookmarkImage,
@@ -49,8 +49,8 @@ import { useOutsideStore } from "@/stores/outsideStore";
  * hiding it. The cover's picture is still its one named door — tapping the
  * mark opens the destination it has always opened.
  *
- *   STORIES    the network's editions lead the feed — editorial, product
- *              linked and sponsored, each labelled where it is read
+ *   MAGAZINE   published Wasta Magazine records lead the feed. Attached
+ *              Editions promotions stay in their own product and reader.
  *   NEAR YOU   statuses, nearby trade and live deals, nearest first
  *   EVENTS     dated rounds and what's on
  *   WORK       the two honest destinations, counts or no counts
@@ -150,51 +150,16 @@ export default function DiscoverFeed({
 
   return (
     <section aria-label="Discovery feed" data-testid="discover-feed" className="space-y-6">
-{/* ── STORIES — the editorial layer leads the feed ───────────────── */}
-      <section data-testid="feed-stories" aria-label="Stories">
-        <SectionMark cover={covers.stories} live={live} doorHref={doorHref} />
-        <div className="mt-1 flex items-center justify-between px-0.5">
-          <p className="text-2xs font-medium text-ink-4">The African Stories Network</p>
-          <Link to="/editions" className="text-2xs font-bold text-brand-700 dark:text-brand-300" data-testid="stories-see-all">
-            See all →
-          </Link>
-        </div>
-        {stories.length > 0 ? (
-          <div className="mt-2.5 space-y-2">
-            <EditionLead edition={stories[0]} compact />
-            {stories.length > 1 && (
-              <ul className="divide-y divide-edge-1 overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
-                {stories.slice(1, 3).map((edition) => (
-                  <EditionRow key={edition.id || edition.slug} edition={edition} />
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          /* No stories, no invention — one quiet line so a passer-by still
-             learns the shelf exists and can be its first voice. */
-          <div className="mt-2.5 rounded-2xl border border-dashed border-edge-2 bg-surface-0 px-4 py-3">
-            <p className="text-xs leading-relaxed text-ink-3">
-              Stories, product news and partner messages publish here.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Link to="/editions" className="ds-cta-secondary min-h-9 px-3 text-2xs">
-                Read the network
-              </Link>
-              <Link to="/editions/new" className="ds-cta min-h-9 px-3 text-2xs">
-                Write the first one
-              </Link>
-            </div>
-          </div>
-        )}
-        {/* Today's brief and the Business Power question stand with the
-            stories — editorial content in the editorial movement. The
-            condensed reads move to their own place in the order below. */}
+{/* ── WASTA MAGAZINE — Stories are absorbed into the publication ───── */}
+      <section data-testid="feed-magazine-wrap" aria-label="Wasta Magazine" className="space-y-3">
+        <WastaMagazineShelf items={stories} cover={covers.magazine} />
         <DailyBriefCard />
         <BusinessPowerCard />
       </section>
 
-      {/* ── CONDENSED READS — compact preview cards (spec position 6) ──── */}
+      {/* Condensed reads and the original story-submission desk stay in their
+          own movement. They are not magazine cards and never re-label an
+          Editions promotion as editorial magazine content. */}
       <section data-testid="feed-reads" aria-label="Condensed reads">
         <DigestEditions />
         <SubmitStoryCard />
@@ -420,6 +385,7 @@ export default function DiscoverFeed({
           )}
       </section>
       )}
+
 
 {/* ── YOUR BOOKMARKS — the reader's own covers, direct doors ────── */}
       <section aria-label="Your bookmarks" data-testid="your-bookmarks">

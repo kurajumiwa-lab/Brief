@@ -96,14 +96,14 @@ describe("stories lead the home feed", () => {
       "Sugar prices are quiet — for now",
     );
     // The parts dots are the edition's own slides.
-    expect(within(lead).getByText("3 slides")).toBeInTheDocument();
+    expect(within(lead).getByText(/3 slides/)).toBeInTheDocument();
   });
 
   it("wears the desk it belongs to, so 'all over' articles have a home", () => {
     renderFeed({ stories: [editorial] });
     const lead = screen.getByTestId("story-lead");
     expect(within(lead).getByText("Story")).toBeInTheDocument();
-    expect(within(lead).getByText("The Enterprise Journal")).toBeInTheDocument();
+    expect(within(lead).getByText(/The Enterprise Journal/)).toBeInTheDocument();
   });
 
   it("labels a paid partnership where it is read, and editorial where it is not", () => {
@@ -148,10 +148,10 @@ describe("stories lead the home feed", () => {
   it("says where stories will publish when none exist — and writes none", () => {
     renderFeed({ stories: [] });
     expect(screen.queryByTestId("story-lead")).not.toBeInTheDocument();
-    expect(screen.getByText(/publish here/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /write the first one/i })).toHaveAttribute(
+    expect(screen.getByText(/publish a story/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /publish a story/i })).toHaveAttribute(
       "href",
-      "/editions/new",
+      "/magazine/publish",
     );
   });
 });
@@ -167,7 +167,7 @@ describe("no movement hides under a cover", () => {
     // 2026-12-24 declutter): with no agenda, no tasks and no error it is
     // an empty shell, and shells do not render.
     for (const id of [
-      "feed-stories",
+      "feed-magazine-wrap",
       "feed-reads",
       "feed-nearby",
       "feed-events",
@@ -184,9 +184,9 @@ describe("no movement hides under a cover", () => {
     renderFeed({});
     const near = screen.getByTestId("bookmark-nearby");
     expect(near).toHaveAccessibleName(/explore nearby/i);
-    const storiesDoor = screen.getByTestId("bookmark-stories");
-    expect(storiesDoor).toHaveAccessibleName(/read more/i);
-    expect(storiesDoor).toHaveAttribute("href", "/editions");
+    const storiesDoor = screen.getByTestId("bookmark-magazine");
+    expect(storiesDoor).toHaveAccessibleName(/open wasta magazine/i);
+    expect(storiesDoor).toHaveAttribute("href", "/magazine");
   });
 
   it("keeps the reader's own covers as direct doors, with the add kept", () => {

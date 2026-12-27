@@ -68,6 +68,23 @@ def _in_good_standing():
     )
 
 
+def _public_magazine_status():
+    """SQL counterpart of the magazine's editorial-publication guard.
+
+    Legacy attached Editions have a NULL department and keep their original
+    behavior. A magazine row must be community-published, or have completed
+    editorial review, before its status can make it public.
+    """
+    return or_(
+        Edition.department.is_(None),
+        Edition.publication_path == "community",
+        and_(
+            Edition.publication_path.in_(["editorial", "featured"]),
+            Edition.review_status.in_(["approved", "published"]),
+        ),
+    )
+
+
 async def _unique_slug(db: AsyncSession, title: str) -> str:
     base = SLUG_STRIP.sub("-", title.lower()).strip("-")[:60].strip("-") or "edition"
     for _ in range(6):
@@ -153,6 +170,15 @@ def _summary(edition: Edition, vendor: Vendor, profile: VendorProfile | None,
         "category": edition.subject_kind,
         "category_label": templates.CATEGORIES[edition.subject_kind],
         "section": edition.section,
+        # Magazine metadata is additive. Legacy attached editions have no
+        # department and therefore do not appear in the magazine feed.
+        "format": edition.format or ("article" if edition.subject_kind == "story" else None),
+        "department": edition.department,
+        "featured": edition.featured,
+        "tags": edition.tags or [],
+        "attribution": edition.attribution or "",
+        "comic_series_id": str(edition.comic_series_id) if edition.comic_series_id else None,
+        "episode_number": edition.episode_number,
         "cover_url": edition.cover_url,
         "cover_tone": edition.cover_tone,
         "slide_count": len(edition.slides or []),
@@ -181,6 +207,16 @@ async def _summaries(db: AsyncSession, rows, *, full: bool = False, viewer: Vend
                 "created_at": edition.created_at.isoformat() if edition.created_at else None,
                 "updated_at": edition.updated_at.isoformat() if edition.updated_at else None,
                 "is_mine": bool(viewer and viewer.id == edition.publisher_id) or mine,
+            })
+        if mine or (full and viewer and viewer.id == edition.publisher_id):
+            # Workflow and rights declarations belong to the author/editor,
+            # never to a public feed card or reader response.
+            item.update({
+                "publication_path": edition.publication_path,
+                "review_status": edition.review_status,
+                "scheduled_for": edition.scheduled_for.isoformat() if edition.scheduled_for else None,
+                "image_permission": edition.image_permission,
+                "rights_confirmed": edition.rights_confirmed,
             })
         out.append(item)
     return out
@@ -219,8 +255,13 @@ async def create(db: AsyncSession, actor: Vendor, body: EditionIn) -> dict:
         cover_url=body.cover_url or None,
         cover_tone=body.cover_tone,
         section=body.section,
+        # New standalone stories join Wasta Magazine immediately; attached
+        # event/seller/service/group promotions keep a NULL magazine department.
+        format="article" if kind == "story" else None,
+        department="stories" if kind == "story" else None,
         slides=stored,
         destination_url=body.destination_url or None,
+        review_status="published" if body.publish else "not_submitted",
         status="published" if body.publish else "draft",
         published_at=now if body.publish else None,
     )
@@ -241,6 +282,27 @@ async def owned(db: AsyncSession, actor: Vendor, edition_id: UUID) -> Edition:
 async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: EditionPatch) -> dict:
     edition = await owned(db, actor, edition_id)
     sent = patch.model_dump(exclude_unset=True)
+    if edition.department is not None:
+        # Keep the old composer compatible with the same magazine guards as
+        # the magazine composer. Section/destination fields are legacy Editions
+        # controls and remain available; everything else uses the magazine
+        # schema so visual-panel, rights and review rules cannot be bypassed.
+        from app.modules.magazine import service as magazine_service
+        from app.modules.magazine.schemas import MagazinePublicationPatch
+
+        legacy_only = {
+            key: sent.pop(key) for key in ("section", "destination_url") if key in sent
+        }
+        for key, value in legacy_only.items():
+            setattr(edition, key, value)
+        if sent:
+            magazine_patch = MagazinePublicationPatch.model_validate(sent)
+            # magazine_service.update commits the shared session, including
+            # the legacy section/destination fields applied above.
+            return await magazine_service.update(db, actor, edition_id, magazine_patch)
+        await db.commit()
+        return await _one(db, edition.id, actor, own=True)
+
     if "title" in sent:
         edition.title = patch.title
     if "summary" in sent:
@@ -268,6 +330,12 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Editi
 async def publish(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     edition = await owned(db, actor, edition_id)
     require_publisher(actor)
+    if edition.department is not None:
+        # Magazine records share this table, but their publication workflow
+        # belongs to the magazine service. In particular, the legacy endpoint
+        # must never approve an editorial/featured submission for its author.
+        from app.modules.magazine import service as magazine_service
+        return await magazine_service.publish(db, actor, edition_id)
     await subjects.authorize(db, actor, edition.subject_kind, edition.subject_id)
     if edition.subject_kind == "sponsored" and not edition.destination_url:
         raise HTTPException(422, "A sponsored edition needs a destination link")
@@ -281,6 +349,11 @@ async def publish(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
 
 async def unpublish(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     edition = await owned(db, actor, edition_id)
+    if edition.department is not None:
+        # Clearing a magazine schedule is part of withdrawal; otherwise a
+        # later feed/read could release the old date and make it public again.
+        from app.modules.magazine import service as magazine_service
+        return await magazine_service.unpublish(db, actor, edition_id)
     edition.status = "draft"
     await db.commit()
     return await _one(db, edition.id, actor, own=True)
@@ -294,6 +367,9 @@ async def remove(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     it again. Deleting the words someone wrote is not this product's job.
     """
     edition = await owned(db, actor, edition_id)
+    if edition.department is not None:
+        from app.modules.magazine import service as magazine_service
+        return await magazine_service.remove(db, actor, edition_id)
     edition.status = "removed"
     await db.commit()
     return await _one(db, edition.id, actor, own=True)
@@ -311,13 +387,17 @@ async def _one(db: AsyncSession, edition_id: UUID, viewer: Vendor | None, *, own
 async def feed(db: AsyncSession, viewer: Vendor | None, *, category: str | None = None,
                section: str | None = None,
                q: str = "", publisher: str = "", offset: int = 0, limit: int = 24) -> dict:
-    stmt = _listing_publisher().where(Edition.status == "published", _in_good_standing())
+    stmt = _listing_publisher().where(
+        Edition.status == "published",
+        _in_good_standing(),
+        _public_magazine_status(),
+    )
     if category:
         stmt = stmt.where(Edition.subject_kind == category)
     if section:
         stmt = stmt.where(Edition.section == section)
     if publisher:
-        stmt = stmt.where(Vendor.vendor_handle == publisher.lower().lstrip("@"))
+        stmt = stmt.where(Vendor.vendor_handle == publisher.strip().lower().lstrip("@"))
     if q:
         term = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         like = f"%{term}%"
@@ -343,6 +423,12 @@ async def detail(db: AsyncSession, slug: str, viewer: Vendor | None) -> dict:
     if row is None:
         raise HTTPException(404, "That edition could not be found")
     edition, vendor, _ = row
+    if edition.department is not None:
+        # Magazine records have one visibility policy at both HTTP entry
+        # points. Delegating here prevents the legacy URL from bypassing a
+        # dormant/discoverable=false or editorial-review guard.
+        from app.modules.magazine import service as magazine_service
+        return await magazine_service.detail(db, slug, viewer)
     is_mine = bool(viewer and viewer.id == edition.publisher_id)
     if edition.status != "published" and not is_mine:
         raise HTTPException(404, "That edition could not be found")
@@ -366,9 +452,23 @@ async def mine(db: AsyncSession, actor: Vendor) -> dict:
 async def count(db: AsyncSession, slug: str, field: str) -> bool:
     """One atomic increment. False when there is no published edition to count."""
     column = getattr(Edition, field)
+    # Legacy attached Editions retain their existing direct-link counters.
+    # Magazine records use the same public visibility predicate as their read
+    # routes, so a hidden link cannot manufacture an open or tap.
+    publicly_visible = and_(
+        _public_magazine_status(),
+        or_(
+            Edition.department.is_(None),
+            Edition.publisher_id.in_(select(Vendor.id).where(_in_good_standing())),
+        ),
+    )
     result = await db.execute(
         sa_update(Edition)
-        .where(Edition.slug == slug, Edition.status == "published")
+        .where(
+            Edition.slug == slug,
+            Edition.status == "published",
+            publicly_visible,
+        )
         .values({field: column + 1})
         .returning(Edition.id)
     )

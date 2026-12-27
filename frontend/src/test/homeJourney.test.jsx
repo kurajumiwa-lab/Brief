@@ -143,7 +143,7 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     // The unified home's order, further decluttered (2026-12-24): the story
     // layer leads, the diaspora offer closes the fixed sequence — and the
     // person's week appears after it ONLY when there is a real week.
-    const order = ["feed-stories", "feed-reads", "feed-community", "feed-opportunities", "feed-events", "feed-nearby", "feed-diaspora"];
+    const order = ["feed-magazine-wrap", "feed-reads", "feed-community", "feed-opportunities", "feed-events", "feed-nearby", "feed-diaspora"];
     for (let index = 1; index < order.length; index += 1) {
       const before = within(feed).getByTestId(order[index - 1]);
       const after = within(feed).getByTestId(order[index]);
@@ -155,7 +155,7 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     // Each movement wears its cover as one named door — picked, it opens
     // exactly the shelf the cover codes. Nothing waits to be revealed.
     const doors = [
-      ["bookmark-stories", "feed-stories", /^read more/i, "/editions"],
+      ["bookmark-magazine", "feed-magazine-wrap", /^open wasta magazine/i, "/magazine"],
       ["bookmark-nearby", "feed-nearby", /^explore nearby/i, regionPath(region)],
       ["bookmark-events", "feed-events", /^see what's on/i, "/events"],
       ["bookmark-work", "feed-opportunities", /^browse work/i, "/tasks"],
@@ -186,7 +186,7 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     // The you-cover left with the declutter (2026-12-24): its doors — My
     // Wasta, Saved, Inbox — duplicated the desktop tile and the bottom
     // navigation. The five remaining covers each carry their function.
-    for (const key of ["stories", "nearby", "events", "work", "community"]) {
+    for (const key of ["magazine", "nearby", "events", "work", "community"]) {
       expect(within(feed).getByTestId(`bookmark-${key}`).getAttribute("aria-label")).toBeTruthy();
     }
     expect(within(feed).queryByTestId("bookmark-you")).not.toBeInTheDocument();

@@ -731,6 +731,11 @@ async def payments_unavailable(request, exc):  # pragma: no cover - config depen
 from app.modules.grabhub.router import router as grabhub_router  # noqa: E402
 app.include_router(grabhub_router, prefix="/api/grabhub", tags=["GrabHub merchant pilot"])
 
+# Wasta Magazine shares the Editions content records and adds its own public
+# editorial identity, creator relationships and review desk.
+from app.modules.magazine.router import router as magazine_router  # noqa: E402
+app.include_router(magazine_router, prefix="/api/magazine", tags=["Wasta Magazine"])
+
 # Wasta Editions: a publishing engine for the whole ecosystem. An edition is a
 # presentation layer attached to a record that already exists — an event, a
 # co-buy, a seller, a service, a group — so the facts are never typed twice.

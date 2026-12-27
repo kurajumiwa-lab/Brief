@@ -18,7 +18,7 @@ import { MemoryRouter } from "react-router-dom";
 vi.setConfig({ testTimeout: 20000 });
 
 vi.mock("@/lib/api", () => ({
-  editionsAPI: { feed: vi.fn(() => Promise.resolve({ data: { items: [] } })) },
+  magazineAPI: { feed: vi.fn(() => Promise.resolve({ data: { items: [] } })) },
   receiptsAPI: { vouchers: vi.fn(() => Promise.resolve({ data: { vouchers: [] } })) },
   digestAPI: {
     items: vi.fn(() => Promise.resolve({ data: { items: [] } })),
@@ -46,6 +46,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import DesktopHome from "@/components/desktop/DesktopHome";
+import { magazineAPI } from "@/lib/api";
 
 const renderHome = () => render(
   <MemoryRouter>
@@ -76,7 +77,7 @@ describe("the unified home keeps the specification's order", () => {
 
     // The fixed sequence — Your week joins the end only when it is real
     // (the declutter, 2026-12-24).
-    const order = ["feed-stories", "feed-reads", "feed-community", "feed-opportunities",
+    const order = ["feed-magazine-wrap", "feed-reads", "feed-community", "feed-opportunities",
                    "feed-events", "feed-nearby", "feed-diaspora"];
     for (let index = 1; index < order.length; index += 1) {
       const before = screen.getByTestId(order[index - 1]);
@@ -148,14 +149,31 @@ describe("the compact shapes the specification draws", () => {
     expect(within(meet).getAllByRole("link")).toHaveLength(1);
   });
 
-  it("carries the stories section with its See all door and the publish invitation", () => {
+  it("carries the magazine with its landing door and publish invitation", () => {
     renderHome();
-    expect(screen.getByTestId("stories-see-all")).toHaveAttribute("href", "/editions");
+    expect(screen.getByTestId("bookmark-magazine")).toHaveAttribute("href", "/magazine");
     // With no editions published the shelf still says so, quietly, and
     // keeps both doors — read and write.
-    const stories = screen.getByTestId("feed-stories");
-    expect(stories).toHaveTextContent(/publish here/i);
-    expect(within(stories).getByRole("link", { name: /write the first one/i })).toHaveAttribute("href", "/editions/new");
+    const stories = screen.getByTestId("feed-magazine-wrap");
+    expect(stories).toHaveTextContent(/publish a story/i);
+    expect(within(stories).getByRole("link", { name: /publish a story/i })).toHaveAttribute("href", "/magazine/publish");
+  });
+
+  it("keeps attached Editions promotions out of the magazine shelf", async () => {
+    magazineAPI.feed.mockResolvedValueOnce({ data: { items: [
+      {
+        id: "magazine-1", slug: "real-magazine-story", title: "Real magazine story",
+        department: "stories", format: "article", category: "story", category_label: "Story",
+        publisher: { handle: "writer", name: "Writer" }, slides: [],
+      },
+      {
+        id: "edition-1", slug: "attached-partner-promotion", title: "Attached partner promotion",
+        category: "sponsored", category_label: "Sponsored", publisher: { handle: "partner", name: "Partner" },
+      },
+    ] } });
+    renderHome();
+    expect(await screen.findAllByText("Real magazine story")).not.toHaveLength(0);
+    expect(screen.queryByText("Attached partner promotion")).not.toBeInTheDocument();
   });
 });
 

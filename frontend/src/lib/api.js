@@ -1224,6 +1224,46 @@ export const editionsAPI = {
   },
 };
 
+// Wasta Magazine uses the same authenticated axios client and the same media
+// uploader as Editions. Its routes are a presentation/editorial layer over the
+// same records, not a second set of credentials or content APIs.
+export const magazineAPI = {
+  feed: (params = {}) => api.get("/magazine", { params: noEmpty(params) }),
+  departments: () => api.get("/magazine/departments"),
+  read: (slug) => api.get(`/magazine/${encodeURIComponent(slug)}`),
+  create: (body) => api.post("/magazine", body),
+  update: (id, body) => api.patch(`/magazine/${encodeURIComponent(id)}`, body),
+  mine: () => api.get("/magazine/mine"),
+  submit: (id) => api.post(`/magazine/${encodeURIComponent(id)}/submit`),
+  publish: (id) => api.post(`/magazine/${encodeURIComponent(id)}/publish`),
+  unpublish: (id) => api.post(`/magazine/${encodeURIComponent(id)}/unpublish`),
+  remove: (id) => api.delete(`/magazine/${encodeURIComponent(id)}`),
+  like: (slug) => api.post(`/magazine/${encodeURIComponent(slug)}/like`),
+  bookmark: (slug) => api.post(`/magazine/${encodeURIComponent(slug)}/bookmark`),
+  comment: (slug, body) => api.post(`/magazine/${encodeURIComponent(slug)}/comments`, { body }),
+  comics: () => api.get("/magazine/comics"),
+  comic: (id) => api.get(`/magazine/comics/${encodeURIComponent(id)}`),
+  createComic: (body) => api.post("/magazine/comics", body),
+  updateComic: (id, body) => api.patch(`/magazine/comics/${encodeURIComponent(id)}`, body),
+  reorderComic: (id, episode_ids) => api.post(`/magazine/comics/${encodeURIComponent(id)}/reorder`, { episode_ids }),
+  createEpisode: (id, body) => api.post(`/magazine/comics/${encodeURIComponent(id)}/episodes`, body),
+  creators: (params = {}) => api.get("/magazine/creators", { params: noEmpty(params) }),
+  bookmarks: () => api.get("/magazine/bookmarks"),
+  report: (slug, body) => api.post(`/magazine/${encodeURIComponent(slug)}/report`, body),
+  creator: (handle) => api.get(`/magazine/creators/${encodeURIComponent(handle)}`),
+  updateCreator: (body) => api.put("/magazine/creators/me", body),
+  follow: (handle) => api.post(`/magazine/creators/${encodeURIComponent(handle)}/follow`),
+  queue: () => api.get("/magazine/editorial/queue"),
+  myRole: () => api.get("/magazine/editorial/roles/me"),
+  grantRole: (body) => api.post("/magazine/editorial/roles", body),
+  review: (id, body) => api.post(`/magazine/editorial/${encodeURIComponent(id)}/review`, body),
+  feature: (id, featured = true) => api.post(`/magazine/editorial/${encodeURIComponent(id)}/feature`, { featured }),
+  takedown: (id, note = "") => api.post(`/magazine/editorial/${encodeURIComponent(id)}/takedown`, null, { params: noEmpty({ note }) }),
+  revisions: (id) => api.get(`/magazine/editorial/${encodeURIComponent(id)}/revisions`),
+  reports: () => api.get("/magazine/editorial/reports"),
+  resolveReport: (id, body) => api.post(`/magazine/editorial/reports/${encodeURIComponent(id)}/resolve`, body),
+};
+
 export default api;
 
 // ── MarketTrust: shops, till codes, reviews, points (Kenya · Ethiopia · Uganda) ──
