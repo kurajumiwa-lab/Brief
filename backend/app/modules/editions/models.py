@@ -21,6 +21,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -28,6 +29,8 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -55,6 +58,23 @@ SECTIONS = ("enterprise", "ideas", "experiences", "neighbourhoods", "networking-
 
 MAX_SLIDES = 12
 MIN_SLIDES = 2
+
+# Wasta Magazine is a presentation layer over the same Edition records. These
+# values deliberately live beside the edition schema: an existing story keeps
+# its row, slug, slides and publisher when it joins the magazine.
+MAGAZINE_DEPARTMENTS = (
+    "stories", "satire", "comics", "cartoons", "opinion", "photo_video",
+)
+MAGAZINE_FORMATS = (
+    "article", "satire", "comic", "cartoon", "opinion", "photo_story", "video_story",
+)
+PUBLICATION_PATHS = ("community", "editorial", "featured")
+REVIEW_STATUSES = (
+    "not_submitted", "received", "in_review", "approved", "rejected", "published",
+)
+IMAGE_PERMISSIONS = (
+    "not_applicable", "creator_owned", "licensed", "uploaded", "permission_pending",
+)
 
 
 def utc_now() -> datetime:
@@ -84,11 +104,42 @@ class Edition(Base):
             "subject_kind <> 'sponsored' OR destination_url IS NOT NULL",
             name="ck_editions_sponsored_destination",
         ),
+        CheckConstraint(
+            f"format IS NULL OR format IN {MAGAZINE_FORMATS}",
+            name="ck_editions_format",
+        ),
+        CheckConstraint(
+            f"department IS NULL OR department IN {MAGAZINE_DEPARTMENTS}",
+            name="ck_editions_department",
+        ),
+        CheckConstraint(
+            f"publication_path IN {PUBLICATION_PATHS}",
+            name="ck_editions_publication_path",
+        ),
+        CheckConstraint(
+            f"review_status IN {REVIEW_STATUSES}",
+            name="ck_editions_review_status",
+        ),
+        CheckConstraint(
+            f"image_permission IN {IMAGE_PERMISSIONS}",
+            name="ck_editions_image_permission",
+        ),
+        CheckConstraint(
+            "episode_number IS NULL OR episode_number > 0",
+            name="ck_editions_episode_number",
+        ),
+        # NULL series/episode pairs remain ordinary standalone comics. Within
+        # one series, PostgreSQL enforces one row per reading position.
+        UniqueConstraint(
+            "comic_series_id", "episode_number", name="uq_editions_comic_episode"
+        ),
         # The three shapes the product actually queries: the public feed, a
         # publisher's own list, and "every edition about this one record".
         Index("ix_editions_feed", "status", "published_at"),
         Index("ix_editions_publisher", "publisher_id", "created_at"),
         Index("ix_editions_subject", "subject_kind", "subject_id"),
+        Index("ix_editions_magazine", "department", "status", "published_at"),
+        Index("ix_editions_magazine_featured", "featured", "published_at"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4,
@@ -112,6 +163,33 @@ class Edition(Base):
     slides = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     # Only a sponsored edition carries one: where the reader is sent.
     destination_url = Column(String(500), nullable=True)
+
+    # Wasta Magazine metadata. NULL on a legacy attached edition means it is
+    # still an Editions promotion, not a magazine department. Standalone
+    # stories are backfilled to article/stories by migration 0111.
+    format = Column(String(24), nullable=True)
+    department = Column(String(24), nullable=True)
+    publication_path = Column(
+        String(24), nullable=False, default="community", server_default="community"
+    )
+    review_status = Column(
+        String(24), nullable=False, default="not_submitted", server_default="not_submitted"
+    )
+    featured = Column(Boolean, nullable=False, default=False, server_default="false")
+    scheduled_for = Column(DateTime, nullable=True)
+    editorial_note = Column(Text, nullable=True)
+    attribution = Column(String(240), nullable=True)
+    image_permission = Column(
+        String(40), nullable=False, default="not_applicable", server_default="not_applicable"
+    )
+    rights_confirmed = Column(Boolean, nullable=False, default=False, server_default="false")
+    tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    comic_series_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("magazine_comic_series.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    episode_number = Column(Integer, nullable=True)
 
     status = Column(String(16), nullable=False, default="draft", server_default="draft")
     # Two counters, never money. They tell a publisher whether the edition was

@@ -139,6 +139,16 @@ const BriefPage = lazy(() => import("@/pages/digest/BriefPage"));
 const EditionsPolicyPage = lazy(() => import("@/pages/editions/EditionsPolicyPage"));
 const EditionViewerPage = lazy(() => import("@/pages/editions/EditionViewerPage"));
 const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerPage"));
+// Wasta Magazine is a separate public editorial identity over the same
+// publishing engine. Reading routes stay public; the studio and review desk
+// are registered inside the authenticated shell below.
+const MagazineHome = lazy(() => import("@/pages/magazine/MagazineHome"));
+const MagazineDepartment = lazy(() => import("@/pages/magazine/MagazineDepartment"));
+const MagazineReader = lazy(() => import("@/pages/magazine/MagazineReader"));
+const MagazineSeriesPage = lazy(() => import("@/pages/magazine/MagazineSeriesPage"));
+const CreatorProfilePage = lazy(() => import("@/pages/magazine/CreatorProfilePage"));
+const MagazinePublish = lazy(() => import("@/pages/magazine/MagazinePublish"));
+const EditorialDesk = lazy(() => import("@/pages/magazine/EditorialDesk"));
 // Soko, the commercial network. The list, one listing and a shared link are
 // public, because a share arrives in WhatsApp and has to open for whoever
 // receives it. The desk — listing, answering, licensing — is a member's.
@@ -453,6 +463,14 @@ function AppRoutes() {
       <Route path="/editions/feed" element={<EditionsPage />} />
       <Route path="/editions/policies" element={<EditionsPolicyPage />} />
       <Route path="/editions/:slug" element={<EditionViewerPage />} />
+      {/* Wasta Magazine: public cover, departments, series, creators and
+          SEO-friendly publication reads. Static studio/review routes below
+          outrank the publication slug route in React Router. */}
+      <Route path="/magazine" element={<MagazineHome />} />
+      <Route path="/magazine/department/:department" element={<MagazineDepartment />} />
+      <Route path="/magazine/comics/:seriesId" element={<MagazineSeriesPage />} />
+      <Route path="/magazine/creators/:handle" element={<CreatorProfilePage />} />
+      <Route path="/magazine/:slug" element={<MagazineReader />} />
       {/* Soko: the open list, one listing, and the two link landings. A
           stranger reads; a member acts; the server enforces both. */}
       <Route path="/soko" element={<SokoPage />} />
@@ -606,6 +624,10 @@ function AppRoutes() {
           <Route path="/parks" element={<ParksPage />} />
           <Route path="/parks/:slug" element={<ParkDetailPage />} />
           <Route path="/create" element={<CreatePage />} />
+          {/* Magazine publishing and editorial administration stay behind the
+              existing account gate; the API enforces roles independently. */}
+          <Route path="/magazine/publish" element={<MagazinePublish />} />
+          <Route path="/magazine/editorial" element={<EditorialDesk />} />
           {/* Publishing an edition. Declared inside the shell so a signed-in
               publisher keeps their tabs; `/editions/new` is a static segment
               and therefore outranks the public `/editions/:slug` viewer. */}

@@ -34,8 +34,9 @@
  *    nowhere as lesser — a user's cover obeys every rule above.
  *
  * 6. PREVIEWS SHOW REAL SHELVES. Merch previews live records, events preview
- *    the happening shelf, publications preview real editions. An empty shelf
- *    previews its honest empty state — never invented content.
+ *    the happening shelf, and the magazine previews published magazine
+ *    records (which share Editions rows). An empty shelf previews its honest
+ *    empty state — never invented content.
  */
 
 import { photoFor, photoUrl } from "@/lib/photos";
@@ -79,6 +80,8 @@ export const DESTINATIONS = [
   { value: "/network?tab=suggested", label: "Connections" },
   { value: "/noticeboard", label: "Noticeboard" },
   { value: "/editions", label: "Wasta Editions" },
+  { value: "/magazine", label: "Wasta Magazine" },
+  { value: "/magazine/publish", label: "Publish with Wasta" },
   { value: "/templates", label: "Templates" },
   { value: "/news", label: "Wasta news" },
   { value: "/discover/favorites", label: "Saved" },
@@ -153,16 +156,16 @@ export const SYSTEM_BOOKMARKS = [
     ],
   },
   {
-    key: "stories",
-    label: "Stories",
-    heroLabel: "Read more",
-    testId: "feed-stories",
+    key: "magazine",
+    label: "Magazine",
+    heroLabel: "Open Wasta Magazine",
+    testId: "feed-magazine-wrap",
     image: "hero-market",
-    target: "/editions",
+    target: "/magazine",
     options: [
-      { label: "The network", to: "/editions" },
-      { label: "Publish", to: "/editions/new" },
-      { label: "Templates", to: "/templates" },
+      { label: "Stories Desk", to: "/magazine/department/stories" },
+      { label: "Comics", to: "/magazine/department/comics" },
+      { label: "Publish", to: "/magazine/publish" },
     ],
   },
   {

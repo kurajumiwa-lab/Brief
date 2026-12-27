@@ -109,6 +109,20 @@ export default {
           line: token("mk-line"),
           green: token("mk-green"),
         },
+        // Wasta Magazine's editorial palette. These are intentionally a
+        // separate, restrained family: the business ecosystem keeps its
+        // existing tokens, while the magazine can carry a distinct cover.
+        magazine: {
+          forest: "#104B3E",
+          dark: "#07372F",
+          cream: "#F5F1E8",
+          terracotta: "#B94D36",
+          gold: "#D7AD52",
+          cobalt: "#4856D9",
+          lavender: "#E8E7FA",
+          coral: "#E9A18B",
+          charcoal: "#242424",
+        },
         // The cold-start screen wears its own palette — forest and gold —
         // because it exists before the product's theme has been chosen. The
         // scale is deliberately small and deliberately separate: a screen that

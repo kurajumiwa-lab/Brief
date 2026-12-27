@@ -207,7 +207,7 @@ describe("The desktop opens on discovery", () => {
 
     // The movements read in the order the neighbourhood moves: the story
     // layer first, the person's own cover last among them.
-    expect(screen.getByTestId("bookmark-stories")).toHaveAccessibleName(/read more/i);
+    expect(screen.getByTestId("bookmark-magazine")).toHaveAccessibleName(/open wasta magazine/i);
     expect(after(screen.getByTestId("bookmark-community"), screen.getByTestId("bookmark-nearby"))).toBeTruthy();
 
     // Your week (the declutter, 2026-12-24) closes the journey only when it
@@ -215,7 +215,7 @@ describe("The desktop opens on discovery", () => {
     // the identity lives in the My Wasta window, not in the feed.
     expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
     expect(screen.queryByTestId("identity-strip")).not.toBeInTheDocument();
-    expect(after(screen.getByTestId("feed-stories"), screen.getByTestId("feed-nearby"))).toBeTruthy();
+    expect(after(screen.getByTestId("feed-magazine-wrap"), screen.getByTestId("feed-nearby"))).toBeTruthy();
   });
 
   it("carries no essay layer: no section header, no numbered blocks, no blurbs", () => {
@@ -229,7 +229,7 @@ describe("The desktop opens on discovery", () => {
     expect(screen.queryByText(/Openings the neighbourhood is offering/i)).not.toBeInTheDocument();
     // What remains is covers and labels: each movement's mark speaks two
     // words at most.
-    for (const key of ["stories", "nearby", "events", "work", "community"]) {
+    for (const key of ["nearby", "events", "work", "community"]) {
       expect(screen.getByTestId(`bookmark-${key}`).textContent.trim().length).toBeLessThanOrEqual(12);
     }
   });
@@ -250,7 +250,7 @@ describe("The desktop opens on discovery", () => {
     expect(rows[1]).toHaveTextContent("Business opportunities");
     // And a real count is shown only when it is real.
     expect(within(rows[0]).getByText(/2\s*open now/)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("bookmark-stories"));
-    expect(within(screen.getByTestId("feed-stories")).queryByText(/0 new/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("bookmark-magazine"));
+    expect(within(screen.getByTestId("feed-magazine-wrap")).queryByText(/0 new/)).not.toBeInTheDocument();
   });
 });

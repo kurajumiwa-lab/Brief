@@ -9,7 +9,7 @@ import { WINDOWS } from "@/config/windows";
 import { useReceiptStore } from "@/stores/receiptStore";
 import { useAuthStore } from "@/stores/authStore";
 import { receiptsAPI } from "@/lib/receiptsApi";
-import { editionsAPI } from "@/lib/api";
+import { magazineAPI } from "@/lib/api";
 
 /**
  * WASTA HOME — THE DIGITAL DESKTOP, AND THE LIVING NEIGHBOURHOOD.
@@ -25,10 +25,10 @@ import { editionsAPI } from "@/lib/api";
  *     lower feed keeps the unified order, further decluttered.)
  *
  *   LOWER — WASTA'S LIVING NEIGHBOURHOOD
- *     One editorial flow, nothing hidden under a cover: the network's stories
- *     lead it (editorial, product-linked and sponsored, each labelled where
- *     it is read), then near you, events, work, community and you — every
- *     movement visible on the scroll, wearing its cover as a section mark.
+ *     One editorial flow, nothing hidden under a cover: the network's
+ *     magazine stories lead it (each labelled with its actual department),
+ *     then near you, events, work, community and you — every movement visible
+ *     on the scroll, wearing its cover as a section mark.
  *     Content, not dashboards.
  *
  * THE RULE THE FEED KEEPS: if a function already has a window, the feed never
@@ -131,17 +131,26 @@ export default function DesktopHome({
   }, [token, setVouchers]);
   const vouchersReady = (vouchers || []).filter((voucher) => voucher.status === "issued").length;
 
-  // Stories and local highlights: the network's published editions, two of
-  // them, straight from the public feed. Real editions or no stories block
-  // content — never invented ones.
+  // The lower home reads the magazine's public feed. Magazine records are
+  // Editions rows underneath, but attached seller/event/sponsored promotions
+  // stay in the Editions product rather than being mislabeled as magazine
+  // stories. Real records or the honest empty state — never invented ones.
   const [stories, setStories] = useState([]);
   useEffect(() => {
-    editionsAPI
+    magazineAPI
       .feed({ limit: 3 })
       .then(({ data }) => setStories((data.items || []).slice(0, 3)))
       .catch(() => {});
   }, []);
-  const storiesMatches = useMemo(() => stories.filter(matches), [stories, matches]);
+  const storiesMatches = useMemo(
+    () => stories
+      // Defense in depth at the composition boundary: an attached Editions
+      // promotion has no magazine department/format and must never be
+      // presented as a magazine story, even if a caller or mock supplies it.
+      .filter((item) => item?.department && item?.format)
+      .filter(matches),
+    [stories, matches],
+  );
 
   const badges = useMemo(() => {
     const workCount = (taskData?.days || []).reduce(

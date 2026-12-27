@@ -94,6 +94,10 @@ PUBLIC_READ_PREFIXES = ("/api/profiles/", "/api/og/events/", "/api/offers/public
                         # prefix — create, edit, publish, upload — still
                         # depends on get_current_vendor and answers 401.
                         "/api/editions",
+                        # Wasta Magazine is public reading too. GET-only access
+                        # is allowed here; every write and personal route still
+                        # depends on get_current_vendor at the route itself.
+                        "/api/magazine",
                         # Soko, the commercial network: the open list, an active
                         # listing and a shared link are readable by a stranger,
                         # because a share arrives in WhatsApp. `/listings/mine`
