@@ -106,6 +106,7 @@ async def my_submissions(db: AsyncSession = Depends(get_db), vendor=Depends(get_
     return {"submissions": [
         {"id": str(r.id), "desk": r.desk, "title": r.title, "status": r.status,
          "reward_points": r.reward_points, "editor_note": r.editor_note,
+         "published_edition_id": str(r.published_edition_id) if r.published_edition_id else None,
          "created_at": r.created_at.isoformat() if r.created_at else None}
         for r in rows
     ]}

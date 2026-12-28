@@ -13,9 +13,9 @@ export default function WastaMagazineShelf({ items = [], cover = null }) {
     <section aria-labelledby="home-magazine-heading" data-testid="feed-magazine" className="overflow-hidden rounded-3xl bg-magazine-cream p-4 text-magazine-charcoal sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em] text-magazine-terracotta">Wasta Magazine</p>
+          <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em] text-magazine-terracotta-ink">Wasta Magazine</p>
           <h2 id="home-magazine-heading" className="mt-1 font-display text-2xl font-bold leading-tight sm:text-3xl">
-            Ideas. Stories. Laughter. Perspectives.
+            The African Stories Network.
           </h2>
         </div>
         <Link
@@ -27,8 +27,8 @@ export default function WastaMagazineShelf({ items = [], cover = null }) {
           Open the magazine <ArrowRight size={13} aria-hidden="true" />
         </Link>
       </div>
-      <p className="mt-2 max-w-2xl text-xs leading-relaxed text-magazine-charcoal/70">
-        The African Network of Stories, Ideas &amp; Culture.
+      <p className="mt-2 max-w-2xl text-xs leading-relaxed text-magazine-charcoal/80">
+        Ideas, stories, laughter and perspectives — from the people and places that make Wasta.
       </p>
 
       <div className="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Magazine departments">
@@ -49,7 +49,7 @@ export default function WastaMagazineShelf({ items = [], cover = null }) {
                   {rest.slice(0, 3).map((item) => <MagazineCard key={item.id || item.slug} item={item} variant="row" />)}
                 </div>
               )}
-              <Link to="/magazine/publish" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-magazine-forest px-4 text-xs font-bold text-white">
+              <Link to="/magazine/publish" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-magazine-forest px-4 text-xs font-bold text-white">
                 <PenLine size={14} aria-hidden="true" /> Publish with Wasta Magazine
               </Link>
             </div>
@@ -57,7 +57,7 @@ export default function WastaMagazineShelf({ items = [], cover = null }) {
         ) : (
           <div className="mt-5 rounded-2xl border border-magazine-forest/20 bg-white/55 p-4">
             <p className="font-display text-xl font-semibold">The next cover is waiting for a writer.</p>
-            <p className="mt-1 text-xs leading-relaxed text-magazine-charcoal/70">
+            <p className="mt-1 text-xs leading-relaxed text-magazine-charcoal/80">
               No stories are being invented here. Open the magazine or publish the first real story.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">

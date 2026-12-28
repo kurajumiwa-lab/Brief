@@ -102,7 +102,7 @@ export default function MagazineSeriesPage() {
     }
   };
 
-  return <div className="min-h-screen bg-magazine-cream pb-20 text-magazine-charcoal" data-testid="magazine-series">
+  return <div className="magazine-editorial min-h-screen bg-magazine-cream pb-20 text-magazine-charcoal" data-testid="magazine-series">
     <MagazineMasthead compact />
     <main className="mx-auto max-w-5xl px-4 sm:px-6">
       <Link to="/magazine/department/comics" className="mt-5 inline-flex items-center gap-1 text-2xs font-bold text-magazine-forest"><ArrowLeft size={13} /> Wasta Comics</Link>
@@ -113,13 +113,13 @@ export default function MagazineSeriesPage() {
         <header className="mt-4 grid gap-5 rounded-3xl bg-magazine-gold p-5 sm:grid-cols-[220px_1fr] sm:p-6">
           <Media src={series.cover_url} alt="" className="aspect-[4/5] w-full rounded-2xl object-cover" fallback={<div className="flex aspect-[4/5] w-full flex-col justify-between rounded-2xl bg-magazine-forest p-4 text-white"><span className="text-2xs font-bold">WASTA COMICS</span><span className="font-display text-2xl">{series.title}</span></div>} />
           <div className="flex flex-col justify-center">
-            <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-magazine-charcoal/60">Original comic series</p>
+            <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-magazine-charcoal/80">Original comic series</p>
             <h1 className="mt-2 font-display text-4xl font-semibold">{series.title}</h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-magazine-charcoal/70">{series.description}</p>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-magazine-charcoal/80">{series.description}</p>
             <p className="mt-3 text-2xs font-bold">By {series.creator?.name || series.creator?.handle}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {canManage && <Button type="button" size="sm" variant="secondary" icon={PenLine} onClick={() => setEditing((value) => !value)}>{editing ? "Close series editor" : "Edit series"}</Button>}
-              {canManage && <Link to={`/magazine/publish?format=comic&series=${series.id}`} className="ds-cta min-h-9 !bg-magazine-forest px-3 text-xs"><PenLine size={14} /> Add an episode</Link>}
+              {canManage && <Link to={`/magazine/publish?format=comic&series=${series.id}`} className="ds-cta min-h-11 !bg-magazine-forest px-3 text-xs"><PenLine size={14} /> Add an episode</Link>}
             </div>
           </div>
         </header>
@@ -134,7 +134,7 @@ export default function MagazineSeriesPage() {
         </form>}
 
         <section aria-labelledby="episodes-heading" className="mt-7">
-          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-magazine-terracotta">Episodes</p><h2 id="episodes-heading" className="mt-1 font-display text-2xl font-semibold">Read in order.</h2></div><span className="text-2xs text-magazine-charcoal/60">{(series.episodes || []).filter((episode) => episode.status === "published").length} published</span></div>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-magazine-terracotta-ink">Episodes</p><h2 id="episodes-heading" className="mt-1 font-display text-2xl font-semibold">Read in order.</h2></div><span className="text-2xs text-magazine-charcoal/80">{(series.episodes || []).filter((episode) => episode.status === "published").length} published</span></div>
           {canManage && (series.episodes || []).length > 1 && <p className="mt-2 text-2xs text-ink-4">Use the arrows to set the reading order. Every episode is included in the saved sequence.</p>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">{(series.episodes || []).map((episode, index) => <div key={episode.id} className="relative">
             <MagazineCard item={episode} />
@@ -142,7 +142,7 @@ export default function MagazineSeriesPage() {
           </div>)}</div>
           {series.episodes?.length === 0 && <p className="mt-4 rounded-2xl border border-dashed border-magazine-forest/20 p-5 text-sm">The first episode has not been published yet.</p>}
         </section>
-        {!canManage && series.episodes?.[0]?.slug && <p className="mt-6 text-2xs text-magazine-charcoal/60">Episodes are shown in their published reading order. <Link to={magazineHref(series.episodes[0].slug)} className="font-bold text-magazine-forest">Open the first episode</Link></p>}
+        {!canManage && series.episodes?.[0]?.slug && <p className="mt-6 text-2xs text-magazine-charcoal/80">Episodes are shown in their published reading order. <Link to={magazineHref(series.episodes[0].slug)} className="font-bold text-magazine-forest">Open the first episode</Link></p>}
       </>}
     </main>
   </div>;

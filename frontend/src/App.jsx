@@ -143,6 +143,11 @@ const EditionComposerPage = lazy(() => import("@/pages/editions/EditionComposerP
 // publishing engine. Reading routes stay public; the studio and review desk
 // are registered inside the authenticated shell below.
 const MagazineHome = lazy(() => import("@/pages/magazine/MagazineHome"));
+const MagazineDiscover = lazy(() => import("@/pages/magazine/MagazineDiscover"));
+const MagazineLibrary = lazy(() => import("@/pages/magazine/MagazineLibrary"));
+const MagazineWriters = lazy(() => import("@/pages/magazine/MagazineWriters"));
+const MagazineAccount = lazy(() => import("@/pages/magazine/MagazineAccount"));
+const MagazineMine = lazy(() => import("@/pages/magazine/MagazineMine"));
 const MagazineDepartment = lazy(() => import("@/pages/magazine/MagazineDepartment"));
 const MagazineReader = lazy(() => import("@/pages/magazine/MagazineReader"));
 const MagazineSeriesPage = lazy(() => import("@/pages/magazine/MagazineSeriesPage"));
@@ -467,6 +472,12 @@ function AppRoutes() {
           SEO-friendly publication reads. Static studio/review routes below
           outrank the publication slug route in React Router. */}
       <Route path="/magazine" element={<MagazineHome />} />
+      {/* Static magazine destinations must outrank /magazine/:slug. */}
+      <Route path="/magazine/discover" element={<MagazineDiscover />} />
+      <Route path="/magazine/saved" element={<MagazineLibrary />} />
+      <Route path="/magazine/writers" element={<MagazineWriters />} />
+      <Route path="/magazine/account" element={<MagazineAccount />} />
+      <Route path="/magazine/mine" element={<MagazineMine />} />
       <Route path="/magazine/department/:department" element={<MagazineDepartment />} />
       <Route path="/magazine/comics/:seriesId" element={<MagazineSeriesPage />} />
       <Route path="/magazine/creators/:handle" element={<CreatorProfilePage />} />

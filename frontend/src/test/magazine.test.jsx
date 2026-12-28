@@ -92,6 +92,34 @@ describe("Wasta Magazine reading and discovery", () => {
     await waitFor(() => expect(mocks.magazine.feed).toHaveBeenLastCalledWith(expect.objectContaining({ q: "market" })));
   });
 
+  it("keeps homepage shelves honest and ordered when no opening counts exist", async () => {
+    mocks.magazine.feed.mockResolvedValue({ data: { items: [
+      { ...publication, opens: 0, featured: true },
+      { ...publication, id: "edition-2", slug: "second-story", title: "A second real story", opens: 0 },
+      { ...publication, id: "edition-3", slug: "third-story", title: "A third real story", opens: 0 },
+    ], total: 3 } });
+    mocks.magazine.comics.mockResolvedValue({ data: { items: [{
+      id: "series-1", title: "The Nairobi Express", cover_url: null, episode_count: 1,
+      creator: { name: "Amina Author" },
+    }] } });
+    render(<MemoryRouter><MagazineHome /></MemoryRouter>);
+    expect(await screen.findAllByText("A real story")).not.toHaveLength(0);
+    expect(screen.getByText(/No opening counts are available yet/)).toBeInTheDocument();
+    expect(screen.getByText("Contributor spotlight")).toBeInTheDocument();
+    expect(screen.queryByText("Featured contributors")).not.toBeInTheDocument();
+    const rail = screen.getByRole("complementary", { name: "More from the issue" });
+    expect(within(rail).getByText("More from the issue")).toBeInTheDocument();
+    expect(within(rail).getByText("A second real story")).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    const ordered = [
+      "Find your way into the story.", "What readers are opening.",
+      "Fresh from the desks.", "Series worth following.",
+    ].map((label) => headings.indexOf(label));
+    expect(ordered).toEqual([...ordered].sort((a, b) => a - b));
+    expect(ordered.every((index) => index >= 0)).toBe(true);
+    expect(screen.getByRole("link", { name: /The Nairobi Express/ }).className).toContain("flex-col");
+  });
+
   it("renders formatted text as text, shows attribution, and submits a private report", async () => {
     mocks.auth.token = "reader-token";
     mocks.auth.vendor = { vendor_handle: "reader" };
@@ -115,6 +143,25 @@ describe("Wasta Magazine reading and discovery", () => {
     await waitFor(() => expect(mocks.magazine.report).toHaveBeenCalledWith("a-real-story", {
       reason: "copyright", details: "Please check this image.",
     }));
+  });
+
+  it("clears article metadata when an in-app reader navigation fails", async () => {
+    mocks.magazine.read.mockImplementation((slug) => slug === "a-real-story"
+      ? Promise.resolve({ data: { ...publication, cover_url: "/static/cover.jpg", status: "published" } })
+      : Promise.reject({ response: { data: { detail: "Publication not found" } } }));
+    const { router } = renderTransitionRoute(
+      <MagazineReader />, "/magazine/a-real-story", "/magazine/:slug",
+    );
+    expect(await screen.findByRole("heading", { name: "A real story" })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("A real story · Wasta Magazine"));
+    expect(document.querySelector('meta[name="twitter:image"]')?.content).toBe("/static/cover.jpg");
+
+    await act(async () => { await router.navigate("/magazine/missing-story"); });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Publication not found");
+    await waitFor(() => expect(document.title).toBe("Publication unavailable · Wasta Magazine"));
+    expect(document.querySelector('meta[property="og:type"]')?.content).toBe("website");
+    expect(document.querySelector('meta[name="twitter:image"]')?.content).toBe("");
+    expect(document.querySelector('script[type="application/ld+json"]')).toBeNull();
   });
 });
 

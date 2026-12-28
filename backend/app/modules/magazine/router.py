@@ -103,8 +103,22 @@ async def episode(series_id: UUID, body: MagazinePublicationIn, actor: Member, d
 
 
 @router.get("/creators")
-async def creators(db: Db, who: Viewer, offset: Offset = 0, limit: Limit = 24):
-    return await service.creators(db, who, offset=offset, limit=limit)
+async def creators(
+    db: Db,
+    who: Viewer,
+    q: Search = "",
+    offset: Offset = 0,
+    limit: Limit = 24,
+):
+    return await service.creators(db, who, offset=offset, limit=limit, q=q.strip())
+
+
+# This static route must precede /creators/{handle}; otherwise "following" is
+# interpreted as a writer handle. It always reads the signed-in member's own
+# relationships, never a public directory approximation.
+@router.get("/creators/following")
+async def following_creators(actor: Member, db: Db):
+    return await service.creators(db, actor, following_only=True, limit=48)
 
 
 @router.get("/creators/{handle}")

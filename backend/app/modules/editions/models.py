@@ -63,7 +63,13 @@ MIN_SLIDES = 2
 # values deliberately live beside the edition schema: an existing story keeps
 # its row, slug, slides and publisher when it joins the magazine.
 MAGAZINE_DEPARTMENTS = (
-    "stories", "satire", "comics", "cartoons", "opinion", "photo_video",
+    "stories", "business", "culture", "african_voices", "technology", "lifestyle",
+    "satire", "comics", "cartoons", "opinion", "photo_video",
+)
+# Articles may choose an editorial desk. The other formats keep their fixed
+# desk so a comic can never be relabelled as, for example, a business report.
+ARTICLE_DEPARTMENTS = (
+    "stories", "business", "culture", "african_voices", "technology", "lifestyle",
 )
 MAGAZINE_FORMATS = (
     "article", "satire", "comic", "cartoon", "opinion", "photo_story", "video_story",

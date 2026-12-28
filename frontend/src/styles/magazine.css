@@ -1,0 +1,116 @@
+/* Wasta Magazine's editorial layer. Global Wasta tokens stay untouched. */
+.magazine-editorial {
+  background: #f4f0e6;
+  color: #24211f;
+}
+
+@layer components {
+  /* The global base styles give every heading its own dark ink color. Inside
+     the magazine, inherit the surrounding editorial surface instead: light
+     headings then remain readable on forest panels while ordinary sections
+     keep the magazine's charcoal color. Explicit text utilities still win. */
+  .magazine-editorial h1,
+  .magazine-editorial h2,
+  .magazine-editorial h3,
+  .magazine-editorial h4 {
+    color: inherit;
+  }
+
+  /* Every magazine control has a 44px tap target on phones. Keep this in the
+     components layer so existing display/height utilities still win where
+     they are deliberate; min-height protects small Button/Input variants. */
+  .magazine-editorial :is(a, button, input, select, textarea, summary):not(input[type="checkbox"]):not(input[type="radio"]) {
+    min-height: 2.75rem;
+  }
+  .magazine-editorial a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .magazine-editorial label:has(input[type="checkbox"]),
+  .magazine-editorial label:has(input[type="file"]) {
+    min-height: 2.75rem;
+  }
+}
+
+.magazine-cover-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+/* With an editor rail, the cover stays stacked until there is enough room
+   for a true lead-image/rail composition. The rail never duplicates the lead. */
+.magazine-cover-grid.has-rail {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "image" "copy" "rail";
+}
+.magazine-cover-grid.has-rail .magazine-cover-image { grid-area: image; }
+.magazine-cover-grid.has-rail .magazine-cover-copy { grid-area: copy; }
+.magazine-cover-grid.has-rail .magazine-cover-rail { grid-area: rail; }
+
+.magazine-reading-copy {
+  max-width: 68ch;
+}
+
+.magazine-reading-copy p + p {
+  margin-top: 1.25rem;
+}
+
+.magazine-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: rgb(16 75 61 / 12%);
+  pointer-events: none;
+}
+
+.magazine-progress > span {
+  display: block;
+  height: 100%;
+  background: #c77b45;
+  transition: width 150ms ease-out;
+}
+
+.magazine-panel-stage {
+  min-height: 22rem;
+}
+
+.magazine-focus .magazine-chrome {
+  display: none !important;
+}
+
+.magazine-focus .magazine-focus-exit {
+  display: inline-flex !important;
+}
+
+@media (min-width: 768px) {
+  .magazine-cover-grid {
+    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.75fr);
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 1024px) {
+  .magazine-cover-grid.has-rail {
+    grid-template-columns: minmax(0, 1.45fr) minmax(16rem, 0.75fr);
+    grid-template-areas: "image rail" "copy rail";
+    align-items: start;
+  }
+  .magazine-cover-grid.has-rail .magazine-cover-rail {
+    align-self: stretch;
+    border-top: 0;
+    border-left: 1px solid rgb(16 75 61 / 15%);
+    padding-left: 1.5rem;
+    padding-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magazine-progress > span,
+  .magazine-editorial * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

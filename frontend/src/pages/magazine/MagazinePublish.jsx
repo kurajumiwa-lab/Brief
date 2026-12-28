@@ -5,7 +5,7 @@ import Media from "@/components/ui/Media";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { apiError, editionsAPI, magazineAPI } from "@/lib/api";
-import { FORMAT_BY_KEY, MAGAZINE_FORMATS, departmentLabel, formatLabel, magazineHref, parseMagazineDate } from "@/lib/magazine";
+import { ARTICLE_DEPARTMENT_KEYS, DEPARTMENT_BY_KEY, FORMAT_BY_KEY, MAGAZINE_FORMATS, departmentLabel, formatLabel, magazineHref, parseMagazineDate } from "@/lib/magazine";
 
 const text = (value = "") => value.trim();
 const id = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -43,7 +43,13 @@ export default function MagazinePublish() {
   const [params] = useSearchParams();
   const editId = params.get("edit") || "";
   const requestedFormat = params.get("format") || "article";
+  const requestedDepartment = params.get("department") || "";
   const [format, setFormat] = useState(FORMAT_BY_KEY[requestedFormat] ? requestedFormat : "article");
+  const [department, setDepartment] = useState(
+    FORMAT_BY_KEY[requestedFormat]?.department === "article" || requestedFormat === "article"
+      ? (ARTICLE_DEPARTMENT_KEYS.includes(requestedDepartment) ? requestedDepartment : "stories")
+      : FORMAT_BY_KEY[requestedFormat]?.department || "stories",
+  );
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
@@ -96,6 +102,7 @@ export default function MagazinePublish() {
       if (!current) { setError("That draft could not be found in your publications."); return; }
       const media = (current.slides || []).filter((slide) => slide.media_url).map((slide) => ({ id: id(), url: slide.media_url, kind: slide.media_kind || "image", heading: slide.heading || "", body: slide.body || "" }));
       setFormat(current.format || "article");
+      setDepartment(current.department || FORMAT_BY_KEY[current.format]?.department || "stories");
       setTitle(current.title || "");
       setSummary(current.summary || "");
       setBody((current.slides || []).filter((slide) => slide.kind === "story").map((slide) => slide.body).filter(Boolean).join("\n\n"));
@@ -113,9 +120,12 @@ export default function MagazinePublish() {
     return () => { alive = false; };
   }, [editId]);
 
-  const formatInfo = FORMAT_BY_KEY[format] || MAGAZINE_FORMATS[0];
   const editingPublication = editId ? mine.find((item) => item.id === editId) : null;
   const editingPublished = editingPublication?.status === "published";
+  const pathwayLocked = Boolean(editId) && !role?.can_review;
+  const workflow = editingPublication || saved;
+  const reviewStatus = workflow?.review_status || (workflow?.status === "published" ? "published" : "not_submitted");
+  const reviewStep = ["received", "in_review"].includes(reviewStatus) ? 1 : ["approved", "rejected", "published"].includes(reviewStatus) ? 2 : 0;
   const visual = ["comic", "cartoon", "photo_story", "video_story"].includes(format);
   const media = format === "comic" ? panels : gallery;
   const setMedia = (next) => format === "comic" ? setPanels(next) : setGallery(next);
@@ -152,6 +162,7 @@ export default function MagazinePublish() {
     const scenes = bodyScenes(body);
     return {
       format,
+      department,
       title: text(title), summary: text(summary), body: text(body),
       cover_url: coverUrl || null, cover_tone: coverTone,
       tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
@@ -163,7 +174,7 @@ export default function MagazinePublish() {
       scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
       comic_series_id: format === "comic" && seriesId ? seriesId : null,
     };
-  }, [format, title, summary, body, coverUrl, coverTone, tags, attribution, imagePermission, rightsConfirmed, pathway, scheduledFor, seriesId, media]);
+  }, [format, department, title, summary, body, coverUrl, coverTone, tags, attribution, imagePermission, rightsConfirmed, pathway, scheduledFor, seriesId, media]);
 
   const save = async (action) => {
     setError(""); setMessage(""); setBusy(action);
@@ -173,7 +184,7 @@ export default function MagazinePublish() {
       );
       const bodyForServer = {
         ...payload,
-        publication_path: action === "draft" ? "community" : pathway,
+        publication_path: action === "draft" && !editId ? "community" : pathway,
         publish: action === "publish" && !requiresReview,
         // A draft is not an armed release. Editing an existing record keeps
         // its schedule; creating a new draft does not schedule one.
@@ -183,6 +194,8 @@ export default function MagazinePublish() {
       if (editId) {
         const patch = {
           title: bodyForServer.title, summary: bodyForServer.summary,
+          department: bodyForServer.department,
+          ...(role?.can_review ? { publication_path: bodyForServer.publication_path } : {}),
           cover_url: bodyForServer.cover_url, cover_tone: bodyForServer.cover_tone,
           tags: bodyForServer.tags, slides: bodyForServer.slides,
           attribution: bodyForServer.attribution,
@@ -229,7 +242,7 @@ export default function MagazinePublish() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6" data-testid="magazine-publish">
+    <div className="magazine-editorial mx-auto max-w-5xl px-4 py-6 sm:px-6" data-testid="magazine-publish">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><Link to="/magazine" className="text-2xs font-bold text-brand-700">← Wasta Magazine</Link><h1 className="mt-2 font-display text-3xl font-semibold">Publish with Wasta Magazine</h1><p className="mt-1 text-sm text-ink-3">Free to read. Free to publish. Your work stays yours.</p></div>
         <Button type="button" variant="secondary" icon={Eye} onClick={() => setPreview((value) => !value)}>{preview ? "Close preview" : "Preview"}</Button>
@@ -246,15 +259,16 @@ export default function MagazinePublish() {
           <section aria-labelledby="format-heading" className="rounded-2xl border border-edge-1 bg-surface-0 p-4">
             <h2 id="format-heading" className="text-sm font-extrabold">1 · Choose a publishing format</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {MAGAZINE_FORMATS.map((item) => <button key={item.key} type="button" disabled={Boolean(editId)} onClick={() => { setFormat(item.key); setPreview(false); }} aria-pressed={format === item.key} className="rounded-xl border border-edge-2 p-3 text-left transition-colors aria-pressed:border-brand-600 aria-pressed:bg-brand-50 disabled:opacity-60"><span className="block text-xs font-bold">{item.label}</span><span className="mt-1 block text-2xs leading-snug text-ink-4">{item.hint}</span></button>)}
+              {MAGAZINE_FORMATS.map((item) => <button key={item.key} type="button" disabled={Boolean(editId)} onClick={() => { setFormat(item.key); setDepartment(item.department); setPreview(false); }} aria-pressed={format === item.key} className="rounded-xl border border-edge-2 p-3 text-left transition-colors aria-pressed:border-brand-600 aria-pressed:bg-brand-50 disabled:opacity-60"><span className="block text-xs font-bold">{item.label}</span><span className="mt-1 block text-2xs leading-snug text-ink-4">{item.hint}</span></button>)}
             </div>
-            <p className="mt-3 text-2xs text-ink-4">Department: <strong>{departmentLabel(formatInfo.department)}</strong>{editId ? " · Format cannot change after publishing" : ""}</p>
+            {format === "article" && <label className="mt-3 block text-2xs font-bold text-ink-2">Editorial department<select value={department} onChange={(event) => setDepartment(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal">{ARTICLE_DEPARTMENT_KEYS.map((key) => <option key={key} value={key}>{DEPARTMENT_BY_KEY[key]?.name || key}</option>)}</select></label>}
+            <p className="mt-3 text-2xs text-ink-4">Department: <strong>{departmentLabel(department)}</strong>{editId ? " · Format cannot change after publishing" : ""}</p>
           </section>
 
           <section aria-labelledby="words-heading" className="space-y-4 rounded-2xl border border-edge-1 bg-surface-0 p-4">
             <h2 id="words-heading" className="text-sm font-extrabold">2 · Tell the story</h2>
             <Input label="Title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="A clear, specific headline" maxLength={200} required />
-            <label className="block text-2xs font-bold text-ink-2">Short introduction<textarea value={summary} onChange={(event) => setSummary(event.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-3 text-sm font-normal leading-relaxed text-ink-1" placeholder="One or two sentences for the cover and search preview" /></label>
+            <label className="block text-2xs font-bold text-ink-2">Short introduction<textarea value={summary} onChange={(event) => setSummary(event.target.value)} maxLength={400} rows={3} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-3 text-sm font-normal leading-relaxed text-ink-1" placeholder="One or two sentences for the cover and search preview" /></label>
             {["article", "satire", "opinion"].includes(format) && <div role="toolbar" aria-label="Article formatting" className="flex flex-wrap gap-1.5"><button type="button" onClick={() => applyInline("**")} className="rounded-lg border border-edge-2 px-2.5 py-1.5 text-2xs font-bold" aria-label="Bold">Bold</button><button type="button" onClick={() => applyInline("*")} className="rounded-lg border border-edge-2 px-2.5 py-1.5 text-2xs font-bold italic" aria-label="Italic">Italic</button><button type="button" onClick={() => insertBlock("## Heading")} className="rounded-lg border border-edge-2 px-2.5 py-1.5 text-2xs font-bold">Heading</button><button type="button" onClick={() => insertBlock("- Bullet")} className="rounded-lg border border-edge-2 px-2.5 py-1.5 text-2xs font-bold">Bullet list</button></div>}
             <label className="block text-2xs font-bold text-ink-2">Main content<textarea ref={bodyRef} value={body} onChange={(event) => setBody(event.target.value)} maxLength={20000} rows={9} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-3 text-sm font-normal leading-7 text-ink-1" placeholder={format === "satire" ? "Write the parody or commentary. It will be labelled as satire." : format === "opinion" ? "Share your perspective. It will be labelled as opinion." : "Write your article, caption or story. Long articles are divided into ordered scenes."} /></label>
             <Input label="Tags (comma separated)" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="business, Nairobi, innovation" />
@@ -275,13 +289,34 @@ export default function MagazinePublish() {
         </div>
 
         <aside className="space-y-4">
+          {workflow && <section className="rounded-2xl border border-edge-1 bg-surface-0 p-4" data-testid="studio-status">
+            <h2 className="text-sm font-extrabold">Submission status</h2>
+            <ol className="mt-3 space-y-2 text-2xs">
+              <li className="flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-magazine-forest text-white">1</span><span className="font-bold">Draft saved</span></li>
+              <li className={`flex items-center gap-2 ${reviewStep >= 1 ? "text-magazine-forest" : "text-ink-4"}`}><span className={`grid h-5 w-5 place-items-center rounded-full ${reviewStep >= 1 ? "bg-magazine-forest text-white" : "bg-surface-2"}`}>2</span><span>{reviewStep >= 1 ? "Submitted / in review" : "Not submitted for review"}</span></li>
+              <li className={`flex items-center gap-2 ${reviewStep >= 2 ? "text-magazine-forest" : "text-ink-4"}`}><span className={`grid h-5 w-5 place-items-center rounded-full ${reviewStep >= 2 ? "bg-magazine-forest text-white" : "bg-surface-2"}`}>3</span><span>{reviewStatus === "rejected" ? "Returned with feedback" : reviewStatus === "published" || workflow.status === "published" ? "Published" : reviewStep >= 2 ? "Approved / ready" : "Awaiting editorial decision"}</span></li>
+            </ol>
+            <p className="mt-3 text-2xs capitalize text-ink-4">Current state: {String(reviewStatus).replaceAll("_", " ")}</p>
+            {workflow.editorial_note && <div className="mt-3 rounded-xl bg-gold-50 p-3"><p className="text-micro font-bold uppercase tracking-[0.12em] text-gold-700">Private editorial feedback</p><p className="mt-1 whitespace-pre-wrap text-2xs leading-relaxed text-ink-2">{workflow.editorial_note}</p></div>}
+          </section>}
+
+          <section className="rounded-2xl border border-edge-1 bg-surface-0 p-4">
+            <h2 className="text-sm font-extrabold">Before you publish</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-2xs leading-relaxed text-ink-3"><li>Use your own words and credit sources or collaborators.</li><li>Confirm image rights; pending permission blocks publication.</li><li>Comics need panels in reading order; video stories need a video.</li><li>Editorial submissions stay private until an editor approves them.</li></ul>
+          </section>
+
           <section className="rounded-2xl border border-edge-1 bg-surface-0 p-4">
             <h2 className="text-sm font-extrabold">Publishing pathway</h2>
-            <label className="mt-3 block text-2xs font-bold text-ink-2">Who reviews this?<select value={pathway} onChange={(event) => setPathway(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal"><option value="community">Community · publish directly</option><option value="editorial">Editorial · submit for review</option>{role?.can_admin && <option value="featured">Featured · administrator only</option>}</select></label>
+            <label className="mt-3 block text-2xs font-bold text-ink-2">Who reviews this?<select value={pathway} disabled={pathwayLocked} onChange={(event) => setPathway(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal"><option value="community">Community · publish directly</option><option value="editorial">Editorial · submit for review</option>{role?.can_admin && <option value="featured">Featured · administrator only</option>}</select></label>
             <label className="mt-3 block text-2xs font-bold text-ink-2">Cover tone<select value={coverTone} onChange={(event) => setCoverTone(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal">{["forest", "clay", "gold", "ink", "sage"].map((tone) => <option key={tone} value={tone}>{tone}</option>)}</select></label>
             {format === "comic" && <label className="mt-3 block text-2xs font-bold text-ink-2">Comic series (optional for a single comic)<select value={seriesId} onChange={(event) => setSeriesId(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal"><option value="">Single comic</option>{series.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.episode_count} episodes</option>)}</select></label>}
             <label className="mt-3 block text-2xs font-bold text-ink-2">Schedule (optional)<input type="datetime-local" value={scheduledFor} onChange={(event) => setScheduledFor(event.target.value)} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal" /></label>
-            <div className="mt-4 space-y-2"><Button type="button" variant="secondary" icon={Save} onClick={() => save(editId ? "save" : "draft")} disabled={Boolean(busy) || title.trim().length < 3}>{editId ? "Save changes" : "Save draft"}</Button><Button type="button" icon={Send} onClick={() => save(pathway === "editorial" || pathway === "featured" ? "submit" : "publish")} disabled={Boolean(busy) || title.trim().length < 3}>{pathway === "editorial" || pathway === "featured" ? "Submit for review" : editingPublished ? "Publish changes" : "Publish"}</Button></div>
+            <div className="mt-4 space-y-2">
+              <Button type="button" variant="secondary" icon={Save} onClick={() => save(editId ? "save" : "draft")} disabled={Boolean(busy) || title.trim().length < 3}>{editId ? "Save changes" : "Save draft"}</Button>
+              <Button type="button" icon={Send} onClick={() => save(pathway === "editorial" || pathway === "featured" ? "submit" : "publish")} disabled={Boolean(busy) || title.trim().length < 3}>{pathway === "editorial" || pathway === "featured" ? "Submit for review" : editingPublished ? "Publish changes" : "Publish"}</Button>
+              {pathwayLocked && editingPublication?.publication_path === "community" && !editingPublished && <Button type="button" variant="secondary" icon={Send} onClick={() => save("submit")} disabled={Boolean(busy) || title.trim().length < 3}>Submit for review</Button>}
+            </div>
+            {pathwayLocked && <p className="mt-2 text-2xs leading-relaxed text-ink-4">Pathway changes require an editor. A community draft can still be submitted for review directly.</p>}
             <p className="mt-3 text-2xs leading-relaxed text-ink-4">Editorial submissions stay private until an editor approves them. Featuring is never granted by this form.</p>
           </section>
 

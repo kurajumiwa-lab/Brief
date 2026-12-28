@@ -80,7 +80,7 @@ export default function EditorialDesk() {
 
   const noteField = (item) => <label className="mt-3 block text-2xs font-bold text-ink-2">Editorial note<textarea value={notes[item.id] || ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} rows={2} maxLength={4000} className="mt-1 w-full rounded-xl border border-edge-2 bg-surface-0 p-2.5 text-sm font-normal" placeholder="Attribution, rights, revision or moderation note" /></label>;
 
-  return <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6" data-testid="editorial-desk">
+  return <div className="magazine-editorial mx-auto max-w-5xl px-4 py-6 sm:px-6" data-testid="editorial-desk">
     <div className="flex items-center gap-2 text-magazine-forest"><ShieldCheck size={20} /><div><p className="text-micro font-bold uppercase tracking-[0.16em]">Wasta Magazine</p><h1 className="font-display text-3xl font-semibold">Editorial desk</h1></div></div>
     <p className="mt-2 text-sm text-ink-3">Review submissions, record editorial notes, feature approved work and keep a moderation trail.</p>
     {error && <p role="alert" className="mt-4 rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}

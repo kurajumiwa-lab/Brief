@@ -46,19 +46,19 @@ export default function MagazineDepartment() {
   }, [department, key, format, query, offset]);
 
   if (!department) {
-    return <div className="min-h-screen bg-magazine-cream"><MagazineMasthead compact /><main className="mx-auto max-w-3xl px-4 py-16"><h1 className="font-display text-3xl">That department is not on the masthead.</h1><Link to="/magazine" className="ds-cta mt-5 !bg-magazine-forest">Return to the cover</Link></main></div>;
+    return <div className="magazine-editorial min-h-screen bg-magazine-cream"><MagazineMasthead compact /><main className="mx-auto max-w-3xl px-4 py-16"><h1 className="font-display text-3xl">That department is not on the masthead.</h1><Link to="/magazine" className="ds-cta mt-5 !bg-magazine-forest">Return to the cover</Link></main></div>;
   }
 
   const formats = MAGAZINE_FORMATS.filter((item) => item.department === key);
   const loadMore = () => setOffset((value) => value + 24);
 
   return (
-    <div className="min-h-screen bg-magazine-cream pb-20 text-magazine-charcoal" data-testid="magazine-department">
+    <div className="magazine-editorial min-h-screen bg-magazine-cream pb-20 text-magazine-charcoal" data-testid="magazine-department">
       <MagazineMasthead compact />
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
         <Link to="/magazine" className="mt-5 inline-flex items-center gap-1 text-2xs font-bold text-magazine-forest"><ArrowLeft size={13} /> Back to the cover</Link>
         <header className={`mt-4 rounded-3xl p-6 sm:p-8 ${department.className}`}>
-          <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em] opacity-75">Wasta Magazine · Department</p>
+          <p className="text-[0.62rem] font-bold uppercase tracking-[0.2em]">Wasta Magazine · Department</p>
           <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{department.name}</h1>
           <p className="mt-3 max-w-2xl text-sm font-semibold">{department.tagline}</p>
           <p className="mt-2 max-w-2xl text-xs leading-relaxed opacity-80">{department.description}</p>
@@ -79,7 +79,7 @@ export default function MagazineDepartment() {
         {items === null && !error && <div className="py-16"><PageSpinner label="Opening this department…" /></div>}
         {items && items.length > 0 && (
           <>
-            <p className="mt-5 text-2xs text-magazine-charcoal/60">{total} publication{total === 1 ? "" : "s"} in this department</p>
+            <p className="mt-5 text-2xs text-magazine-charcoal/80">{total} publication{total === 1 ? "" : "s"} in this department</p>
             <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
               {items.map((item) => <MagazineCard key={item.id || item.slug} item={item} />)}
             </div>
@@ -89,7 +89,7 @@ export default function MagazineDepartment() {
         {items && items.length === 0 && !error && (
           <div className="mt-6 rounded-3xl border border-magazine-forest/20 bg-white/60 p-6 text-center">
             <h2 className="font-display text-2xl">This desk is quiet for now.</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-magazine-charcoal/70">No published records match this view. Try another department or publish the first piece.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-magazine-charcoal/80">No published records match this view. Try another department or publish the first piece.</p>
             <Link to={`/magazine/publish?format=${department.format}`} className="ds-cta mt-4 !bg-magazine-forest">Publish to {department.shortName}</Link>
           </div>
         )}
