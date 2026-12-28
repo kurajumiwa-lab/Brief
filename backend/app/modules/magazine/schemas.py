@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.editions.models import (
+    ARTICLE_DEPARTMENTS,
     COVER_TONES,
     MAGAZINE_DEPARTMENTS,
     MAGAZINE_FORMATS,
@@ -73,10 +74,19 @@ class MagazinePublicationIn(Body):
 
     @model_validator(mode="after")
     def _shape(self):
-        expected = FORMAT_DEPARTMENT[self.format]
-        if self.department is not None and self.department != expected:
-            raise ValueError(f"The {self.format} format belongs in the {expected} department")
-        self.department = expected
+        if self.format == "article":
+            # Stories can choose a real editorial desk. Omitting one retains
+            # the original Stories Desk default; existing rows are never
+            # reclassified by a migration or by this validator.
+            if self.department is None:
+                self.department = "stories"
+            elif self.department not in ARTICLE_DEPARTMENTS:
+                raise ValueError("Choose an article department that exists")
+        else:
+            expected = FORMAT_DEPARTMENT[self.format]
+            if self.department is not None and self.department != expected:
+                raise ValueError(f"The {self.format} format belongs in the {expected} department")
+            self.department = expected
         if self.comic_series_id is not None and self.format != "comic":
             raise ValueError("Only a comic can belong to a comic series")
         if self.episode_number is not None and self.format != "comic":
@@ -108,6 +118,7 @@ class MagazinePublicationIn(Body):
 class MagazinePublicationPatch(Body):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     summary: str | None = Field(default=None, max_length=400)
+    department: Literal[MAGAZINE_DEPARTMENTS] | None = None
     cover_url: str | None = Field(default=None, max_length=500)
     cover_tone: Literal[COVER_TONES] | None = None
     tags: list[str] | None = Field(default=None, max_length=12)

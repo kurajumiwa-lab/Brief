@@ -197,11 +197,113 @@ async def review(db: AsyncSession, *, submission_id: UUID, decision: str,
     row = await db.get(StorySubmission, submission_id)
     if not row:
         raise ValueError("no such submission")
+    if row.published_edition_id is not None:
+        raise ValueError("Magazine-linked submissions are reviewed through the magazine editorial desk")
     if decision not in ("in_review", "accepted", "declined", "published"):
         raise ValueError("decision must be in_review, accepted, declined or published")
     row.status = decision
     row.editor_note = (editor_note or None)
     if decision == "accepted" and row.reward_points == 0:
         row.reward_points = SUBMISSION_REWARD_POINTS
+    await db.flush()
+    return row
+
+
+# --- magazine contribution rewards -----------------------------------------
+#
+# Magazine and digest submissions share the same points bookkeeping, but the
+# magazine keeps its own editorial review workflow. A magazine edition gets at
+# most one StorySubmission reward row: `published_edition_id` is unique and the
+# standard honorarium is only assigned when that row first reaches zero.
+# Later review decisions change the visible status without creating or
+# duplicating points. The earnings projection counts only accepted/published
+# rows, so a later rejection does not leave an active reward behind.
+
+MAGAZINE_REWARD_DESKS = {
+    "stories": "enterprise",
+    "business": "enterprise",
+    "culture": "ideas",
+    "african_voices": "ideas",
+    "technology": "ideas",
+    "lifestyle": "experiences",
+    "satire": "ideas",
+    "comics": "experiences",
+    "cartoons": "experiences",
+    "opinion": "ideas",
+    "photo_video": "experiences",
+}
+
+
+def _magazine_submission_body(edition) -> str:
+    """Keep the complete, safely stored publication text with its reward row."""
+    parts = []
+    for slide in edition.slides or []:
+        for key in ("heading", "body"):
+            value = str(slide.get(key) or "").strip()
+            if value:
+                parts.append(value)
+        parts.extend(str(bullet).strip() for bullet in (slide.get("bullets") or []) if str(bullet).strip())
+    # Even a title-only draft has a nonempty, truthful submission body. The
+    # digest API's own 40-character minimum remains unchanged for digest writes.
+    return "\n\n".join(parts) or (edition.title or "Magazine contribution").strip()
+
+
+def _update_magazine_submission(row, edition) -> None:
+    """Keep the reward row's public byline and desk tied to the real edition."""
+    row.title = (edition.title or row.title or "Magazine contribution")[:160]
+    row.body = _magazine_submission_body(edition)
+    row.desk = MAGAZINE_REWARD_DESKS.get(edition.department, "ideas")
+    row.editor_note = edition.editorial_note
+
+
+async def sync_magazine_review(db: AsyncSession, *, edition, decision: str):
+    """Synchronize one magazine review with its idempotent points record.
+
+    The edition row is locked before the reward row is read or inserted. All
+    magazine review transitions therefore serialize on the same row, making
+    concurrent approvals idempotent as well as sequential ones. The reward is
+    only created by an editor-driven approval of an editorial/featured path;
+    reader interactions never call this function.
+
+    A later rejection, withdrawal, removal, or move out of the reviewed path
+    makes the existing row inactive in the earnings projection without
+    deleting its historical points or creating a replacement reward.
+    """
+    from app.modules.digest.models import StorySubmission
+    from app.modules.editions.models import Edition
+
+    await db.get(Edition, edition.id, with_for_update=True)
+    row = await db.scalar(
+        select(StorySubmission)
+        .where(StorySubmission.published_edition_id == edition.id)
+        .with_for_update()
+    )
+    reviewed_path = edition.publication_path in {"editorial", "featured"}
+
+    if decision in {"approved", "published"} and reviewed_path:
+        if row is None:
+            row = StorySubmission(
+                vendor_id=edition.publisher_id,
+                published_edition_id=edition.id,
+                reward_points=SUBMISSION_REWARD_POINTS,
+            )
+            db.add(row)
+        else:
+            row.status = "accepted"
+            if row.reward_points == 0:
+                row.reward_points = SUBMISSION_REWARD_POINTS
+        row.status = "accepted"
+        _update_magazine_submission(row, edition)
+        row.updated_at = datetime.utcnow()
+        await db.flush()
+        return row
+
+    if row is None:
+        return None
+    # A rejected contribution is declined. A withdrawal or a move to community
+    # publishing is returned to review; neither leaves an active reward behind.
+    row.status = "declined" if decision == "rejected" or not reviewed_path else "in_review"
+    _update_magazine_submission(row, edition)
+    row.updated_at = datetime.utcnow()
     await db.flush()
     return row

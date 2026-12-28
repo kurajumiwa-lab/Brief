@@ -144,8 +144,12 @@ class StorySubmission(Base):
         CheckConstraint(_in("desk", (
             "enterprise", "ideas", "experiences", "neighbourhoods", "networking-kitchen",
         )), name="ck_story_submission_desk"),
-        CheckConstraint("length(body) BETWEEN 40 AND 4000", name="ck_story_submission_body"),
+        # The digest API still requires 40–4000 characters. Magazine reviews
+        # reuse this reward record with the full publication text, so the
+        # database constraint only guarantees a nonempty submission body.
+        CheckConstraint("length(btrim(body)) > 0", name="ck_story_submission_body"),
         CheckConstraint("reward_points >= 0", name="ck_story_submission_reward"),
+        UniqueConstraint("published_edition_id", name="uq_story_submission_published_edition"),
         Index("ix_story_submission_author", "vendor_id", "status"),
     )
 

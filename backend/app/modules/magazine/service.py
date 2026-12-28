@@ -13,13 +13,14 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, cast, func, or_, select, Text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models.vendor import Vendor, VendorProfile, VendorRole
 from app.modules.editions import service as editions
 from app.modules.editions.models import (
+    ARTICLE_DEPARTMENTS,
     MAGAZINE_DEPARTMENTS,
     MAGAZINE_FORMATS,
     Edition,
@@ -59,6 +60,31 @@ DEPARTMENTS = (
     {
         "key": "stories", "name": "The Stories Desk",
         "tagline": "People, enterprise and personal journeys.",
+        "format": "article",
+    },
+    {
+        "key": "business", "name": "Business & Enterprise",
+        "tagline": "The people, ideas and enterprise behind African ambition.",
+        "format": "article",
+    },
+    {
+        "key": "culture", "name": "Culture & Creative Life",
+        "tagline": "Tradition, creativity and the stories that shape a place.",
+        "format": "article",
+    },
+    {
+        "key": "african_voices", "name": "African Voices",
+        "tagline": "First-person perspectives from across the continent and diaspora.",
+        "format": "article",
+    },
+    {
+        "key": "technology", "name": "Technology & Innovation",
+        "tagline": "Tools, ideas and the people building what comes next.",
+        "format": "article",
+    },
+    {
+        "key": "lifestyle", "name": "Lifestyle & Community",
+        "tagline": "Everyday rituals, wellbeing and life in the network.",
         "format": "article",
     },
     {
@@ -221,6 +247,9 @@ async def release_due(db: AsyncSession) -> None:
         edition.status = "published"
         edition.published_at = edition.scheduled_for or now
         edition.review_status = "published"
+        if edition.publication_path in {"editorial", "featured"}:
+            from app.modules.digest import service as digest_service
+            await digest_service.sync_magazine_review(db, edition=edition, decision="approved")
     await db.commit()
 
 
@@ -279,6 +308,16 @@ async def _profiles(db: AsyncSession, vendor_ids: list[UUID]) -> dict[UUID, Maga
     return {row.vendor_id: row for row in rows}
 
 
+def _reading_minutes(edition: Edition) -> int:
+    """Estimate reading time only from the publication's stored text."""
+    parts = [edition.title or "", edition.summary or ""]
+    for slide in edition.slides or []:
+        parts.extend((str(slide.get("heading") or ""), str(slide.get("body") or "")))
+        parts.extend(str(bullet) for bullet in (slide.get("bullets") or []))
+    words = len(" ".join(parts).split())
+    return max(1, (words + 219) // 220)
+
+
 async def _present(
     db: AsyncSession,
     rows,
@@ -308,6 +347,7 @@ async def _present(
     for item, (edition, vendor, profile) in zip(items, rows):
         creator_profile = profiles.get(vendor.id)
         item["format_label"] = FORMAT_LABELS.get(item.get("format"), "Edition")
+        item["reading_minutes"] = _reading_minutes(edition)
         item["department_label"] = DEPARTMENT_LABELS.get(edition.department, "Editions")
         item["reading_url"] = f"/magazine/{edition.slug}"
         item["is_satire"] = edition.format == "satire" or edition.department == "satire"
@@ -451,6 +491,7 @@ async def feed(
     stmt = editions._listing_publisher().where(
         Edition.status == "published",
         Edition.department.is_not(None),
+        Edition.subject_kind == "story",
         editions._in_good_standing(),
         editions._public_magazine_status(),
     )
@@ -468,7 +509,7 @@ async def feed(
         stmt = stmt.where(or_(
             Edition.title.ilike(like, escape="\\"),
             Edition.summary.ilike(like, escape="\\"),
-            Edition.tags.astext.ilike(like, escape="\\"),
+            cast(Edition.tags, Text).ilike(like, escape="\\"),
         ))
     if viewer is not None:
         from app.services.member_blocks import blocked_ids
@@ -613,6 +654,14 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Magaz
     # work which will become visible again when its standing returns.
     editions.require_publisher(actor)
     sent = patch.model_dump(exclude_unset=True)
+    if "department" in sent:
+        if patch.department is None:
+            raise HTTPException(422, "A magazine department cannot be cleared")
+        if edition.format != "article":
+            if patch.department != edition.department:
+                raise HTTPException(422, "This format keeps its fixed magazine department")
+        elif patch.department not in ARTICLE_DEPARTMENTS:
+            raise HTTPException(422, "Choose an article department that exists")
     if "publication_path" in sent and patch.publication_path != edition.publication_path:
         if patch.publication_path is None:
             raise HTTPException(422, "A publication pathway cannot be cleared")
@@ -644,6 +693,7 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Magaz
         action="edited",
         snapshot={
             "title": edition.title, "summary": edition.summary,
+            "department": edition.department,
             "slides": edition.slides, "scheduled_for": _iso(edition.scheduled_for),
             "attribution": edition.attribution, "image_permission": edition.image_permission,
             "rights_confirmed": edition.rights_confirmed,
@@ -653,6 +703,8 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Magaz
         edition.title = patch.title
     if "summary" in sent:
         edition.summary = patch.summary or ""
+    if "department" in sent:
+        edition.department = patch.department
     if "cover_url" in sent:
         edition.cover_url = patch.cover_url
     if "cover_tone" in sent:
@@ -671,7 +723,7 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Magaz
         edition.slides = editions._stored_slides(patch.slides, edition.title)
     was_published = edition.status == "published"
     material_edit = any(key in sent for key in (
-        "title", "summary", "cover_url", "cover_tone", "tags", "slides",
+        "title", "summary", "department", "cover_url", "cover_tone", "tags", "slides",
         "attribution", "image_permission", "rights_confirmed",
     ))
     if "scheduled_for" in sent:
@@ -707,6 +759,19 @@ async def update(db: AsyncSession, actor: Vendor, edition_id: UUID, patch: Magaz
         # deck for later. Visual formats must retain their required media too.
         editions._require_complete(edition.slides or [])
     _require_format_media(edition)
+    from app.modules.digest import service as digest_service
+    if edition.publication_path in {"editorial", "featured"}:
+        if edition.review_status in {"approved", "published"}:
+            decision = "approved"
+        elif edition.review_status == "rejected":
+            decision = "rejected"
+        else:
+            decision = "in_review"
+    else:
+        # If a reviewed publication moves to community publishing, retire any
+        # existing magazine reward row instead of leaving it active.
+        decision = "in_review"
+    await digest_service.sync_magazine_review(db, edition=edition, decision=decision)
     await db.commit()
     row = await _row_by_id(db, edition.id)
     return (await _present(db, [row], viewer=actor, full=True, private=True, mine=True))[0]
@@ -755,6 +820,15 @@ async def publish(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
             series = await db.get(MagazineComicSeries, edition.comic_series_id)
             if series:
                 series.status = "published"
+    from app.modules.digest import service as digest_service
+    if edition.publication_path in {"editorial", "featured"}:
+        # Cover an approved row created before the reward link existed and
+        # keep scheduled approvals synchronized. Repeated publishes reuse the
+        # unique reward row rather than awarding another honorarium.
+        decision = "approved" if edition.review_status in {"approved", "published"} else "in_review"
+    else:
+        decision = "in_review"
+    await digest_service.sync_magazine_review(db, edition=edition, decision=decision)
     await db.commit()
     row = await _row_by_id(db, edition.id)
     return (await _present(db, [row], viewer=actor, full=True, private=True, mine=True))[0]
@@ -774,6 +848,8 @@ async def unpublish(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     edition.review_status = (
         "received" if edition.publication_path in {"editorial", "featured"} else "not_submitted"
     )
+    from app.modules.digest import service as digest_service
+    await digest_service.sync_magazine_review(db, edition=edition, decision="in_review")
     await db.commit()
     row = await _row_by_id(db, edition.id)
     return (await _present(db, [row], viewer=actor, full=True, private=True, mine=True))[0]
@@ -786,6 +862,8 @@ async def remove(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     edition = row[0]
     await _owned_or_staff(db, actor, edition)
     edition.status = "removed"
+    from app.modules.digest import service as digest_service
+    await digest_service.sync_magazine_review(db, edition=edition, decision="in_review")
     db.add(MagazineRevision(edition_id=edition.id, actor_id=actor.id, action="removed"))
     await db.commit()
     row = await _row_by_id(db, edition.id)
@@ -816,6 +894,8 @@ async def submit(db: AsyncSession, actor: Vendor, edition_id: UUID) -> dict:
     edition.review_status = "received"
     edition.status = "draft"
     edition.scheduled_for = None
+    from app.modules.digest import service as digest_service
+    await digest_service.sync_magazine_review(db, edition=edition, decision="in_review")
     await db.commit()
     row = await _row_by_id(db, edition.id)
     return (await _present(db, [row], viewer=actor, full=True, private=True, mine=True))[0]
@@ -849,6 +929,9 @@ async def review(db: AsyncSession, actor: Vendor, edition_id: UUID, decision: st
         raise HTTPException(403, "Only an administrator can approve featured publishing")
     edition.review_status = decision
     edition.editorial_note = note or None
+    # The reward write shares this transaction. It is driven only by an
+    # editor's acceptance, never by a reader interaction or a browser flag.
+    from app.modules.digest import service as digest_service
     if decision == "approved" and publish:
         editions.require_publisher(row[1])
         editions._require_complete(edition.slides or [])
@@ -868,6 +951,7 @@ async def review(db: AsyncSession, actor: Vendor, edition_id: UUID, decision: st
     if decision == "rejected" and edition.status == "published":
         edition.status = "draft"
         edition.published_at = None
+    await digest_service.sync_magazine_review(db, edition=edition, decision=decision)
     db.add(MagazineRevision(
         edition_id=edition.id, actor_id=actor.id, action=f"review_{decision}", note=note or None,
     ))
@@ -905,6 +989,8 @@ async def takedown(db: AsyncSession, actor: Vendor, edition_id: UUID, note: str 
     edition = row[0]
     edition.status = "removed"
     edition.editorial_note = note or None
+    from app.modules.digest import service as digest_service
+    await digest_service.sync_magazine_review(db, edition=edition, decision="rejected")
     db.add(MagazineRevision(edition_id=edition.id, actor_id=actor.id, action="takedown", note=note or None))
     await db.commit()
     row = await _row_by_id(db, edition.id)
@@ -1330,16 +1416,50 @@ async def reorder_episodes(db: AsyncSession, actor: Vendor, series_id: UUID, bod
     return await series_detail(db, series.id, actor)
 
 
-async def creators(db: AsyncSession, viewer: Vendor | None, offset: int = 0, limit: int = 24) -> dict:
-    """Listed contributor profiles, with counts derived from real editions."""
-    rows = (await db.execute(
+async def creators(
+    db: AsyncSession,
+    viewer: Vendor | None,
+    offset: int = 0,
+    limit: int = 24,
+    q: str = "",
+    following_only: bool = False,
+) -> dict:
+    """Real contributor profiles, with public counts and follow relationships.
+
+    The public directory lists opted-in profiles. The authenticated following
+    view starts from the follower's actual relationships instead of pretending
+    that the public directory is a followed-writers feed.
+    """
+    if following_only and viewer is None:
+        raise HTTPException(401, "Sign in to see followed writers")
+    stmt = (
         select(MagazineCreatorProfile, Vendor)
         .join(Vendor, Vendor.id == MagazineCreatorProfile.vendor_id)
-        .where(
-            MagazineCreatorProfile.is_listed.is_(True),
-            editions._in_good_standing(),
+        .where(editions._in_good_standing())
+    )
+    if following_only:
+        stmt = stmt.join(
+            MagazineCreatorFollow,
+            and_(
+                MagazineCreatorFollow.creator_id == Vendor.id,
+                MagazineCreatorFollow.follower_id == viewer.id,
+            ),
         )
-        .order_by(MagazineCreatorProfile.updated_at.desc(), Vendor.id)
+    else:
+        stmt = stmt.where(MagazineCreatorProfile.is_listed.is_(True))
+    if q.strip():
+        term = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{term}%"
+        stmt = stmt.where(or_(
+            Vendor.vendor_handle.ilike(like, escape="\\"),
+            Vendor.business_name.ilike(like, escape="\\"),
+            MagazineCreatorProfile.display_name.ilike(like, escape="\\"),
+            MagazineCreatorProfile.biography.ilike(like, escape="\\"),
+            MagazineCreatorProfile.contributor_category.ilike(like, escape="\\"),
+        ))
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = (await db.execute(
+        stmt.order_by(MagazineCreatorProfile.updated_at.desc(), Vendor.id)
         .offset(offset).limit(limit)
     )).all()
     items = []
@@ -1356,16 +1476,26 @@ async def creators(db: AsyncSession, viewer: Vendor | None, offset: int = 0, lim
                 editions._public_magazine_status(),
             )
         )
+        followers = await db.scalar(
+            select(func.count()).select_from(MagazineCreatorFollow).where(
+                MagazineCreatorFollow.creator_id == vendor.id
+            )
+        )
+        following = bool(viewer and await db.scalar(
+            select(MagazineCreatorFollow.id).where(
+                MagazineCreatorFollow.follower_id == viewer.id,
+                MagazineCreatorFollow.creator_id == vendor.id,
+            )
+        ))
         items.append({
             "handle": vendor.vendor_handle, "name": profile.display_name or vendor.business_name,
-            "biography": profile.biography, "avatar_url": profile.avatar_url,
+            # An unlisted profile can have a basic public author page, but its
+            # private biography is not exposed by the directory.
+            "biography": profile.biography if profile.is_listed else "",
+            "avatar_url": profile.avatar_url,
             "contributor_category": profile.contributor_category,
             "publications": count or 0,
-            "following": bool(viewer and await db.scalar(
-                select(MagazineCreatorFollow.id).where(
-                    MagazineCreatorFollow.follower_id == viewer.id,
-                    MagazineCreatorFollow.creator_id == vendor.id,
-                )
-            )),
+            "followers": followers or 0,
+            "following": following,
         })
-    return {"items": items, "offset": offset, "limit": limit}
+    return {"items": items, "total": total or 0, "offset": offset, "limit": limit}

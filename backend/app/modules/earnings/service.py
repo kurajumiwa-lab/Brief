@@ -29,6 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.events import Event, EventRegistration
 from app.models.hustle import HustleContract
 from app.models.vendor import Vendor
+from app.modules.digest.models import StorySubmission
+from app.modules.editions.models import Edition
 from app.modules.knowledge.models import KnowledgeListing
 from app.modules.referrals.models import Referral as ShopReferral
 from app.modules.town.models import ReferralConversion
@@ -75,6 +77,36 @@ async def _contracts(db: AsyncSession, me: UUID) -> dict[str, Any]:
         "payouts_recorded_count": _i(row[2]),
         "payouts_recorded_kes": _i(row[3]),
     }
+
+
+async def _magazine_contributions(db: AsyncSession, me: UUID) -> dict[str, int]:
+    """Accepted magazine contributions in the existing points ledger.
+
+    A later rejected/in-review decision is not counted as an active reward;
+    its historical points remain on the submission row for audit, but are not
+    added to the member's current total.
+    """
+    row = (
+        await db.execute(
+            select(
+                func.count(StorySubmission.id),
+                func.coalesce(func.sum(StorySubmission.reward_points), 0),
+            ).select_from(StorySubmission).join(
+                Edition, Edition.id == StorySubmission.published_edition_id
+            ).where(
+                StorySubmission.vendor_id == me,
+                StorySubmission.status.in_(("accepted", "published")),
+                # The source edition must still be the same author's active
+                # reviewed work. A stale or orphaned reward row cannot inflate
+                # the member's current points total.
+                Edition.publisher_id == me,
+                Edition.publication_path.in_(("editorial", "featured")),
+                Edition.review_status.in_(("approved", "published")),
+                Edition.status.in_(("draft", "published")),
+            )
+        )
+    ).one()
+    return {"accepted": _i(row[0]), "reward_points": _i(row[1])}
 
 
 async def _referral_money(db: AsyncSession, me: UUID) -> dict[str, Any]:
@@ -326,6 +358,7 @@ async def build(db: AsyncSession, vendor: Vendor) -> dict[str, Any]:
     me = vendor.id
     contracts = await _contracts(db, me)
     money = await _referral_money(db, me)
+    magazine = await _magazine_contributions(db, me)
     events = await _events(db, me)
     event_estimate = await _event_value_estimate(db, me)
     knowledge = await _knowledge(db, me)
@@ -384,7 +417,9 @@ async def build(db: AsyncSession, vendor: Vendor) -> dict[str, Any]:
         "due_count": money["due_count"],
         "paid_kes": money["paid_kes"],
         "paid_count": money["paid_count"],
-        "reward_points": money["reward_points"],
+        "reward_points": money["reward_points"] + magazine["reward_points"],
+        "magazine_reward_points": magazine["reward_points"],
+        "accepted_magazine_contributions": magazine["accepted"],
         "project_payouts_recorded_kes": contracts["payouts_recorded_kes"],
         "project_payouts_recorded_count": contracts["payouts_recorded_count"],
         "event_value_estimate_kes": event_estimate,

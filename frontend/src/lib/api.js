@@ -1248,6 +1248,7 @@ export const magazineAPI = {
   reorderComic: (id, episode_ids) => api.post(`/magazine/comics/${encodeURIComponent(id)}/reorder`, { episode_ids }),
   createEpisode: (id, body) => api.post(`/magazine/comics/${encodeURIComponent(id)}/episodes`, body),
   creators: (params = {}) => api.get("/magazine/creators", { params: noEmpty(params) }),
+  following: () => api.get("/magazine/creators/following"),
   bookmarks: () => api.get("/magazine/bookmarks"),
   report: (slug, body) => api.post(`/magazine/${encodeURIComponent(slug)}/report`, body),
   creator: (handle) => api.get(`/magazine/creators/${encodeURIComponent(handle)}`),

@@ -8,6 +8,7 @@ import {
   isSatire,
   magazineDate,
   magazineHref,
+  readingMinutes,
 } from "@/lib/magazine";
 import { PUBLICATION_BY_KEY } from "@/lib/editions";
 
@@ -40,15 +41,15 @@ export default function MagazineCard({ item, variant = "standard" }) {
       data-testid={variant === "feature" ? "story-lead" : variant === "row" ? "story-row" : "magazine-card"}
       data-format={item.format || "article"}
     >
-      <Link to={href} className={`ds-focus group block shrink-0 overflow-hidden ${row ? "w-24" : featured ? "w-full" : "w-full"}`}>
+      <Link to={href} aria-label={`Read ${item.title}`} className={`ds-focus group block shrink-0 overflow-hidden ${row ? "w-24" : featured ? "w-full" : "w-full"}`}>
         <Media
           src={item.cover_url}
           alt=""
           className={`${row ? "aspect-square w-24" : featured ? "aspect-[16/10] w-full" : "aspect-[4/3] w-full"} rounded-2xl object-cover`}
           fallback={
             <div className={`relative flex ${row ? "aspect-square w-24" : featured ? "aspect-[16/10] w-full" : "aspect-[4/3] w-full"} flex-col justify-between overflow-hidden rounded-2xl p-3 ${department.className}`}>
-              <span className="wasta-weave absolute inset-0 opacity-40" />
-              <span className="relative text-[0.62rem] font-bold uppercase tracking-[0.14em] opacity-80">
+              <span className="wasta-weave pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
+              <span className="relative text-[0.62rem] font-bold uppercase tracking-[0.14em]">
                 {department.shortName}
               </span>
               <span className="relative font-display text-lg font-semibold leading-tight line-clamp-3">
@@ -60,7 +61,7 @@ export default function MagazineCard({ item, variant = "standard" }) {
       </Link>
       <div className={`min-w-0 ${row ? "flex-1 py-0.5" : "mt-3"}`}>
         <div className="flex flex-wrap items-center gap-1.5 text-[0.62rem] font-bold uppercase tracking-[0.12em] text-ink-4">
-          <span className={isSatire(item) ? "text-magazine-terracotta" : "text-brand-700 dark:text-brand-300"}>
+          <span className={isSatire(item) ? "text-magazine-terracotta-ink" : "text-brand-700 dark:text-brand-300"}>
             {label}
           </span>
           {item.category === "sponsored" ? (
@@ -79,6 +80,7 @@ export default function MagazineCard({ item, variant = "standard" }) {
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-ink-4">
           <span className="truncate">{`By ${creator.name || creator.handle || "Wasta contributor"}`}</span>
           {item.published_at && <span>{`· ${magazineDate(item.published_at)}`}</span>}
+          <span>{`· ${readingMinutes(item)} min read`}</span>
           {PUBLICATION_BY_KEY[item.section]?.name && <span>{`· ${PUBLICATION_BY_KEY[item.section].name}`}</span>}
           {(item.slide_count || item.slides?.length) > 0 && <span>{`· ${item.slide_count || item.slides.length} slides`}</span>}
           {!row && <Link to={href} className="ml-auto inline-flex items-center gap-1 font-bold text-brand-700 dark:text-brand-300">

@@ -113,15 +113,29 @@ export default {
         // separate, restrained family: the business ecosystem keeps its
         // existing tokens, while the magazine can carry a distinct cover.
         magazine: {
-          forest: "#104B3E",
+          // Semantic editorial tokens. Legacy names remain as aliases so the
+          // existing magazine surfaces keep working during the redesign.
+          forest: "#104B3D",
           dark: "#07372F",
-          cream: "#F5F1E8",
+          ivory: "#F4F0E6",
+          cream: "#F4F0E6",
+          ink: "#24211F",
+          charcoal: "#24211F",
+          earth: "#C77B45",
+          // Earth remains the visual accent; small text uses this darker
+          // accessible derivative on ivory and paper surfaces.
+          "earth-ink": "#8A4B24",
+          violet: "#7250DB",
+          gold: "#E6B84B",
+          pink: "#E9A3B7",
+          teal: "#48B6A3",
+          paper: "#FFFFFF",
+          // Compatibility accents used by the original magazine components.
           terracotta: "#B94D36",
-          gold: "#D7AD52",
+          "terracotta-ink": "#A6422F",
           cobalt: "#4856D9",
           lavender: "#E8E7FA",
           coral: "#E9A18B",
-          charcoal: "#242424",
         },
         // The cold-start screen wears its own palette — forest and gold —
         // because it exists before the product's theme has been chosen. The

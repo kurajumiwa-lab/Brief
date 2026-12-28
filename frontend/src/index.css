@@ -2,6 +2,7 @@
 @import "./styles/design-system.css";
 @import "./styles/boot-splash.css";
 @import "./styles/windows.css";
+@import "./styles/magazine.css";
 
 @tailwind base;
 @tailwind components;
