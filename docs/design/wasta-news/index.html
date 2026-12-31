@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wasta News — UI picks &amp; prototype</title>
+<style>
+  :root{
+    --ink:#17130F; --ink-2:#4A423C; --ink-3:#8A7F76;
+    --paper:#FBF8F3; --paper-2:#FFFFFF; --line:#E6DDD1;
+    --clay:#B4451F; --clay-soft:#F7E4DB; --green:#1F6B4A;
+    --gold:#C98A16; --slate:#2B3A4A;
+    --serif:"Iowan Old Style",Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:#E8E1D6; color:var(--ink); font-family:var(--sans);
+    display:flex; gap:44px; justify-content:center; align-items:flex-start;
+    padding:44px 24px 80px; min-height:100vh;
+  }
+
+  /* ---------------- aside ---------------- */
+  .notes{width:330px;flex:0 0 auto;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+  .notes h1{font-family:var(--serif);font-size:26px;line-height:1.15;margin:0 0 6px;color:var(--ink)}
+  .notes .sub{color:var(--ink-3);margin:0 0 22px;font-size:12.5px}
+  .notes h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);
+            margin:26px 0 10px;font-weight:600}
+  .notes p{margin:0 0 12px}
+  .notes ol,.notes ul{margin:0;padding-left:18px}
+  .notes li{margin-bottom:9px}
+  .notes b{color:var(--ink);font-weight:600}
+  .notes code{font-family:var(--mono);font-size:11.5px;background:#fff;padding:1px 5px;
+              border-radius:4px;border:1px solid var(--line)}
+  .legend{margin-top:8px;border-top:1px solid #D6CCBE;padding-top:14px}
+  .legend div{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:12.5px}
+  .legend span:last-child{color:var(--ink-3);font-family:var(--mono);font-size:11px;white-space:nowrap}
+  .toggle{display:flex;align-items:center;gap:9px;margin-top:16px;font-size:12.5px;
+          background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 14px;
+          cursor:pointer;width:max-content;user-select:none}
+  .toggle input{accent-color:var(--clay);margin:0}
+  .hint{margin-top:22px;font-size:12px;color:var(--ink-3);border-left:2px solid var(--line);padding-left:12px}
+
+  /* ---------------- device ---------------- */
+  .phone{
+    width:390px;height:844px;flex:0 0 auto;background:#0B0A09;border-radius:48px;padding:11px;
+    box-shadow:0 30px 70px -20px rgba(23,19,15,.45),0 0 0 1px rgba(23,19,15,.55);
+    position:relative;
+  }
+  .viewport{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+            background:var(--paper);isolation:isolate}
+  .statusbar{
+    position:absolute;top:0;left:0;right:0;height:46px;z-index:20;display:flex;
+    align-items:center;justify-content:space-between;padding:0 26px;
+    font-size:12.5px;font-weight:600;color:var(--ink);pointer-events:none;
+    background:linear-gradient(to bottom,rgba(251,248,243,.96) 55%,rgba(251,248,243,0));
+  }
+  .statusbar .right{display:flex;gap:5px;align-items:center;font-size:11px}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:104px;height:26px;
+         background:#0B0A09;border-radius:14px;z-index:30}
+
+  .screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:46px 0 96px;
+          display:none;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:.4}to{opacity:1}}
+
+  .pad{padding-left:20px;padding-right:20px}
+
+  /* ---------------- type ---------------- */
+  .eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+           margin:0 0 4px;font-weight:600}
+  h1.title{font-family:var(--serif);font-size:27px;line-height:1.14;margin:0;font-weight:600;
+           letter-spacing:-.01em}
+  .kicker{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--clay);
+          font-weight:700;margin:0 0 6px}
+  .meta{font-size:11.5px;color:var(--ink-3);margin:6px 0 0}
+
+  /* ---------------- image slots ---------------- */
+  .imgslot{position:relative;background:var(--line);overflow:hidden}
+  .imgslot::after{
+    content:attr(data-bytes);position:absolute;right:5px;bottom:5px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.02em;
+    background:rgba(23,19,15,.72);color:#fff;padding:2px 5px;border-radius:3px;
+    opacity:0;transition:opacity .15s;
+  }
+  body.show-bytes .imgslot::after{opacity:1}
+  .g1{background:linear-gradient(150deg,#6E8B9B 0%,#3E5866 55%,#22323D 100%)}
+  .g2{background:linear-gradient(140deg,#C98A16 0%,#A25B22 60%,#6B3A1C 100%)}
+  .g3{background:linear-gradient(150deg,#8FA07A 0%,#556A48 60%,#2F3D28 100%)}
+  .g4{background:linear-gradient(145deg,#B4451F 0%,#8A2F16 60%,#4E1A0C 100%)}
+  .g5{background:linear-gradient(150deg,#7C6E9B 0%,#4E4568 60%,#2B2539 100%)}
+  .g6{background:linear-gradient(145deg,#3E7C74 0%,#245752 60%,#12302D 100%)}
+
+  /* ---------------- home ---------------- */
+  .greet{display:flex;justify-content:space-between;align-items:flex-start;
+         padding:12px 20px 20px}
+  .avatar{width:42px;height:42px;border-radius:50%;border:none;background:var(--slate);
+          color:#fff;font-size:13px;font-weight:700;cursor:pointer;flex:0 0 auto;
+          display:grid;place-items:center;letter-spacing:.03em}
+
+  .prog-strip{display:flex;gap:11px;overflow-x:auto;padding:0 20px 4px;scrollbar-width:none}
+  .prog-strip::-webkit-scrollbar{display:none}
+  .prog-card{flex:0 0 208px;background:var(--paper-2);border:1px solid var(--line);
+             border-radius:15px;padding:14px 15px 15px}
+  .prog-kind{font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);
+             margin:0 0 7px;font-weight:700}
+  .prog-card h3{font-size:14.5px;margin:0 0 8px;font-weight:600;line-height:1.25}
+  .prog-meta{font-size:11.5px;color:var(--ink-2);margin:0 0 9px}
+  .bar{height:4px;border-radius:99px;background:var(--clay-soft);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:var(--clay)}
+  .prog-card.alt .bar{background:#DFE8DF}
+  .prog-card.alt .bar i{background:var(--green)}
+
+  /* news block */
+  .newsblock{margin-top:30px}
+  .blockhead{display:flex;justify-content:space-between;align-items:baseline;
+             padding:0 20px;margin-bottom:14px}
+  .blockhead h2{font-family:var(--serif);font-size:20px;margin:0;font-weight:600;letter-spacing:-.01em}
+  .link{background:none;border:none;font-size:12px;color:var(--clay);font-weight:600;
+        cursor:pointer;padding:4px 0;font-family:var(--sans)}
+
+  .hero-card{margin:0 20px;cursor:pointer}
+  .hero-card .imgslot{aspect-ratio:16/9;border-radius:13px}
+  .hero-card h3{font-family:var(--serif);font-size:19px;line-height:1.24;margin:10px 0 0;
+                font-weight:600;letter-spacing:-.005em}
+
+  .rows{list-style:none;margin:18px 0 0;padding:0 20px}
+  .rows li{display:flex;gap:12px;align-items:flex-start;padding:13px 0;
+           border-top:1px solid var(--line);cursor:pointer;position:relative}
+  .rows li:first-child{border-top:none}
+  .rows .thumb{width:46px;height:46px;border-radius:8px;flex:0 0 auto}
+  .rows .body{flex:1;min-width:0}
+  .src{font-family:var(--serif);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;
+       color:var(--ink-3);margin:0 0 3px;font-weight:600}
+  .rows h4{font-size:13.5px;line-height:1.32;margin:0;font-weight:600;color:var(--ink)}
+  .age{font-size:10.5px;color:var(--ink-3);margin-top:4px;display:block}
+
+  .bm{background:none;border:none;padding:2px;cursor:pointer;color:var(--ink-3);
+      flex:0 0 auto;line-height:0}
+  .bm svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .bm.on{color:var(--clay)}
+  .bm.on svg{fill:var(--clay);stroke:var(--clay)}
+
+  /* ---------------- tab bar ---------------- */
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:76px;z-index:25;
+          display:flex;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);
+          border-top:1px solid var(--line);padding:0 8px 14px;align-items:center}
+  .tabbar button{flex:1;background:none;border:none;display:flex;flex-direction:column;
+                 align-items:center;gap:4px;font-size:9.5px;color:var(--ink-3);
+                 cursor:pointer;font-family:var(--sans);font-weight:600;letter-spacing:.01em;
+                 padding-top:10px}
+  .tabbar button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;
+                     stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button.on{color:var(--clay)}
+  .tabbar.hidden{display:none}
+
+  /* ---------------- generic screen header ---------------- */
+  .screenhead{display:flex;align-items:center;gap:12px;padding:8px 20px 16px}
+  .screenhead h1{font-family:var(--serif);font-size:23px;margin:0;font-weight:600;flex:1;
+                 letter-spacing:-.01em}
+  .iconbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);
+           background:var(--paper-2);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+  .iconbtn svg{width:16px;height:16px;stroke:var(--ink-2);fill:none;stroke-width:1.8;
+               stroke-linecap:round;stroke-linejoin:round}
+
+  /* tabs */
+  .tabs{display:flex;gap:24px;padding:0 20px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .tabs button{background:none;border:none;padding:0 0 11px;font-size:13px;font-weight:600;
+               color:var(--ink-3);cursor:pointer;position:relative;font-family:var(--sans)}
+  .tabs button.on{color:var(--ink)}
+  .tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
+                         background:var(--clay);border-radius:2px}
+  .panel{display:none}
+  .panel.active{display:block}
+
+  /* lead edition card */
+  .lead{margin:16px 20px 4px;cursor:pointer}
+  .lead .imgslot{aspect-ratio:4/5;border-radius:14px;position:relative}
+  .mast{position:absolute;top:14px;left:14px;right:14px;color:#fff;z-index:2}
+  .mast .name{font-family:var(--serif);font-size:17px;font-weight:700;letter-spacing:.02em;
+              text-transform:uppercase;line-height:1.05;text-shadow:0 1px 10px rgba(0,0,0,.4)}
+  .mast .ed{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:5px}
+  .lead h3{font-family:var(--serif);font-size:18.5px;line-height:1.22;margin:11px 0 0;
+           font-weight:600;letter-spacing:-.005em}
+
+  /* creator circles */
+  .circles{display:flex;gap:15px;overflow-x:auto;padding:16px 20px 6px;scrollbar-width:none}
+  .circles::-webkit-scrollbar{display:none}
+  .circle{flex:0 0 auto;width:62px;text-align:center;cursor:pointer}
+  .circle .ring{width:56px;height:56px;border-radius:50%;margin:0 auto 7px;padding:2.5px;
+                background:linear-gradient(140deg,var(--clay),var(--gold))}
+  .circle .ring i{display:block;width:100%;height:100%;border-radius:50%;
+                  border:2px solid var(--paper)}
+  .circle p{font-size:10px;margin:0;color:var(--ink-2);line-height:1.25;
+            overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+  /* creator list */
+  .clist{list-style:none;margin:8px 0 0;padding:0 20px}
+  .clist li{display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+  .clist .av{width:44px;height:44px;border-radius:50%;flex:0 0 auto}
+  .clist .t{flex:1;min-width:0}
+  .clist h4{font-size:13.5px;margin:0 0 2px;font-weight:600}
+  .clist .t p{font-size:11.5px;color:var(--ink-3);margin:0;white-space:nowrap;
+              overflow:hidden;text-overflow:ellipsis}
+  .pill{border:1px solid var(--line);background:var(--paper-2);border-radius:999px;
+        padding:6px 13px;font-size:11.5px;font-weight:600;color:var(--ink-2);cursor:pointer;
+        font-family:var(--sans);flex:0 0 auto}
+  .pill.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .empty{padding:40px 30px;text-align:center;color:var(--ink-3);font-size:12.5px;line-height:1.6}
+
+  /* ---------------- reader ---------------- */
+  .reader-hero{height:250px;margin:0;position:relative}
+  .reader-hero .mast{top:56px}
+  .reader-hero .grad{position:absolute;inset:0;
+       background:linear-gradient(to top,rgba(0,0,0,.5),rgba(0,0,0,0) 55%)}
+  .backrow{position:absolute;top:54px;left:16px;z-index:22}
+  .backrow button{width:34px;height:34px;border-radius:50%;border:none;
+      background:rgba(23,19,15,.42);backdrop-filter:blur(8px);display:grid;place-items:center;
+      cursor:pointer}
+  .backrow svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;
+               stroke-linejoin:round}
+
+  .article{padding:20px 22px 0}
+  .article h1{font-family:var(--serif);font-size:25px;line-height:1.18;margin:0 0 12px;
+              font-weight:600;letter-spacing:-.012em}
+  .byline{display:flex;align-items:center;gap:10px;padding-bottom:16px;
+          border-bottom:1px solid var(--line);margin-bottom:17px}
+  .byline .av{width:34px;height:34px;border-radius:50%}
+  .byline .who{font-size:12px;line-height:1.35}
+  .byline .who b{display:block;font-size:12.5px}
+  .byline .who span{color:var(--ink-3);font-size:11px}
+  .bodytext p{font-size:14.5px;line-height:1.68;margin:0 0 15px;color:#241F1B}
+  .bodytext p.lead-para::first-letter{font-family:var(--serif);font-size:44px;float:left;
+       line-height:.84;padding:5px 8px 0 0;font-weight:600;color:var(--clay)}
+  .bodytext .pull{font-family:var(--serif);font-size:18px;line-height:1.4;color:var(--clay);
+       border-left:3px solid var(--clay-soft);padding-left:14px;margin:0 0 18px;font-style:italic}
+
+  .paywall{margin:6px 20px 0;background:var(--paper-2);border:1px solid var(--line);
+           border-radius:16px;padding:20px;box-shadow:0 1px 0 rgba(23,19,15,.03)}
+  .paywall .fade-top{height:56px;margin:-20px -20px 14px;
+       background:linear-gradient(to bottom,rgba(251,248,243,0),var(--paper-2))}
+  .paywall h3{font-family:var(--serif);font-size:18px;margin:0 0 6px;font-weight:600}
+  .paywall p{font-size:12.5px;line-height:1.55;color:var(--ink-2);margin:0 0 15px}
+  .btn{width:100%;border:none;border-radius:11px;padding:13px;font-size:13.5px;font-weight:700;
+       cursor:pointer;font-family:var(--sans)}
+  .btn-primary{background:var(--clay);color:#fff}
+  .btn-ghost{background:transparent;color:var(--ink-2);border:1px solid var(--line);
+             margin-top:9px;font-weight:600;font-size:12.5px}
+  .price{font-size:11.5px;color:var(--ink-3);text-align:center;margin:11px 0 0}
+
+  .support{margin:22px 20px 0;padding:17px 18px;background:var(--clay-soft);border-radius:14px}
+  .support h4{margin:0 0 4px;font-size:13px;font-weight:700}
+  .support p{margin:0 0 13px;font-size:11.5px;color:var(--ink-2);line-height:1.5}
+  .tips{display:flex;gap:8px}
+  .tips button{flex:1;border:1px solid #E7C7B8;background:#fff;border-radius:9px;padding:10px 4px;
+       font-size:12px;font-weight:700;color:var(--clay);cursor:pointer;font-family:var(--sans)}
+
+  .readeractions{display:flex;gap:10px;margin:22px 20px 0}
+  .readeractions button{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;
+       background:var(--paper-2);border:1px solid var(--line);border-radius:11px;padding:11px 4px;
+       font-size:10px;font-weight:600;color:var(--ink-2);cursor:pointer;font-family:var(--sans)}
+  .readeractions svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;
+       stroke-linecap:round;stroke-linejoin:round}
+  .readeractions button.on{color:var(--clay);border-color:#E7C7B8}
+
+  /* ---------------- profile ---------------- */
+  .prof-cover{height:206px;position:relative}
+  .prof-cover .ov{position:absolute;inset:0;
+       background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,.05) 60%)}
+  .prof-cover .txt{position:absolute;left:20px;right:20px;bottom:16px;color:#fff;z-index:2}
+  .prof-cover h1{font-family:var(--serif);font-size:25px;margin:0 0 4px;font-weight:700;
+       letter-spacing:-.01em;text-shadow:0 1px 14px rgba(0,0,0,.35)}
+  .prof-cover .tag{font-size:12px;opacity:.92;line-height:1.4;margin:0}
+  .prof-meta{display:flex;gap:18px;padding:16px 20px 0}
+  .prof-meta div{font-size:11px;color:var(--ink-3)}
+  .prof-meta b{display:block;font-size:15px;color:var(--ink);font-family:var(--serif);
+       font-weight:600;margin-bottom:1px}
+  .prof-actions{display:flex;gap:10px;padding:18px 20px 4px}
+  .prof-actions .btn-primary{flex:1;width:auto}
+  .prof-actions .save{width:48px;border:1px solid var(--line);background:var(--paper-2);
+       border-radius:11px;display:grid;place-items:center;cursor:pointer}
+  .prof-actions .save svg{width:19px;height:19px;stroke:var(--ink-2);fill:none;stroke-width:1.7}
+
+  .section-label{font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-3);
+       font-weight:700;padding:24px 20px 12px}
+
+  .edgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:0 20px}
+  .edcard{cursor:pointer}
+  .edcard .imgslot{aspect-ratio:3/4;border-radius:10px}
+  .edcard .mast{top:9px;left:9px;right:9px}
+  .edcard .mast .name{font-size:11px}
+  .edcard .mast .ed{font-size:7.5px;margin-top:3px}
+  .edcard h4{font-size:12px;line-height:1.35;margin:8px 0 2px;font-weight:600}
+  .edcard .p{font-size:10.5px;color:var(--ink-3);margin:0}
+
+  /* ---------------- browse ---------------- */
+  .searchbar{margin:2px 20px 14px;display:flex;align-items:center;gap:9px;
+       background:var(--paper-2);border:1px solid var(--line);border-radius:11px;padding:10px 13px}
+  .searchbar svg{width:16px;height:16px;stroke:var(--ink-3);fill:none;stroke-width:2;
+       stroke-linecap:round}
+  .searchbar input{border:none;background:none;outline:none;font-size:13px;flex:1;
+       font-family:var(--sans);color:var(--ink)}
+  .searchbar input::placeholder{color:var(--ink-3)}
+
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:0 20px 16px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{border:1px solid var(--line);background:var(--paper-2);border-radius:999px;
+       padding:7px 14px;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer;
+       white-space:nowrap;font-family:var(--sans)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .morewrap{padding:20px 20px 0}
+  .morewrap button{width:100%;padding:12px;border-radius:11px;border:1px solid var(--line);
+       background:var(--paper-2);font-size:12.5px;font-weight:600;color:var(--ink-2);
+       cursor:pointer;font-family:var(--sans)}
+
+  @media (max-width:820px){
+    body{flex-direction:column;align-items:center;padding:20px 12px 40px;gap:26px}
+    .notes{width:100%;max-width:390px}
+    .phone{transform:scale(.92);transform-origin:top center;margin-bottom:-56px}
+  }
+</style>
+</head>
+<body>
+
+<aside class="notes">
+  <h1>Wasta News</h1>
+  <p class="sub">UI picks — home block + four secondary screens.<br>390 × 844. Tap anything.</p>
+
+  <p><b>The framing:</b> a news block below the utility cards is a <b>doorway, not a reading
+  surface</b>. It sees a fraction of home sessions, so it's optimised for one tap into the
+  index — not for scrolling.</p>
+
+  <h2>What to try</h2>
+  <ol>
+    <li>Home → <b>Wasta News</b> block: one hero edition + two text rows. Note the block is
+        shallow on purpose.</li>
+    <li>Tap <b>See all</b> → the index. Three tabs: Today / Following / Saved.</li>
+    <li>Tap <b>Following</b> — creators as circles, then a list. This is the default tab if
+        you can't staff daily curation.</li>
+    <li>Tap a story → reader. The paywall is <b>explicit</b>: free portion given in full,
+        then price. No fake blur.</li>
+    <li>Tap a source → publication. Note: <b>no subscriber count</b> shown to readers.</li>
+  </ol>
+
+  <div class="legend">
+    <h2 style="margin-top:0">Reference mapping</h2>
+    <div><span>Hero edition card</span><span>ref #8</span></div>
+    <div><span>Text-forward rows</span><span>ref #1</span></div>
+    <div><span>Index tabs</span><span>ref #1</span></div>
+    <div><span>Creator circles</span><span>ref #3</span></div>
+    <div><span>Category chips</span><span>ref #3</span></div>
+    <div><span>Browse grid</span><span>ref #2</span></div>
+    <div><span>Publication hero</span><span>ref #6</span></div>
+  </div>
+
+  <label class="toggle">
+    <input type="checkbox" id="bytesToggle">
+    Show image byte budgets
+  </label>
+
+  <p class="hint">Image slots are gradient placeholders, not photos — deliberately. The block
+  is specced to load in under 100 KB, and shipping stock photography into a review hides
+  exactly the cost that decides the layout.</p>
+</aside>
+
+<div class="phone" role="img" aria-label="Prototype of the Wasta app">
+  <div class="viewport">
+    <div class="notch"></div>
+    <div class="statusbar">
+      <span>9:41</span>
+      <span class="right">●●● ▮</span>
+    </div>
+
+    <!-- ============ HOME ============ -->
+    <section class="screen active" id="home">
+      <header class="greet">
+        <div>
+          <p class="eyebrow">Tuesday, 30 December</p>
+          <h1 class="title">Habari, Achieng'</h1>
+        </div>
+        <button class="avatar" aria-label="Account">AO</button>
+      </header>
+
+      <div class="prog-strip">
+        <article class="prog-card">
+          <p class="prog-kind">Chama · week 12</p>
+          <h3>Kisumu Water Watch</h3>
+          <p class="prog-meta">KES 12,400 of 15,000 collected</p>
+          <div class="bar"><i style="width:82%"></i></div>
+        </article>
+        <article class="prog-card alt">
+          <p class="prog-kind">Buying club · closes Fri</p>
+          <h3>Western Kenya Cement</h3>
+          <p class="prog-meta">680 of 1,000 bags pledged</p>
+          <div class="bar"><i style="width:68%"></i></div>
+        </article>
+      </div>
+
+      <section class="newsblock">
+        <div class="blockhead">
+          <h2>Wasta News</h2>
+          <button class="link" onclick="go('news')">See all →</button>
+        </div>
+
+        <article class="hero-card" onclick="go('reader')">
+          <div class="imgslot g1" data-bytes="hero · 60 KB"></div>
+          <p class="kicker" style="margin-top:11px">Kisumu Water Watch · Edition 12</p>
+          <h3>The Sh 40m borehole that never produced water</h3>
+          <p class="meta">4 min read · free</p>
+        </article>
+
+        <ul class="rows">
+          <li onclick="go('reader')">
+            <div class="thumb imgslot g2" data-bytes="8 KB"></div>
+            <div class="body">
+              <p class="src">Nyanza Business Daily</p>
+              <h4>Fuel prices: what Thursday's tariff change means for matatu fares</h4>
+              <span class="age">2 hours ago</span>
+            </div>
+            <button class="bm" aria-label="Save" onclick="toggleSave(event,this)">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+            </button>
+          </li>
+          <li onclick="go('reader')">
+            <div class="thumb imgslot g3" data-bytes="8 KB"></div>
+            <div class="body">
+              <p class="src">Wasta Editorial</p>
+              <h4>Why your chama needs written minutes, not a WhatsApp group</h4>
+              <span class="age">1 day ago</span>
+            </div>
+            <button class="bm" aria-label="Save" onclick="toggleSave(event,this)">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- ============ NEWS INDEX ============ -->
+    <section class="screen" id="news">
+      <div class="screenhead">
+        <h1>Wasta News</h1>
+        <button class="iconbtn" aria-label="Search" onclick="go('browse')">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+
+      <div class="tabs">
+        <button class="on" data-tab="today" onclick="tab(this,'today')">Today</button>
+        <button data-tab="following" onclick="tab(this,'following')">Following</button>
+        <button data-tab="saved" onclick="tab(this,'saved')">Saved <span id="savedCount"></span></button>
+      </div>
+
+      <!-- TODAY -->
+      <div class="panel active" id="panel-today">
+        <article class="lead" onclick="go('reader')">
+          <div class="imgslot g1" data-bytes="cover · 72 KB">
+            <div class="mast">
+              <div class="name">Kisumu<br>Water Watch</div>
+              <div class="ed">Edition 12 · 30 December</div>
+            </div>
+          </div>
+          <h3>The Sh 40m borehole that never produced water</h3>
+          <p class="meta">By Otieno Were · 4 min read</p>
+        </article>
+
+        <ul class="rows" style="margin-top:20px">
+          <li onclick="go('reader')">
+            <div class="thumb imgslot g2" data-bytes="8 KB"></div>
+            <div class="body">
+              <p class="src">Nyanza Business Daily</p>
+              <h4>Fuel prices: what Thursday's tariff change means for matatu fares</h4>
+              <span class="age">2 hours ago</span>
+            </div>
+            <button class="bm" aria-label="Save" onclick="toggleSave(event,this)">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+            </button>
+          </li>
+          <li onclick="go('reader')">
+            <div class="thumb imgslot g3" data-bytes="8 KB"></div>
+            <div class="body">
+              <p class="src">Wasta Editorial</p>
+              <h4>Why your chama needs written minutes, not a WhatsApp group</h4>
+              <span class="age">1 day ago</span>
+            </div>
+            <button class="bm" aria-label="Save" onclick="toggleSave(event,this)">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+            </button>
+          </li>
+          <li onclick="go('reader')">
+            <div class="thumb imgslot g6" data-bytes="8 KB"></div>
+            <div class="body">
+              <p class="src">Kisumu Water Watch</p>
+              <h4>County budget passes after three-hour debate — what changed</h4>
+              <span class="age">1 day ago</span>
+            </div>
+            <button class="bm" aria-label="Save" onclick="toggleSave(event,this)">
+              <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- FOLLOWING -->
+      <div class="panel" id="panel-following">
+        <div class="circles">
+          <div class="circle" onclick="go('profile')">
+            <div class="ring"><i class="imgslot g1"></i></div><p>Kisumu Water Watch</p>
+          </div>
+          <div class="circle" onclick="go('profile')">
+            <div class="ring"><i class="imgslot g2"></i></div><p>Nyanza Business</p>
+          </div>
+          <div class="circle" onclick="go('profile')">
+            <div class="ring"><i class="imgslot g3"></i></div><p>Wasta Editorial</p>
+          </div>
+          <div class="circle" onclick="go('profile')">
+            <div class="ring"><i class="imgslot g4"></i></div><p>Lake Basin Sport</p>
+          </div>
+          <div class="circle" onclick="go('profile')">
+            <div class="ring"><i class="imgslot g5"></i></div><p>Kisumu Arts</p>
+          </div>
+        </div>
+
+        <p class="section-label" style="padding-top:14px">Your publications</p>
+        <ul class="clist">
+          <li onclick="go('profile')">
+            <div class="av imgslot g1" data-bytes="4 KB"></div>
+            <div class="t">
+              <h4>Kisumu Water Watch</h4>
+              <p>New edition · The Sh 40m borehole that never produced water</p>
+            </div>
+            <button class="pill on" onclick="event.stopPropagation();this.classList.toggle('on')">Following</button>
+          </li>
+          <li onclick="go('profile')">
+            <div class="av imgslot g2" data-bytes="4 KB"></div>
+            <div class="t">
+              <h4>Nyanza Business Daily</h4>
+              <p>2 hours ago · Fuel prices: what Thursday's tariff change means</p>
+            </div>
+            <button class="pill on" onclick="event.stopPropagation();this.classList.toggle('on')">Following</button>
+          </li>
+          <li onclick="go('profile')">
+            <div class="av imgslot g3" data-bytes="4 KB"></div>
+            <div class="t">
+              <h4>Wasta Editorial</h4>
+              <p>1 day ago · Why your chama needs written minutes</p>
+            </div>
+            <button class="pill on" onclick="event.stopPropagation();this.classList.toggle('on')">Following</button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- SAVED — rendered from the live save state, see toggleSave() -->
+      <div class="panel" id="panel-saved">
+        <ul class="rows" id="savedList" style="margin-top:6px"></ul>
+        <div class="empty" id="savedEmpty" style="display:none">
+          Stories you save appear here.<br>Saved editions stay readable offline.
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ READER ============ -->
+    <section class="screen" id="reader">
+      <div class="backrow">
+        <button aria-label="Back" onclick="go('news')">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="reader-hero imgslot g1" data-bytes="hero · 72 KB">
+        <div class="grad"></div>
+        <div class="mast">
+          <div class="name" style="font-size:19px">Kisumu Water Watch</div>
+          <div class="ed">Edition 12 · 30 December · Nyanza</div>
+        </div>
+      </div>
+
+      <div class="article">
+        <h1>The Sh 40m borehole that never produced water</h1>
+
+        <div class="byline">
+          <div class="av imgslot g5" data-bytes="3 KB"></div>
+          <div class="who">
+            <b>Otieno Were</b>
+            <span>Investigations · 4 min read</span>
+          </div>
+        </div>
+
+        <div class="bodytext">
+          <p class="lead-para">The borehole was commissioned in March with a ribbon, a
+          microphone and a promise that 4,000 households in Kolwa East would have water by
+          June. Nine months later, the pump house is padlocked and the tank is dry.</p>
+
+          <p>Documents seen by this publication show that KES 40.2 million was released in two
+          tranches — the first in November last year, the second in April. Both were signed for
+          by the same county officer, who has since been transferred to another department.</p>
+
+          <p class="pull">"We were told the water was coming. We stopped digging our own
+          wells." — resident, Kolwa East</p>
+
+          <p>The contractor's filing address does not exist. A second company named on the
+          tender documents lists a residential plot in Mamboleo as its registered office.</p>
+        </div>
+      </div>
+
+      <div class="paywall">
+        <div class="fade-top"></div>
+        <h3>You've read the free portion</h3>
+        <p>This investigation took three weeks and two trips to Kolwa East. Reading the rest
+           supports the reporter who did it.</p>
+        <button class="btn btn-primary">Read this edition — KES 50</button>
+        <button class="btn btn-ghost">Subscribe to Kisumu Water Watch · KES 300/month</button>
+        <p class="price">Cancel anytime. No card stored on your device.</p>
+      </div>
+
+      <div class="support">
+        <h4>Support this creator directly</h4>
+        <p>Goes to the reporter, not the platform. Wasta takes nothing on tips.</p>
+        <div class="tips">
+          <button>KES 50</button>
+          <button>KES 100</button>
+          <button>KES 500</button>
+        </div>
+      </div>
+
+      <div class="readeractions">
+        <button data-save="1" onclick="toggleSave(event,this)">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg> Save
+        </button>
+        <button>
+          <svg viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7"/>
+          <path d="M12 3v12"/><path d="M8 7l4-4 4 4"/></svg> Share
+        </button>
+        <button>
+          <svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M9 19V9"/><path d="M14 19v-6"/>
+          <path d="M19 19V8"/></svg> Text size
+        </button>
+      </div>
+    </section>
+
+    <!-- ============ PROFILE ============ -->
+    <section class="screen" id="profile">
+      <div class="backrow">
+        <button aria-label="Back" onclick="go('news')">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="prof-cover imgslot g1" data-bytes="cover · 48 KB">
+        <div class="ov"></div>
+        <div class="txt">
+          <h1>Kisumu Water Watch</h1>
+          <p class="tag">Investigative reporting on water, land and county budgets in Nyanza.</p>
+        </div>
+      </div>
+
+      <div class="prof-meta">
+        <div><b>14</b>editions</div>
+        <div><b>Weekly</b>cadence</div>
+        <div><b>2d ago</b>last published</div>
+      </div>
+
+      <div class="prof-actions">
+        <button class="btn btn-primary">Subscribe · KES 300/mo</button>
+        <button class="save" aria-label="Save">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+        </button>
+      </div>
+
+      <p class="section-label">Editions</p>
+      <div class="edgrid">
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g1" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 12</div></div>
+          </div>
+          <h4>The Sh 40m borehole that never produced water</h4>
+          <p class="p">30 Dec · free</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g6" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 11</div></div>
+          </div>
+          <h4>Who owns the water kiosks in Kondele?</h4>
+          <p class="p">23 Dec · KES 50</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g3" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 10</div></div>
+          </div>
+          <h4>The county budget, line by line</h4>
+          <p class="p">16 Dec · KES 50</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g5" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 09</div></div>
+          </div>
+          <h4>Lake pollution: what the tests found</h4>
+          <p class="p">9 Dec · KES 50</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ BROWSE ============ -->
+    <section class="screen" id="browse">
+      <div class="screenhead">
+        <h1>Discover</h1>
+      </div>
+
+      <div class="searchbar">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" placeholder="Search editions, publications, topics">
+      </div>
+
+      <div class="chips">
+        <button class="chip on">All</button>
+        <button class="chip">Water</button>
+        <button class="chip">Business</button>
+        <button class="chip">County</button>
+        <button class="chip">Sport</button>
+        <button class="chip">Culture</button>
+        <button class="chip">Free to read</button>
+      </div>
+
+      <div class="edgrid">
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g1" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 12</div></div>
+          </div>
+          <h4>The Sh 40m borehole that never produced water</h4>
+          <p class="p">Free · 30 Dec</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g2" data-bytes="24 KB">
+            <div class="mast"><div class="name">Nyanza<br>Business</div><div class="ed">Ed. 44</div></div>
+          </div>
+          <h4>Fuel, fares and the Thursday tariff</h4>
+          <p class="p">KES 50 · 30 Dec</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g4" data-bytes="24 KB">
+            <div class="mast"><div class="name">Lake Basin<br>Sport</div><div class="ed">Ed. 07</div></div>
+          </div>
+          <h4>Gor Mahia's gate receipts, finally audited</h4>
+          <p class="p">KES 50 · 29 Dec</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g3" data-bytes="24 KB">
+            <div class="mast"><div class="name">Wasta<br>Editorial</div><div class="ed">Ed. 03</div></div>
+          </div>
+          <h4>Written minutes: a chama's cheapest insurance</h4>
+          <p class="p">Free · 29 Dec</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g5" data-bytes="24 KB">
+            <div class="mast"><div class="name">Kisumu<br>Arts</div><div class="ed">Ed. 19</div></div>
+          </div>
+          <h4>The dhow builders of Dunga beach</h4>
+          <p class="p">KES 50 · 28 Dec</p>
+        </article>
+        <article class="edcard" onclick="go('reader')">
+          <div class="imgslot g6" data-bytes="24 KB">
+            <div class="mast"><div class="name">Water<br>Watch</div><div class="ed">Ed. 11</div></div>
+          </div>
+          <h4>Who owns the water kiosks in Kondele?</h4>
+          <p class="p">KES 50 · 23 Dec</p>
+        </article>
+      </div>
+
+      <div class="morewrap">
+        <button>Load more editions</button>
+      </div>
+    </section>
+
+    <!-- tab bar -->
+    <nav class="tabbar" id="tabbar">
+      <button class="on" data-screen="home" onclick="go('home')">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        Home
+      </button>
+      <button data-screen="news" onclick="go('news')">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M7 8h6M7 12h10M7 16h10"/></svg>
+        News
+      </button>
+      <button data-screen="browse" onclick="go('browse')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-5 2 2-5 5-2z"/></svg>
+        Discover
+      </button>
+      <button data-screen="profile" onclick="go('profile')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        Read
+      </button>
+    </nav>
+  </div>
+</div>
+
+<script>
+  /* ---------------- navigation ---------------- */
+  function go(id) {
+    document.querySelectorAll('.screen').forEach(function (s) {
+      s.classList.toggle('active', s.id === id);
+      if (s.id === id) s.scrollTop = 0;
+    });
+    /* the reader is a focused screen: no tab bar */
+    document.getElementById('tabbar').classList.toggle('hidden', id === 'reader');
+    document.querySelectorAll('.tabbar button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.screen === id);
+    });
+  }
+
+  function tab(el, name) {
+    document.querySelectorAll('.tabs button').forEach(function (b) {
+      b.classList.remove('on');
+    });
+    el.classList.add('on');
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'panel-' + name);
+    });
+  }
+
+  /* ---------------- save state ----------------
+     One source of truth. Rows are keyed by headline, so the same story
+     bookmarked on Home and in the Today list stays in sync, and the Saved
+     tab is a real render of that state rather than static markup.        */
+  var savedMap = new Map();
+  var HERO_KEY = 'READER_HERO';
+
+  function esc(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function keyOf(btn) {
+    var li = btn.closest('li');
+    var h = li && li.querySelector('h4');
+    return h ? h.textContent.trim() : HERO_KEY;
+  }
+
+  function recordOf(btn) {
+    var li = btn.closest('li');
+    if (!li) {
+      return { k: HERO_KEY, src: 'Kisumu Water Watch',
+               title: 'The Sh 40m borehole that never produced water',
+               age: '4 min read', grad: 'g1' };
+    }
+    var th = li.querySelector('.thumb');
+    var g = th ? th.className.split(' ').filter(function (c) { return /^g\d$/.test(c); }) : [];
+    return {
+      k: keyOf(btn),
+      src: (li.querySelector('.src') || { textContent: '' }).textContent,
+      title: li.querySelector('h4').textContent,
+      age: (li.querySelector('.age') || { textContent: '' }).textContent,
+      grad: g.length ? g[0] : 'g2'
+    };
+  }
+
+  function toggleSave(evt, btn) {
+    evt.stopPropagation();
+    var k = keyOf(btn);
+    if (savedMap.has(k)) { savedMap.delete(k); } else { savedMap.set(k, recordOf(btn)); }
+    syncAll();
+  }
+
+  function syncAll() {
+    document.querySelectorAll('.bm').forEach(function (b) {
+      b.classList.toggle('on', savedMap.has(keyOf(b)));
+    });
+    document.querySelectorAll('.readeractions button[data-save]').forEach(function (b) {
+      b.classList.toggle('on', savedMap.has(HERO_KEY));
+    });
+    renderSaved();
+  }
+
+  function renderSaved() {
+    var list = document.getElementById('savedList');
+    var n = savedMap.size;
+    document.getElementById('savedCount').textContent = n ? ' (' + n + ')' : '';
+    document.getElementById('savedEmpty').style.display = n ? 'none' : 'block';
+    list.innerHTML = '';
+
+    savedMap.forEach(function (rec) {
+      var li = document.createElement('li');
+      li.innerHTML =
+        '<div class="thumb imgslot ' + rec.grad + '" data-bytes="8 KB"></div>' +
+        '<div class="body">' +
+          '<p class="src">' + esc(rec.src) + '</p>' +
+          '<h4>' + esc(rec.title) + '</h4>' +
+          '<span class="age">' + esc(rec.age) + '</span>' +
+        '</div>' +
+        '<button class="bm on" aria-label="Saved">' +
+          '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>' +
+        '</button>';
+      li.addEventListener('click', function () { go('reader'); });
+      li.querySelector('.bm').addEventListener('click', function (e) {
+        e.stopPropagation();
+        savedMap.delete(rec.k);
+        syncAll();
+      });
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------------- misc ---------------- */
+  document.getElementById('bytesToggle').addEventListener('change', function (e) {
+    document.body.classList.toggle('show-bytes', e.target.checked);
+  });
+
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+    });
+  });
+
+  /* seed one saved item so the Saved tab shows its populated state,
+     and its empty state is reachable by un-saving */
+  savedMap.set(HERO_KEY, {
+    k: HERO_KEY, src: 'Kisumu Water Watch',
+    title: 'The Sh 40m borehole that never produced water',
+    age: 'Saved 2 days ago · 4 min', grad: 'g1'
+  });
+  syncAll();
+</script>
+</body>
+</html>

@@ -80,7 +80,13 @@ frontend/           React + Vite single-page app
   src/styles/tokens.css   every colour, spacing and shadow
   src/test/         93 test files
 docs/briefs/        design and scope notes that are still true
+docs/architecture/  ADRs, hard-coded economic model, testing strategy, design artifacts
+db/schema/          reference DDL for tenancy, payments and ledger (not applied migrations)
 .github/workflows/  CI: tests, build, compile check, migration-head check
+
+See [docs/architecture/README.md](docs/architecture/README.md) for the decision
+records, the runnable unit-economics model and the clickable design prototypes —
+and for how those artifacts relate to the application as built today.
 ```
 
 **The backend has two generations of structure** — `routes/` and `modules/` —

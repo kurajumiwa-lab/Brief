@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wasta — Discover lower homepage (discovery dashboard)</title>
+<style>
+  :root{
+    --bg:#F5F3ED; --card:#FFFFFF; --green:#176451; --green-ink:#174D40;
+    --deep:#124C3F; --tan:#E4B98B; --gold:#A9853D; --terra:#B64C37;
+    --indigo:#4F59D9; --muted:#77746D; --muted-2:#88847C; --line:#EEECE7;
+    --chip:#E8F0EB; --ink:#1C1A17;
+    --serif:"Iowan Old Style",Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:#DEDACE;color:var(--ink);font-family:var(--sans);
+       display:flex;gap:44px;justify-content:center;align-items:flex-start;
+       padding:44px 24px 90px;min-height:100vh}
+
+  /* ---------- aside ---------- */
+  .notes{width:340px;flex:0 0 auto;font-size:13.5px;line-height:1.56;color:#4A4740}
+  .notes h1{font-family:var(--serif);font-size:26px;line-height:1.15;margin:0 0 6px;color:var(--ink)}
+  .notes .sub{color:var(--muted);margin:0 0 20px;font-size:12.5px}
+  .notes h2{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+            margin:24px 0 9px;font-weight:700}
+  .notes p{margin:0 0 11px}
+  .notes ol,.notes ul{margin:0;padding-left:17px}
+  .notes li{margin-bottom:9px}
+  .notes b{color:var(--ink);font-weight:600}
+  .notes code{font-family:var(--mono);font-size:11px;background:#fff;padding:1px 5px;
+              border-radius:4px;border:1px solid var(--line)}
+  .flag{border-left:2px solid var(--terra);padding:2px 0 2px 12px;margin:0 0 12px;
+        font-size:12.5px;color:#6B3227}
+  .ok{border-left:2px solid var(--green);padding:2px 0 2px 12px;margin:0 0 12px;
+      font-size:12.5px;color:var(--green-ink)}
+  .seg{display:inline-flex;background:#fff;border:1px solid #D9D4C6;border-radius:999px;
+       padding:3px;gap:2px;margin:14px 0 4px}
+  .seg button{border:none;background:none;font-size:12px;font-weight:600;padding:7px 13px;
+       border-radius:999px;cursor:pointer;color:var(--muted);font-family:var(--sans)}
+  .seg button.on{background:var(--deep);color:#fff}
+  .seg-note{font-size:11.5px;color:var(--muted);margin:0 0 0}
+
+  /* ---------- device ---------- */
+  .phone{width:390px;height:844px;flex:0 0 auto;background:#0B0A09;border-radius:48px;
+         padding:11px;box-shadow:0 30px 70px -20px rgba(23,19,15,.45),0 0 0 1px rgba(23,19,15,.5);
+         position:relative}
+  .viewport{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+            background:var(--bg);isolation:isolate}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:104px;height:26px;
+         background:#0B0A09;border-radius:14px;z-index:30}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:46px;z-index:20;display:flex;
+      align-items:center;justify-content:space-between;padding:0 26px;font-size:12.5px;
+      font-weight:600;pointer-events:none;
+      background:linear-gradient(to bottom,rgba(245,243,237,.97) 55%,rgba(245,243,237,0))}
+  .statusbar .r{display:flex;gap:5px;font-size:11px}
+
+  .scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:46px 0 92px;
+          scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .scroll::-webkit-scrollbar{display:none}
+  .pad{padding-left:20px;padding-right:20px}
+
+  /* ---------- header ---------- */
+  .top{padding:10px 20px 14px;display:flex;align-items:flex-start;justify-content:space-between}
+  .top .eyebrow{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+                font-weight:700;margin:0 0 4px}
+  .top h1{font-family:var(--serif);font-size:24px;margin:0;font-weight:600;letter-spacing:-.01em}
+  .av{width:38px;height:38px;border-radius:50%;background:var(--deep);color:#fff;border:none;
+      font-size:12px;font-weight:700;cursor:pointer;flex:0 0 auto}
+
+  /* ---------- layer labels ---------- */
+  .layerlab{display:flex;align-items:center;gap:7px;padding:0 20px;margin:6px 0 10px}
+  .layerlab span.tag{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;
+      color:#fff;background:var(--green);padding:3px 7px;border-radius:5px}
+  .layerlab span.tag.l2{background:var(--indigo)}
+  .layerlab span.tag.l3{background:var(--gold)}
+  .layerlab span.t{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+      font-weight:700}
+
+  /* ---------- desktop windows ---------- */
+  .windows{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 20px}
+  .win{background:var(--card);border:1px solid #E4E0D5;border-radius:9px;overflow:hidden;
+       cursor:pointer;transition:transform .12s ease}
+  .win:active{transform:scale(.97)}
+  .win .bar{height:9px;background:#F0EDE4;border-bottom:1px solid #E4E0D5;display:flex;
+       align-items:center;gap:2px;padding:0 4px}
+  .win .bar i{width:2.5px;height:2.5px;border-radius:50%;background:#CBC5B4;display:block}
+  .win .in{padding:9px 6px 8px;text-align:center}
+  .win svg{width:16px;height:16px;stroke:var(--green);fill:none;stroke-width:1.6;
+       stroke-linecap:round;stroke-linejoin:round}
+  .win p{font-size:8.5px;margin:5px 0 0;font-weight:700;color:#403D37;letter-spacing:.01em;
+       line-height:1.15}
+  .win.ph{opacity:.55;border-style:dashed}
+
+  .placeholder-note{font-size:10px;color:var(--muted);padding:8px 20px 0;font-style:italic}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--card);border-radius:16px;padding:15px;margin:0 20px 12px;
+        border:1px solid #E9E5D9}
+  .card.plain{border:none;background:transparent;padding:0;margin:0 20px 12px}
+  .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+  .ch h2{font-size:13.5px;margin:0;font-weight:700;letter-spacing:-.005em}
+  .ch .go{font-size:11px;font-weight:700;color:var(--green);background:none;border:none;
+          cursor:pointer;padding:0;font-family:var(--sans)}
+  .sub{font-size:11px;color:var(--muted);margin:-6px 0 11px;line-height:1.4}
+
+  .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -4px;
+         padding:0 4px 2px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{background:var(--chip);color:var(--green-ink);border:none;border-radius:999px;
+        padding:7px 12px;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;
+        font-family:var(--sans);display:flex;gap:5px;align-items:center}
+  .chip .n{font-size:9.5px;font-weight:800;background:rgba(23,100,81,.14);border-radius:999px;
+           padding:1px 5px;min-width:15px;text-align:center}
+  .chip.off{background:#F0EEE7;color:#A8A395}
+  .chip.off .n{display:none}
+
+  /* neighbourhood strip */
+  .hood{display:flex;align-items:center;gap:10px;background:#F6F4EF;border-radius:11px;
+        padding:11px 12px;margin-top:11px}
+  .hood .i{width:28px;height:28px;border-radius:8px;background:#E3EDE6;display:grid;
+           place-items:center;flex:0 0 auto}
+  .hood svg{width:14px;height:14px;stroke:var(--green);fill:none;stroke-width:1.7}
+  .hood .t{flex:1;min-width:0}
+  .hood b{font-size:11.5px;display:block;margin-bottom:1px}
+  .hood span{font-size:10.5px;color:var(--muted);line-height:1.35;display:block}
+  .hood .act{font-size:10.5px;font-weight:700;color:var(--green);background:none;border:none;
+             cursor:pointer;white-space:nowrap;font-family:var(--sans)}
+
+  /* opportunity tiles */
+  .ogrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .otile{background:#F4EFE1;border-radius:12px;padding:12px;cursor:pointer;position:relative;
+         transition:transform .12s ease}
+  .otile:active{transform:scale(.98)}
+  .otile.g{background:#E7F1EC} .otile.t{background:#F7EDE8} .otile.i{background:#ECECF9}
+  .otile svg{width:19px;height:19px;stroke:var(--gold);fill:none;stroke-width:1.7;
+             stroke-linecap:round;stroke-linejoin:round}
+  .otile.g svg{stroke:var(--green)} .otile.t svg{stroke:var(--terra)}
+  .otile.i svg{stroke:var(--indigo)}
+  .otile b{display:block;font-size:12px;margin:9px 0 2px;line-height:1.2}
+  .otile span{font-size:10px;color:var(--muted);line-height:1.3;display:block}
+  .otile .badge{position:absolute;top:10px;right:10px;font-size:9px;font-weight:800;
+       background:rgba(255,255,255,.8);color:#403D37;border-radius:999px;padding:2px 6px}
+
+  /* listing rows */
+  .rows{list-style:none;margin:0;padding:0}
+  .rows li{display:flex;gap:11px;align-items:center;padding:11px 0;border-top:1px solid var(--line);
+           cursor:pointer}
+  .rows li:first-child{border-top:none;padding-top:2px}
+  .rows .th{width:42px;height:42px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center}
+  .rows .th.b1{background:#E3EDE6} .rows .th.b2{background:#F4EFE1}
+  .rows .th.b3{background:#F7EDE8} .rows .th.b4{background:#ECECF9}
+  .rows .th svg{width:16px;height:16px;stroke:var(--green);fill:none;stroke-width:1.7}
+  .rows .th.b2 svg{stroke:var(--gold)} .rows .th.b3 svg{stroke:var(--terra)}
+  .rows .th.b4 svg{stroke:var(--indigo)}
+  .rows .bd{flex:1;min-width:0}
+  .rows b{font-size:12px;display:block;line-height:1.3;margin-bottom:2px;font-weight:600}
+  .rows .mt{font-size:10.5px;color:var(--muted);display:flex;gap:6px;align-items:center;
+            flex-wrap:wrap}
+  .rows .dist{font-size:9.5px;font-weight:700;color:var(--green-ink);background:var(--chip);
+              border-radius:999px;padding:1px 6px}
+
+  /* empty state */
+  .empty{border:1px dashed #D8D2C2;border-radius:12px;padding:14px;margin-top:11px;
+         background:#FBFAF6}
+  .empty .eh{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
+  .empty b{font-size:11.5px}
+  .empty .bdg{font-size:8.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+       background:#EDEAE1;color:var(--muted);border-radius:999px;padding:3px 7px}
+  .empty p{font-size:10.5px;color:var(--muted);margin:0 0 7px;line-height:1.45}
+  .empty button{font-size:10.5px;font-weight:700;color:var(--green);background:none;border:none;
+       padding:0;cursor:pointer;font-family:var(--sans)}
+
+  /* magazine banner */
+  .mag{background:var(--deep);border-radius:16px;padding:16px;margin:0 20px 12px;
+       position:relative;overflow:hidden}
+  .mag::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;
+       border-radius:50%;background:rgba(228,185,139,.10)}
+  .mag .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;
+       position:relative;z-index:1}
+  .mag .lbl{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--tan);
+       font-weight:800}
+  .mag svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:1.7}
+  .mag h3{font-family:var(--serif);font-size:19px;color:#fff;margin:0 0 4px;font-weight:600;
+       letter-spacing:-.01em;position:relative;z-index:1}
+  .mag p{font-size:11px;color:#DCE9E3;margin:0 0 13px;position:relative;z-index:1}
+  .mag .mf{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1}
+  .mag .cta{background:#fff;color:var(--deep);border:none;border-radius:999px;padding:8px 14px;
+       font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans)}
+  .mag .alt{font-size:10px;color:#fff;opacity:.85}
+
+  /* trending */
+  .tr{display:flex;align-items:flex-start;gap:11px;padding:9px 0;border-bottom:1px solid var(--line);
+      cursor:pointer}
+  .tr:last-child{border-bottom:none;padding-bottom:0}
+  .tr .n{font-family:var(--serif);font-size:17px;color:#C9C4B6;font-weight:600;
+         line-height:1;flex:0 0 22px;padding-top:1px}
+  .tr .t{flex:1;min-width:0}
+  .tr b{font-size:11.5px;display:block;line-height:1.32;margin-bottom:2px;font-weight:600}
+  .tr span{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted-2);
+           font-weight:700}
+  .tr svg{width:13px;height:13px;stroke:var(--green);fill:none;stroke-width:1.8;
+          flex:0 0 auto;margin-top:3px}
+
+  /* saved strip */
+  .saved{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:13px;
+         padding:11px 13px;margin:0 20px 12px;border:1px solid #E9E5D9;cursor:pointer}
+  .saved .sq{width:34px;height:34px;border-radius:9px;background:#E7EDE8;display:grid;
+             place-items:center;flex:0 0 auto}
+  .saved svg{width:15px;height:15px;stroke:var(--green);fill:none;stroke-width:1.7}
+  .saved .t{flex:1;min-width:0}
+  .saved b{font-size:11.5px;display:block}
+  .saved span{font-size:10px;color:var(--muted)}
+  .saved .chev{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:1.9}
+
+  .foot{text-align:center;font-size:10px;color:var(--muted);padding:14px 0 4px}
+
+  /* ---------- density modes ---------- */
+  .only-dense{display:none}
+  body.dense .only-dense{display:block}
+  body.dense .only-sparse{display:none}
+  body.dense .rows li.only-dense{display:flex}
+  .compact{}
+
+  /* ---------- tab bar ---------- */
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:74px;z-index:25;display:flex;
+      background:rgba(255,255,255,.95);backdrop-filter:blur(14px);border-top:1px solid var(--line);
+      align-items:center;padding:0 6px 14px}
+  .tabbar button{flex:1;background:none;border:none;display:flex;flex-direction:column;
+      align-items:center;gap:3px;font-size:8.5px;color:#9C978A;font-weight:700;cursor:pointer;
+      font-family:var(--sans);padding-top:9px}
+  .tabbar svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;
+      stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button.on{color:var(--green)}
+  .tabbar .create{flex:0 0 56px}
+  .tabbar .create div{width:42px;height:42px;border-radius:14px;background:var(--deep);
+      display:grid;place-items:center;margin-top:-14px;box-shadow:0 6px 16px -4px rgba(18,76,63,.5)}
+  .tabbar .create svg{width:20px;height:20px;stroke:#fff;stroke-width:2}
+
+  @media (max-width:840px){
+    body{flex-direction:column;align-items:center;padding:20px 12px 44px;gap:26px}
+    .notes{width:100%;max-width:390px}
+    .phone{transform:scale(.92);transform-origin:top center;margin-bottom:-56px}
+  }
+</style>
+</head>
+<body>
+
+<aside class="notes">
+  <h1>Discover</h1>
+  <p class="sub">Lower homepage rebuilt as a discovery dashboard.<br>390 × 844. Toggle the density control.</p>
+
+  <p>The three-layer model is adopted: <b>desktop navigates</b>, <b>discover finds</b>,
+  <b>network engages</b>. Compact cards, labels over descriptions, counts, one primary CTA.</p>
+
+  <div class="seg">
+    <button class="on" data-mode="sparse" onclick="mode('sparse',this)">New network</button>
+    <button data-mode="dense" onclick="mode('dense',this)">Established</button>
+  </div>
+  <p class="seg-note">The toggle is the point. On day one, a geography-first feed is empty —
+  so the sparse state has to still be useful. Most home screens are only designed for the
+  second state.</p>
+
+  <h2>Kept from the proposal</h2>
+  <div class="ok">Compact sections with strong titles, not explanatory paragraphs.</div>
+  <div class="ok">Empty states that carry an action rather than an apology.</div>
+  <div class="ok">Counts on the categories people scan first.</div>
+  <div class="ok">Magazine reduced to one editorial banner; Condensed Reads renamed to
+  Trending on Wasta with three headlines.</div>
+  <div class="ok">Work merged into Opportunities; one primary publish CTA in the tab bar.</div>
+
+  <h2>Where I pushed back</h2>
+  <div class="flag"><b>"Near You" as the primary discovery feed.</b> On a new network it is
+  the emptiest thing on the screen. It's now seeded from your programmes and only falls back
+  to geography — which is the same cold-start logic as the programme strategy.</div>
+  <div class="flag"><b>The saved-items block breaks principle 4.</b> A permanent card for a
+  collection that starts empty is exactly the reserved-space pattern the proposal warns
+  against. It's now a single compact strip, and it disappears at zero.</div>
+  <div class="flag"><b>Counts at zero are worse than no counts.</b> "Jobs (0)" reads as
+  abandoned. Counts are suppressed in the sparse state — switch modes and watch them go.</div>
+  <div class="flag"><b>Nine blocks below the desktop is still a lot.</b> This is six — three
+  per layer — with the saved strip reduced to a single line. I would still cut one; see the
+  notes in <code>wasta-discovery.md</code>.</div>
+
+  <h2>Not in this repo</h2>
+  <p>The eight desktop windows come from your design, not this one. The strip at the top is a
+  <b>labelled placeholder</b> — dashed tiles — so the layering reads correctly without
+  pretending to match something I have not seen.</p>
+</aside>
+
+<div class="phone">
+  <div class="viewport">
+    <div class="notch"></div>
+    <div class="statusbar"><span>9:41</span><span class="r">●●● ▮</span></div>
+
+    <div class="scroll">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Tuesday, 30 December</p>
+          <h1>Habari, Achieng'</h1>
+        </div>
+        <button class="av">AO</button>
+      </header>
+
+      <!-- ================= LAYER 1 ================= -->
+      <div class="layerlab"><span class="tag">1</span><span class="t">The desktop · navigate</span></div>
+
+      <div class="windows">
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><path d="M3 9h18M9 21V9"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            <p>Marketplace</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            <p>Work</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+            <p>Events</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg>
+            <p>Magazine</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><path d="M17 11h4M19 9v4"/></svg>
+            <p>Groups</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
+            <p>Messages</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M2 10h20"/></svg>
+            <p>Money</p>
+          </div>
+        </div>
+        <div class="win ph">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="in">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+            <p>You</p>
+          </div>
+        </div>
+      </div>
+      <p class="placeholder-note">Placeholder — your eight windows replace these.</p>
+
+      <!-- ================= LAYER 2 ================= -->
+      <div class="layerlab" style="margin-top:20px"><span class="tag l2">2</span><span class="t">Discover · find</span></div>
+
+      <!-- Around you -->
+      <section class="card">
+        <div class="ch">
+          <h2>Around you</h2>
+          <button class="go" onclick="alert('Around you — full feed')">See all →</button>
+        </div>
+
+        <div class="chips">
+          <button class="chip off">Goods <span class="n">0</span></button>
+          <button class="chip off">Services <span class="n">0</span></button>
+          <button class="chip off">Work <span class="n">0</span></button>
+          <button class="chip off">Events <span class="n">0</span></button>
+          <button class="chip off">Offers <span class="n">0</span></button>
+        </div>
+
+        <div class="hood">
+          <div class="i">
+            <svg viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 10-14 0c0 4.7 7 11 7 11z"/>
+            <circle cx="12" cy="10" r="2.5"/></svg>
+          </div>
+          <div class="t">
+            <b>Your neighbourhood</b>
+            <span class="only-sparse">No listings yet. Your groups are active, though.</span>
+            <span class="only-dense">38 listings within 2 km · Kondele, Kisumu</span>
+          </div>
+          <button class="act">Widen →</button>
+        </div>
+      </section>
+
+      <!-- Opportunities -->
+      <section class="card">
+        <div class="ch">
+          <h2>Opportunities</h2>
+          <button class="go" onclick="alert('Opportunities — all')">View all →</button>
+        </div>
+        <div class="ogrid">
+          <div class="otile" onclick="alert('Work')">
+            <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            <span class="badge only-dense">12</span>
+            <b>Find work</b>
+            <span>Jobs &amp; tasks</span>
+          </div>
+          <div class="otile g" onclick="alert('Leads')">
+            <svg viewBox="0 0 24 24"><path d="M3 11l4-4 4 4 4-4 4 4"/><path d="M7 11v6M17 11v6"/><path d="M3 21h18"/></svg>
+            <span class="badge only-dense">5</span>
+            <b>Business leads</b>
+            <span>Customers &amp; suppliers</span>
+          </div>
+          <div class="otile t" onclick="alert('Events')">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+            <span class="badge only-dense">4</span>
+            <b>Events</b>
+            <span>What's happening</span>
+          </div>
+          <div class="otile i" onclick="alert('Connections')">
+            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><path d="M17 11h4M19 9v4"/></svg>
+            <span class="badge only-dense">9</span>
+            <b>Connections</b>
+            <span>Meet people</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Near you feed -->
+      <section class="card">
+        <div class="ch">
+          <h2>Near you</h2>
+          <button class="go only-dense" onclick="alert('Near you — all')">See all →</button>
+        </div>
+
+        <!-- sparse: seeded from programmes, not geography -->
+        <div class="only-sparse">
+          <p class="sub">Nothing is listed near you yet. Start from the groups you already
+             belong to — they're where the activity is.</p>
+          <ul class="rows">
+            <li onclick="alert('Kisumu Water Watch')">
+              <div class="th b1">
+                <svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 10.5A6 6 0 016 13.5C6 9.5 12 3 12 3z"/></svg>
+              </div>
+              <div class="bd">
+                <b>Kisumu Water Watch needs a plumber</b>
+                <span class="mt">Work · from your chama <span class="dist">2 members</span></span>
+              </div>
+            </li>
+            <li onclick="alert('Cement club')">
+              <div class="th b2">
+                <svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 15l9 5 9-5"/></svg>
+              </div>
+              <div class="bd">
+                <b>Cement pool closing Friday</b>
+                <span class="mt">Offers · buying club <span class="dist">68%</span></span>
+              </div>
+            </li>
+          </ul>
+          <div class="empty">
+            <div class="eh"><b>Nothing nearby yet</b><span class="bdg">Nearby</span></div>
+            <p>Expand your search to discover more.</p>
+            <button>Explore wider area →</button>
+          </div>
+        </div>
+
+        <!-- dense: geography works -->
+        <ul class="rows only-dense">
+          <li onclick="alert('Listing')">
+            <div class="th b1">
+              <svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 10.5A6 6 0 016 13.5C6 9.5 12 3 12 3z"/></svg>
+            </div>
+            <div class="bd">
+              <b>Plumber needed — Kolwa East</b>
+              <span class="mt">Work · Kisumu Water Watch <span class="dist">0.8 km</span></span>
+            </div>
+          </li>
+          <li onclick="alert('Listing')">
+            <div class="th b2">
+              <svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 15l9 5 9-5"/></svg>
+            </div>
+            <div class="bd">
+              <b>Cement — 320 bags, delivered</b>
+              <span class="mt">Offers · Kondele Hardware <span class="dist">1.4 km</span></span>
+            </div>
+          </li>
+          <li onclick="alert('Listing')">
+            <div class="th b3">
+              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+            </div>
+            <div class="bd">
+              <b>Lake Basin trade fair</b>
+              <span class="mt">Event · Sat 3 Jan <span class="dist">2.1 km</span></span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= LAYER 3 ================= -->
+      <div class="layerlab"><span class="tag l3">3</span><span class="t">The network · engage</span></div>
+
+      <a href="../wasta-news/index.html" style="text-decoration:none">
+        <div class="mag">
+          <div class="mh">
+            <span class="lbl">Wasta Magazine</span>
+            <svg viewBox="0 0 24 24"><path d="M12 6.5A4.5 4.5 0 0116.5 2H21v18h-4.5A4.5 4.5 0 0012 22"/><path d="M12 6.5A4.5 4.5 0 008 2H3v18h5A4.5 4.5 0 0112 22"/></svg>
+          </div>
+          <h3>Stories worth sharing.</h3>
+          <p>Business. Culture. People. Africa.</p>
+          <div class="mf">
+            <button class="cta">Explore stories →</button>
+            <span class="alt">Read · Publish</span>
+          </div>
+        </div>
+      </a>
+
+      <section class="card">
+        <div class="ch">
+          <h2>Trending on Wasta</h2>
+          <button class="go" onclick="alert('Trending')">Explore →</button>
+        </div>
+        <div class="tr">
+          <div class="n">01</div>
+          <div class="t"><b>The business of local connections</b><span>Business</span></div>
+          <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </div>
+        <div class="tr">
+          <div class="n">02</div>
+          <div class="t"><b>Understanding eTIMS</b><span>Guides</span></div>
+          <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </div>
+        <div class="tr">
+          <div class="n">03</div>
+          <div class="t"><b>African stories worth reading</b><span>Culture</span></div>
+          <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </div>
+      </section>
+
+      <!-- saved: one strip, hidden at zero -->
+      <div class="saved" onclick="alert('Saved items')">
+        <div class="sq">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21V3z"/></svg>
+        </div>
+        <div class="t">
+          <b>Saved for later <span class="only-dense" style="font-weight:400;color:var(--muted)">· 4</span></b>
+          <span class="only-sparse">Listings, stories and connections.</span>
+          <span class="only-dense">2 listings · 1 story · 1 connection</span>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </div>
+
+      <p class="foot">Wasta · Your network. Your opportunities.</p>
+    </div>
+
+    <nav class="tabbar">
+      <button class="on">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        Home
+      </button>
+      <button>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-5 2 2-5 5-2z"/></svg>
+        Discover
+      </button>
+      <button class="create">
+        <div><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+      </button>
+      <button>
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        Inbox
+      </button>
+      <button>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        You
+      </button>
+    </nav>
+  </div>
+</div>
+
+<script>
+  function mode(m, btn) {
+    document.body.classList.toggle('dense', m === 'dense');
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.classList.toggle('on', b === btn);
+    });
+    /* counts exist only when they are real */
+    document.querySelectorAll('.chip').forEach(function (c) {
+      var n = c.querySelector('.n');
+      if (!n) return;
+      var v = c.dataset.v || '0';
+      n.textContent = v;
+      c.classList.toggle('off', m !== 'dense' || v === '0');
+    });
+  }
+
+  /* seed realistic counts for the established state */
+  var counts = { 'Goods': '24', 'Services': '11', 'Work': '12', 'Events': '4', 'Offers': '8' };
+  document.querySelectorAll('.chip').forEach(function (c) {
+    var label = c.textContent.trim().split(' ')[0];
+    c.dataset.v = counts[label] || '0';
+  });
+  mode('sparse', document.querySelector('.seg button'));
+</script>
+</body>
+</html>
