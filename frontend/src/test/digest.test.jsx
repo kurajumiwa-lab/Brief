@@ -92,6 +92,12 @@ describe("DigestEditions", () => {
     wrap(<DigestEditions />);
     expect(await screen.findByTestId("digest-editions")).toBeTruthy();
     expect(screen.getByText("The eTIMS essentials, condensed")).toBeTruthy();
+    // Wrapped in a horizontal snap carousel (2027-01-01): one card per
+    // read on a sideways-scrolling track, the next card peeking.
+    const card = screen.getByTestId("digest-card");
+    expect(card).toHaveAttribute("href", "/digest/e1");
+    expect(card.parentElement.className).toMatch(/snap-x/);
+    expect(card.parentElement.className).toMatch(/overflow-x-auto/);
 
     digestAPI.items.mockResolvedValue({ data: { items: [] } });
     const { container } = wrap(<DigestEditions />);

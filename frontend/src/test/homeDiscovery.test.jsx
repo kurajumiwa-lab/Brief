@@ -143,18 +143,25 @@ describe("The desktop opens on discovery", () => {
     expect(screen.queryByTestId("explore-categories")).not.toBeInTheDocument();
   });
 
-  it("shows the nearby listings on the standard card", () => {
+  it("keeps merch off Home — the Near-you doors point at the discovery page", () => {
     renderHome();
-    const shelf = screen.getByTestId("nearby-shelf");
-    const cards = within(shelf).getAllByTestId(/^content-card-/);
-    expect(cards).toHaveLength(2);
-    // The facts the brief names, on every card.
-    expect(within(cards[0]).getByText("Maize flour 2kg")).toBeInTheDocument();
-    expect(within(cards[0]).getByText("KSh 500")).toBeInTheDocument();
-    expect(within(cards[0]).getByTestId("region-card-distance")).toHaveTextContent("about 2.1 km");
-    expect(within(cards[0]).getByTestId("listing-card-seller")).toHaveTextContent("Milimani Cereals");
-    expect(within(cards[0]).getByTestId("region-card-level")).toBeInTheDocument();
-    expect(within(cards[0]).getByTestId("merch-card-save")).toBeInTheDocument();
+    // 2027-01-01: goods for sale (and their cards) live permanently on the
+    // discovery page. Home carries only the doors, each with whatever real
+    // nearby count stands behind it.
+    expect(screen.queryByTestId("nearby-shelf")).not.toBeInTheDocument();
+    expect(screen.queryByText("Maize flour 2kg")).not.toBeInTheDocument();
+    const goods = screen.getByTestId("nearby-door-goods");
+    expect(goods).toHaveAttribute("href", "/discover/goods");
+    expect(goods).toHaveTextContent(/1 nearby/);
+    const rentals = screen.getByTestId("nearby-door-rentals");
+    expect(rentals).toHaveAttribute("href", "/discover/rentals");
+    expect(rentals).toHaveTextContent(/1 nearby/);
+    // No service is in the feed, so the Services door carries no count —
+    // a door never invents a number to fill its chip.
+    const services = screen.getByTestId("nearby-door-services");
+    expect(services).toHaveAttribute("href", "/discover/services");
+    expect(services).not.toHaveTextContent(/nearby/);
+    expect(screen.getByTestId("nearby-door-offers")).toHaveAttribute("href", "/offers");
   });
 
   it("keeps community talk in the feed's one community block", () => {
@@ -236,11 +243,13 @@ describe("The desktop opens on discovery", () => {
 
   it("puts the options above the taste when a cover is picked", () => {
     renderHome({ taskData: { days: [{ available: 2 }] } });
-    // Near you: the sub-shelf doors come before any browsing content.
+    // Near you: the discovery doors ARE the movement now — no merch shelf
+    // sits under them on Home (2027-01-01).
     const stage = screen.getByTestId("feed-nearby");
-    const goods = within(stage).getByRole("link", { name: "Goods" });
-    const shelf = within(stage).getByTestId("nearby-shelf");
-    expect(goods.compareDocumentPosition(shelf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const goods = within(stage).getByTestId("nearby-door-goods");
+    expect(goods).toHaveAttribute("href", "/discover/goods");
+    expect(within(stage).queryByTestId("nearby-shelf")).not.toBeInTheDocument();
+    expect(within(stage).queryByTestId("deals-shelf")).not.toBeInTheDocument();
 
     // Work: the two options are the stage, no scroll to reach them.
     fireEvent.click(screen.getByTestId("bookmark-work"));

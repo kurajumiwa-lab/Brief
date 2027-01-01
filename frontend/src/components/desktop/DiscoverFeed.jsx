@@ -1,18 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Plus, Store, Briefcase, UserRound, X } from "lucide-react";
+import { ArrowRight, BadgePercent, KeyRound, Package, Plus, Store, Briefcase, UserRound, Wrench, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Modal from "@/components/ui/Modal";
 import Media from "@/components/ui/Media";
-import NearbyShelf from "@/components/home/NearbyShelf";
-import NearbyBusinesses from "@/components/nearby/NearbyBusinesses";
 import HappeningShelf from "@/components/home/HappeningShelf";
 import CommunityShelf from "@/components/home/CommunityShelf";
-import FeaturedDealsShelf from "@/components/home/FeaturedDealsShelf";
-import StatusCarousel from "@/components/status/StatusCarousel";
-import CuratedEdit from "@/components/home/CuratedEdit";
 import WhyWasta from "@/components/home/WhyWasta";
 import WeekBand from "@/components/home/WeekBand";
 import DailyBriefCard from "@/components/digest/DailyBriefCard";
@@ -31,8 +26,7 @@ import {
   SYSTEM_BOOKMARKS,
 } from "@/lib/discoveryBookmarks";
 import { photoUrl } from "@/lib/photos";
-import { REGION_SCOPE_RADIUS_KM, regionAnchor, regionPath } from "@/config/regions";
-import { useOutsideStore } from "@/stores/outsideStore";
+import { regionPath } from "@/config/regions";
 
 /**
  * THE DISCOVERY FEED — one editorial flow. Nothing hides under a cover.
@@ -51,7 +45,11 @@ import { useOutsideStore } from "@/stores/outsideStore";
  *
  *   MAGAZINE   published Wasta Magazine records lead the feed. Attached
  *              Editions promotions stay in their own product and reader.
- *   NEAR YOU   statuses, nearby trade and live deals, nearest first
+ *   NEAR YOU   doors to the discovery page — goods, services, rentals and
+ *              offers, with whatever real nearby count stands behind each.
+ *              The merch itself lives on Explore permanently (2027-01-01);
+ *              Home carries only the doors. (The status row lifted out of
+ *              this block to just above the Wasta desktop the same day.)
  *   EVENTS     dated rounds and what's on
  *   WORK       the two honest destinations, counts or no counts
  *   COMMUNITY  the neighbourhood talk and the meet-nearby layer
@@ -74,10 +72,6 @@ import { useOutsideStore } from "@/stores/outsideStore";
  * no second heading, no second feed. A part with no records renders nothing,
  * so an empty part never leaves a gap.
  */
-const fmtRunDate = (iso) => {
-  try { return new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" }); } catch { return ""; }
-};
-
 export default function DiscoverFeed({
   nearby = [],
   happening = [],
@@ -104,14 +98,6 @@ export default function DiscoverFeed({
   const hasLocal = nearby.length || happening.length || deals.length || community.length;
   const moreHref = region ? regionPath(region) : "/regions";
 
-  const location = useOutsideStore((s) => s.location);
-  const statusScope = location?.lat != null && location?.lng != null
-    ? { lat: location.lat, lng: location.lng, radius_km: location.radius_km ?? 15 }
-    : (() => {
-      const hub = region ? regionAnchor(region) : null;
-      return hub ? { lat: hub.lat, lng: hub.lng, radius_km: REGION_SCOPE_RADIUS_KM } : null;
-    })();
-
   // The week is OPTIONAL, and the declutter tightened what "something" means
   // (2026-12-24): a booked agenda, a real task, a load in flight, or an error
   // worth saying. "Nothing booked" with nothing else is a shell — and a shell
@@ -130,23 +116,39 @@ export default function DiscoverFeed({
   // THE READER'S OWN COLLECTION — authored covers, direct doors, no stage.
   const [custom, setCustom] = useState(loadCustom);
   const [sheet, setSheet] = useState(false);
-  // The near-you edit (docs/market-read-sharkninja.md): the tab filters the
-  // same records below — one record, one place, curated.
-  const [editTab, setEditTab] = useState("all");
-  // Runs taking orders (docs/market-read-sharkninja.md, roadmap 2): "a
-  // traveller accepts orders before the trip". They ride the near-you trade
-  // but render as their own quiet strip — never as a listing card, and never
-  // hidden in a console a passer-by would never open.
-  const runs = nearby.filter((item) => item?.kind === "run");
-  const goods = nearby.filter((item) => item?.kind !== "run");
-  const editItems = editTab === "all" ? goods : goods.filter((item) => String(item?.category || "") === editTab);
-  // The near-you edit wears the trade calendar (P2): the next REAL event,
-  // named in the header. Nothing dated ahead, nothing said.
-  const occasion = happening.find((h) => h?.starts_at && Date.parse(h.starts_at) > Date.now())?.title || null;
-
-  // The one live image the merch & services mark may wear (rule 1).
+  // The one live image a cover mark may wear (rule 1).
   const live = nearby[0] || deals[0] || null;
   const doorHref = (cover) => (cover.key === "nearby" ? moreHref : cover.target);
+
+  // THE NEAR-YOU DOORS — merch moved permanently to the discovery page
+  // (2027-01-01). Home keeps only the doors, addressed to the discovery
+  // page's own section routes, each carrying whatever real nearby count
+  // stands behind it. A count appears only when the feed actually carries
+  // that kind — no empty counters on a door. Runs taking orders and
+  // spotted deals likewise live on Explore and /offers, not here.
+  const nearbyOfKind = (kinds) => nearby.filter((item) => kinds.includes(item?.kind)).length;
+  const doors = [
+    {
+      key: "goods", icon: Package, tint: "bg-brand-50 text-brand-700",
+      title: "Goods", blurb: "Goods for sale near you.",
+      count: nearbyOfKind(["listing", "available"]), to: "/discover/goods",
+    },
+    {
+      key: "services", icon: Wrench, tint: "bg-gold-50 text-gold-700",
+      title: "Services", blurb: "People who do the work.",
+      count: nearbyOfKind(["service", "provider"]), to: "/discover/services",
+    },
+    {
+      key: "rentals", icon: KeyRound, tint: "bg-accent-50 text-accent-700",
+      title: "Rentals", blurb: "Hire it for the round.",
+      count: nearbyOfKind(["rental"]), to: "/discover/rentals",
+    },
+    {
+      key: "offers", icon: BadgePercent, tint: "bg-brand-50 text-brand-700",
+      title: "Offers", blurb: "Spotted deals on sale now.",
+      count: deals.length, to: "/offers",
+    },
+  ];
 
   return (
     <section aria-label="Discovery feed" data-testid="discover-feed" className="space-y-6">
@@ -245,54 +247,52 @@ export default function DiscoverFeed({
         </div>
       </section>
 
-{/* ── NEAR YOU — statuses, nearby trade, live deals ──────────────── */}
+{/* ── NEAR YOU — doors only (2027-01-01). Merchandise for sale — goods,
+    services, rentals, spotted offers, runs taking orders — lives
+    permanently on the discovery page; Home carries the doors to it and
+    whatever real nearby count stands behind each door. The status row
+    that used to sit here lifted to just above the Wasta desktop. ── */}
       <section data-testid="feed-nearby" aria-label="Near you">
         <SectionMark cover={covers.nearby} live={live} doorHref={doorHref} />
         <div className="mt-2.5">
-          <StatusCarousel scope={statusScope} />
-          {hasLocal ? (
-            <div className="mt-3 space-y-4">
-              {/* Runs taking orders — time-bound, so they lead the trade. */}
-              {runs.length > 0 && (
-                <div data-testid="feed-runs" className="overflow-hidden rounded-2xl bg-surface-1 shadow-sm">
-                  <div className="flex items-center justify-between px-4 pt-3">
-                    <p className="text-xs font-bold text-ink-1">Taking orders</p>
-                    <Link to="/locks" className="text-2xs font-semibold text-brand-700 dark:text-brand-300">All runs</Link>
-                  </div>
-                  <ul className="divide-y divide-edge-1">
-                    {runs.slice(0, 3).map((r) => (
-                      <li key={r.id}>
-                        <Link to={r.to || "/locks"} className="flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2">
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-ink-1">{r.title}</span>
-                            <span className="block truncate text-2xs text-ink-3">{r.summary}</span>
-                          </span>
-                          <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-2xs font-semibold text-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-                            {r.meta?.order_deadline ? `Closes ${fmtRunDate(r.meta.order_deadline)}` : "Open"}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="px-4 py-2 text-2xs text-ink-4">A traveller accepts orders before the trip — your zone never blocks an order.</p>
-                </div>
-              )}
-              {/* The near-you edit (docs/market-read-sharkninja.md): campaign
-                  aura over real goods — persona tabs from the categories
-                  actually present, filtering the same records below. */}
-              <CuratedEdit items={goods} active={editTab} onChange={setEditTab} occasion={occasion} />
-              {/* Business altitude first (docs/market-read-gps-business-finders.md):
-                  who is near, priced and proven, one action into the network —
-                  then the goods at item altitude, the seven facts on every card. */}
-              <NearbyBusinesses items={editItems} />
-              <NearbyShelf items={editItems} region={region} embedded />
-              <FeaturedDealsShelf deals={deals} embedded />
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-edge-2 bg-surface-0 px-3.5 py-2.5">
+          <ul
+            data-testid="nearby-doors"
+            className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-2 no-scrollbar sm:-mx-1 sm:px-1"
+          >
+            {doors.map((door) => {
+              const Icon = door.icon;
+              return (
+                <li key={door.key} className="w-44 shrink-0 snap-start sm:w-48">
+                  <Link
+                    to={door.to}
+                    data-testid={`nearby-door-${door.key}`}
+                    className="ds-focus flex h-full flex-col rounded-2xl border border-edge-1 bg-surface-1 p-3.5 shadow-sm transition-colors hover:border-brand-500"
+                  >
+                    <span className={`grid h-9 w-9 place-items-center rounded-xl ${door.tint}`}>
+                      <Icon size={17} aria-hidden="true" />
+                    </span>
+                    <span className="mt-2.5 flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink-1">
+                      {door.title}
+                      {door.count > 0 && (
+                        <span className="rounded-full bg-accent-50 px-1.5 py-0.5 text-[0.62rem] font-bold text-accent-700">
+                          {door.count} nearby
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 text-2xs leading-relaxed text-ink-3">{door.blurb}</span>
+                    <span className="mt-2 inline-flex items-center gap-1 text-2xs font-bold text-brand-700 dark:text-brand-300">
+                      Browse <ArrowRight size={12} aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {!hasLocal && (
+            <div className="mt-2.5 rounded-xl border border-dashed border-edge-2 bg-surface-0 px-3.5 py-2.5">
               <p className="text-2xs leading-relaxed text-ink-3">
                 <span className="font-bold text-ink-1">Nothing is listed {region ? `in ${region.name}` : "near you"} yet.</span>{" "}
-                Be the first — a listing, a service, a round or a request all appear here.
+                Be the first — a listing, a service, a round or a request all appear on Explore.
               </p>
               <div className="mt-1.5 flex flex-wrap gap-3">
                 <Link to="/create" className="text-2xs font-bold text-brand-700 dark:text-brand-300">Publish something</Link>
@@ -301,7 +301,7 @@ export default function DiscoverFeed({
             </div>
           )}
           <p className="mt-2.5 text-2xs text-ink-4" data-testid="around-you-disclosure">
-            Nearest first. Nothing here is paid placement.
+            Nearest first on Explore. Nothing here is paid placement.
           </p>
         </div>
       </section>
@@ -492,8 +492,9 @@ function SectionMark({ cover, live, doorHref }) {
         <span className="truncate text-sm font-bold text-ink-1">{cover.label}</span>
       </Link>
         <span className="flex flex-wrap gap-1.5">
-          {/* The Work cover's rows ARE its options — chips would repeat them. */}
-          {cover.key !== "work" && options.map((option) => (
+          {/* The Work cover's rows and the Near-you door tiles ARE their
+              options — chips would repeat the very doors under the mark. */}
+          {!["work", "nearby"].includes(cover.key) && options.map((option) => (
           <Link
             key={option.to + option.label}
             to={option.to}

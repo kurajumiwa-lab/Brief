@@ -46,7 +46,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import DesktopHome from "@/components/desktop/DesktopHome";
-import { magazineAPI } from "@/lib/api";
+import { magazineAPI, statusesAPI } from "@/lib/api";
 
 const renderHome = () => render(
   <MemoryRouter>
@@ -85,6 +85,26 @@ describe("the unified home keeps the specification's order", () => {
       expect(after(before, next), `${order[index]} should follow ${order[index - 1]}`).toBeTruthy();
     }
     expect(screen.queryByTestId("feed-you")).not.toBeInTheDocument();
+  });
+
+  it("lifts the status row to just above the Wasta desktop, out of the lower feed", async () => {
+    // 2027-01-01: the shop-status row used to sit halfway down the lower
+    // feed, inside Near you. It now sits between quick access and the
+    // desktop — and the feed below carries no status row at all.
+    statusesAPI.feed.mockResolvedValueOnce({
+      data: {
+        groups: [{
+          vendor: { id: "s-1", business_name: "Milimani Cereals", handle: "milimani" },
+          statuses: [{ id: "st-1" }], unseen: true, following: false, distance_km: 2,
+        }],
+      },
+    });
+    renderHome();
+    const status = await screen.findByTestId("status-carousel");
+    const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after(screen.getByTestId("quick-access"), status)).toBeTruthy();
+    expect(after(status, screen.getByTestId("wasta-desktop"))).toBeTruthy();
+    expect(within(screen.getByTestId("discover-feed")).queryByTestId("status-carousel")).not.toBeInTheDocument();
   });
 });
 
