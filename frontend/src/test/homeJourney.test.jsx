@@ -192,12 +192,15 @@ describe("the lower home is Wasta's living neighbourhood", () => {
     expect(within(feed).queryByTestId("bookmark-you")).not.toBeInTheDocument();
   });
 
-  it("shows each record once: trade in one place, community in another", () => {
+  it("shows each record once: trade off Home entirely, rounds and talk in their own blocks", () => {
     renderHome();
-    // Three independent collections, on three covers: nearby trade, dated
-    // rounds, community talk. Never the same record in two of them.
+    // 2027-01-01: the nearby trade record (a jerrycan for sale) no longer
+    // renders on Home at all — it lives permanently on the discovery page,
+    // behind the Near-you doors. Dated rounds and community talk still
+    // show exactly once, each in its own block. Never the same record twice.
     fireEvent.click(screen.getByTestId("bookmark-nearby"));
-    expect(screen.getAllByText("10L jerrycan")).toHaveLength(1);
+    expect(screen.queryByText("10L jerrycan")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nearby-door-goods")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("bookmark-events"));
     expect(screen.getAllByText("Kisumu walk")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("bookmark-community"));

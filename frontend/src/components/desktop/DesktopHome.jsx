@@ -4,8 +4,11 @@ import PulseStrip from "@/components/body/PulseStrip";
 import QuickLaunch from "./QuickLaunch";
 import AppWindowTile from "./AppWindowTile";
 import DiscoverFeed from "./DiscoverFeed";
+import StatusCarousel from "@/components/status/StatusCarousel";
 import ShelfHeader from "@/components/home/ShelfHeader";
 import { WINDOWS } from "@/config/windows";
+import { useOutsideStore } from "@/stores/outsideStore";
+import { REGION_SCOPE_RADIUS_KM, regionAnchor } from "@/config/regions";
 import { useReceiptStore } from "@/stores/receiptStore";
 import { useAuthStore } from "@/stores/authStore";
 import { receiptsAPI } from "@/lib/receiptsApi";
@@ -18,7 +21,9 @@ import { magazineAPI } from "@/lib/api";
  * Home has two identities now, and the line between them is the product:
  *
  *   UPPER — WASTA'S OPERATING SYSTEM
- *     welcome · quick access · the eight windows. Navigation architecture.
+ *     welcome · quick access · the status row (lifted here, 2027-01-01, so
+ *     what nearby shops are saying today sits just above the desktop) ·
+ *     the eight windows. Navigation architecture.
  *     Compact. It does not repeat itself.
  *     (The workspace went back to the person's own "older version" on
  *     2026-12-24 — the eight application tiles, exactly as they were. The
@@ -29,7 +34,13 @@ import { magazineAPI } from "@/lib/api";
  *     magazine stories lead it (each labelled with its actual department),
  *     then near you, events, work, community and you — every movement visible
  *     on the scroll, wearing its cover as a section mark.
- *     Content, not dashboards.
+ *     Content, not dashboards. The shelves are wrapped in horizontal snap
+ *     carousels, and merch for sale is not content here at all any more:
+ *     goods, services, rentals, offers and runs live permanently on the
+ *     discovery page — Near you carries only their doors (2027-01-01). The shelves are wrapped in horizontal snap
+ *     carousels, and merch for sale is not content here at all any more:
+ *     goods, services, rentals, offers and runs live permanently on the
+ *     discovery page — Near you carries only their doors (2027-01-01).
  *
  * THE RULE THE FEED KEEPS: if a function already has a window, the feed never
  * rebuilds its dashboard underneath. The counters that used to live here —
@@ -172,6 +183,17 @@ export default function DesktopHome({
     return map;
   }, [dealMatches.length, nearbyMatches.length, taskData, attention, page, vouchersReady]);
 
+  // The status row's scope: the person's own point when the device has
+  // one, else their region's hub at the standard scope radius — the same
+  // scope the row used to read from inside the Near-you block.
+  const location = useOutsideStore((s) => s.location);
+  const statusScope = location?.lat != null && location?.lng != null
+    ? { lat: location.lat, lng: location.lng, radius_km: location.radius_km ?? 15 }
+    : (() => {
+      const hub = region ? regionAnchor(region) : null;
+      return hub ? { lat: hub.lat, lng: hub.lng, radius_km: REGION_SCOPE_RADIUS_KM } : null;
+    })();
+
   return (
     <div
       className="mx-auto w-full max-w-5xl space-y-5 sm:space-y-6"
@@ -197,6 +219,13 @@ export default function DesktopHome({
 
       {/* 02 · the fast lane */}
       <QuickLaunch />
+
+      {/* 02b · the status row, lifted to the top (2027-01-01): what the
+          shops around you are saying today sits just above the Wasta
+          desktop, where the eye lands before any window — not halfway
+          down the lower feed. It renders nothing when nobody nearby has
+          posted and there is no account to post with. */}
+      <StatusCarousel scope={statusScope} />
 
       {/* 03 · the desktop itself — the product's whole map. Back to the
           person's own "older version" (2026-12-24): eight application tiles,

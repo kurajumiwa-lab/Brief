@@ -12,9 +12,10 @@ import { cn, initials } from "@/lib/utils";
  *
  * The shape is the one people already know from WhatsApp and Facebook: a row
  * of round shop faces, a ring on the ones with something you have not seen,
- * and a tap that opens them full screen. It sits first on Explore and at the
- * top of "Around you" on Home, because a lunch price at 12.30 is worth more to
- * a buyer than anything further down the page.
+ * and a tap that opens them full screen. It sits on Explore after the
+ * categories, and on Home just above the Wasta desktop — lifted out of the
+ * lower feed on 2027-01-01 — because a lunch price at 12.30 is worth more
+ * to a buyer than anything further down the page.
  *
  * A stranger reads it too. With no account there are no follows, so everything
  * is "nearby", and nothing is marked seen — the server decides that, not this

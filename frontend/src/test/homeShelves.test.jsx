@@ -159,16 +159,20 @@ describe("The desktop home puts nearby trade, rounds and deals in one discovery 
     expect(editions).toBeTruthy();
   });
 
-  it("puts nearby trade and deals on the Nearby cover, dated rounds on their own", () => {
+  it("keeps merch off Home: the Nearby cover carries discovery doors, dated rounds their own shelf", () => {
     renderHome();
-    const nearby = screen.getByTestId("nearby-shelf");
-    const dealsRail = screen.getByTestId("deals-shelf");
+    const stage = screen.getByTestId("feed-nearby");
 
-    // Merch lives on one cover: what is for sale and what is on offer,
-    // together — and both under the cover that codes them.
-    expect(within(screen.getByTestId("feed-nearby")).getByTestId("nearby-shelf")).toBe(nearby);
-    expect(within(screen.getByTestId("feed-nearby")).getByTestId("deals-shelf")).toBe(dealsRail);
-    expect(nearby.compareDocumentPosition(dealsRail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 2027-01-01: what is for sale and what is on offer live permanently on
+    // the discovery page. The Nearby cover carries only its doors — the
+    // shelves themselves still exist as components (tested above), but
+    // Home no longer composes them.
+    expect(within(stage).queryByTestId("nearby-shelf")).not.toBeInTheDocument();
+    expect(within(stage).queryByTestId("deals-shelf")).not.toBeInTheDocument();
+    expect(within(stage).getByTestId("nearby-door-goods")).toHaveAttribute("href", "/discover/goods");
+    expect(within(stage).getByTestId("nearby-door-services")).toHaveAttribute("href", "/discover/services");
+    expect(within(stage).getByTestId("nearby-door-rentals")).toHaveAttribute("href", "/discover/rentals");
+    expect(within(stage).getByTestId("nearby-door-offers")).toHaveAttribute("href", "/offers");
 
     // Dated rounds have their own cover — picked, not scrolled past.
     fireEvent.click(screen.getByTestId("bookmark-events"));

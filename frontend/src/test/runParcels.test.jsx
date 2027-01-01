@@ -165,7 +165,7 @@ describe("The carrying leg: picked, then in transit", () => {
   });
 });
 
-describe("Runs taking orders in the discovery feed", () => {
+describe("Runs taking orders live on the discovery page, not on Home", () => {
   const region = REGION_BY_SLUG.nyanza;
   const listing = {
     id: "l-1", kind: "listing", to: "/listing/l-1", title: "Maize flour 2kg",
@@ -199,28 +199,31 @@ describe("Runs taking orders in the discovery feed", () => {
     );
   }
 
-  it("gives runs taking orders their own quiet strip in the near-you trade", async () => {
+  it("keeps runs and listings off Home — the Near-you doors carry the trade", async () => {
     renderHome({ nearby: [run, listing] });
-    const strip = await screen.findByTestId("feed-runs");
-    expect(within(strip).getByText("Taking orders")).toBeInTheDocument();
-    expect(within(strip).getByText("Githurai Sukari — morning run")).toBeInTheDocument();
-    expect(within(strip).getByText(/Closes/)).toBeInTheDocument();
-    expect(within(strip).getByText("Githurai Sukari — morning run").closest("a")).toHaveAttribute("href", "/locks");
-    // The run is trade information, not a listing card — it appears once.
-    expect(screen.getAllByText("Githurai Sukari — morning run")).toHaveLength(1);
-    // The listing still renders as a listing.
-    expect(screen.getByText("Maize flour 2kg")).toBeInTheDocument();
+    // 2027-01-01: merch and runs taking orders live permanently on the
+    // discovery page. Home shows neither the run strip nor the listing —
+    // only the door, with the real nearby count behind it.
+    expect(await screen.findByTestId("nearby-door-goods")).toHaveAttribute("href", "/discover/goods");
+    expect(screen.queryByTestId("feed-runs")).not.toBeInTheDocument();
+    expect(screen.queryByText("Githurai Sukari — morning run")).not.toBeInTheDocument();
+    expect(screen.queryByText("Maize flour 2kg")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nearby-door-goods")).toHaveTextContent(/1 nearby/);
   });
 
-  it("stays silent when no run is taking orders", async () => {
+  it("stays silent when no run is taking orders — no strip, no listing, doors only", async () => {
     renderHome({ nearby: [listing] });
-    expect(await screen.findByText("Maize flour 2kg")).toBeInTheDocument();
+    expect(await screen.findByTestId("nearby-door-goods")).toBeInTheDocument();
     expect(screen.queryByTestId("feed-runs")).not.toBeInTheDocument();
+    expect(screen.queryByText("Maize flour 2kg")).not.toBeInTheDocument();
   });
 
   it("keeps the empty state honest when only a run is near", async () => {
     renderHome({ nearby: [run] });
-    expect(await screen.findByTestId("feed-runs")).toBeInTheDocument();
+    // A run nearby is real trade, so the "nothing listed" line stays
+    // silent — but the run itself renders on the discovery page, not here.
+    expect(await screen.findByTestId("nearby-door-goods")).toBeInTheDocument();
+    expect(screen.queryByTestId("feed-runs")).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing is listed/)).not.toBeInTheDocument();
   });
 });
